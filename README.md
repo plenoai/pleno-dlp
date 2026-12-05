@@ -9,9 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/plenoai/pleno-dlp/actions/workflows/test.yml">
-    <img alt="test" src="https://github.com/plenoai/pleno-dlp/actions/workflows/test.yml/badge.svg?branch=main">
-  </a>
   <a href="https://github.com/plenoai/pleno-dlp/releases">
     <img alt="release" src="https://img.shields.io/github/v/release/plenoai/pleno-dlp">
   </a>
