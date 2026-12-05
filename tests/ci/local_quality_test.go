@@ -90,3 +90,19 @@ func TestLocalRecordBindsPassingSuiteToTree(t *testing.T) {
 	run(false, "bash", entry, "run")
 	run(false, "bash", entry, "verify")
 }
+func TestTreewitnessCheck(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	filter := filepath.Join(filepath.Dir(file), "..", "..", ".github", "scripts", "treewitness-check.jq")
+	valid := `{"id":1,"app":{"id":6070083},"name":"Treewitness / local-quality","head_sha":"abc","status":"completed","conclusion":"success"}`
+	pending := strings.NewReplacer(`"id":1`, `"id":2`, "completed", "in_progress", `"success"`, "null").Replace(valid)
+	for name, runs := range map[string]string{"success": valid, "missing": "", "wrong app": strings.Replace(valid, "6070083", "1", 1), "stale": strings.Replace(valid, "abc", "def", 1), "pending": valid + "," + pending} {
+		t.Run(name, func(t *testing.T) {
+			cmd := exec.Command("jq", "-se", "--arg", "sha", "abc", "-f", filter)
+			cmd.Stdin = strings.NewReader(`{"check_runs":[` + runs + `]}`)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (name == "success") {
+				t.Fatalf("result %s, error %v", out, err)
+			}
+		})
+	}
+}
