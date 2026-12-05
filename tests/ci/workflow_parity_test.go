@@ -2,6 +2,7 @@ package ci
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -55,7 +56,7 @@ func TestReleaseWorkflowRemainsTagOnlyAndProvisionsJobTools(t *testing.T) {
 	}
 
 	setupGoJobs := strings.Count(release, "- uses: actions/setup-go@")
-	if setupGoJobs != 4 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
+	if setupGoJobs != 3 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
 		t.Errorf("all %d release Go setup jobs must disable cache to avoid flash disk pressure", setupGoJobs)
 	}
 
@@ -129,7 +130,7 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	for _, required := range []string{
 		"group: ${{ github.workflow }}-release",
 		"cancel-in-progress: false",
-		"needs: [quality, native]",
+		"needs: [quality, native, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]",
 		"needs: draft",
 		"actions/upload-artifact@",
 		"actions/download-artifact@",
@@ -179,5 +180,52 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	}
 	if !strings.Contains(config, "draft: true") || !strings.Contains(config, "replace_existing_draft: true") {
 		t.Error("GoReleaser must leave a replaceable draft for the final publication step")
+	}
+}
+
+func TestBindingPublicationUsesImmutableAssets(t *testing.T) {
+	data, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range []string{"pypi", "npm", "verify-registries"} {
+		_, tail, ok := strings.Cut(string(data), "\n  "+job+":\n")
+		if !ok {
+			t.Fatalf("missing %s job", job)
+		}
+		body := strings.SplitN(tail, "\n\n  ", 2)[0]
+		if !strings.Contains(body, "bash .github/scripts/fetch-release-packages.sh") {
+			t.Errorf("%s must verify the downloaded immutable packages", job)
+		}
+	}
+}
+
+func TestReleasePackageSet(t *testing.T) {
+	dir := t.TempDir()
+	tarball := "pleno-dlp-1.2.3.tgz"
+	for _, platform := range []string{"manylinux_2_34_aarch64", "manylinux_2_35_x86_64", "macosx_11_0_arm64", "macosx_11_0_x86_64", "win_arm64", "win_amd64"} {
+		name := "pleno_dlp-1.2.3-py3-none-" + platform + ".whl"
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest := func() ([]byte, error) {
+		return exec.Command("python3", "../../.github/scripts/release-packages.py", "manifest", dir, "1.2.3").CombinedOutput()
+	}
+	if _, err := manifest(); err == nil {
+		t.Fatal("accepted missing tarball")
+	}
+	if err := os.WriteFile(filepath.Join(dir, tarball), []byte("abc"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output, err := manifest()
+	if err != nil || !strings.Contains(string(output), tarball+"\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
+		t.Fatalf("unexpected manifest: %s (%v)", output, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "extra.whl"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manifest(); err == nil {
+		t.Fatal("accepted extra wheel")
 	}
 }

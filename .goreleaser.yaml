@@ -60,6 +60,8 @@ release:
   # GoReleaser opens its draft. They must be uploaded with the portable assets
   # before one immutable publication; GitHub rejects every later attachment.
   extra_files:
+    - glob: ./dist-packages/*.whl
+    - glob: ./dist-packages/*.tgz
     - glob: ./dist-native/*.tar.gz
     - glob: ./dist-native/*.tar.gz.sha256
     - glob: ./dist-native/*.tar.gz.sigstore.json

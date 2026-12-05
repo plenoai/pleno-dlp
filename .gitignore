@@ -2,6 +2,7 @@
 bin/
 dist/
 dist-native/
+dist-packages/
 coverage.out
 coverage.html
 *.test
