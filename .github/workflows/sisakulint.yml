@@ -2,9 +2,6 @@ name: sisakulint
 
 on:
   workflow_dispatch:
-  push:
-    branches: ["main"]
-    paths: [".github/workflows/**"]
   schedule:
     - cron: "0 3 * * 1"
 
@@ -22,27 +19,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Install sisakulint
-        run: go install github.com/sisaku-security/sisakulint/cmd/sisakulint@v0.3.8
-      # Runners are ephemeral and keep no state between jobs, so the
-      # self-hosted-runner rule is suppressed.
-      # sisakulint's -ignore matches rule names, not message text.
-      # Findings are reported as warnings (log + annotations) without failing
-      # the job, matching the previous sisakulint-action behaviour.
-      # The job token lifts the anonymous 60 req/h GitHub API limit used by
-      # the known-vulnerable-actions and commit-sha checks.
-      - name: Run sisakulint
+      - name: Scan workflows for current advisories
         env:
           SISAKULINT_GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set +e
-          output="$("$(go env GOPATH)/bin/sisakulint" -ignore self-hosted-runner 2>&1)"
-          status=$?
-          set -e
-          printf '%s\n' "$output"
-          if [ "$status" -ne 0 ]; then
-            printf '%s\n' "$output" | grep -v '^[[:space:]]*$' | while IFS= read -r line; do
-              printf '::warning title=sisakulint::%s\n' "$line"
-            done
-            echo "::warning title=sisakulint::sisakulint exited with status $status; findings reported as warnings"
-          fi
+        run: bash .github/scripts/lint-workflows.sh

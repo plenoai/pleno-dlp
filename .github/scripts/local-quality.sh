@@ -24,6 +24,7 @@ go test ./pkg/telemetry/crash -count=1
 node --test workers/crash-relay/crash-relay.test.js
 
 # lint
+bash .github/scripts/lint-workflows.sh
 unformatted=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
 if [ -n "$unformatted" ]; then echo "Unformatted files:"; echo "$unformatted"; exit 1; fi
 go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...

@@ -31,6 +31,9 @@ without invoking the orchestrator.
   `bash .github/scripts/local-run.sh verify HEAD`. Repeat after a rebase or
   merge that changes the checked inputs. Sign commits with a GitHub-verified
   key or merge using GitHub's signed merge.
+- The local quality run invokes the pinned sisakulint scanner over all workflows.
+  Findings are advisory. Installation and scan failures block the record.
+  The weekly scheduled scan checks for advisories published after the commit.
 - The main push and tag release verify the recorded tree and the signatures
   of first-parent commits since the last verified main push. The tag release
   builds and checks the distributable artifacts after this verification.
