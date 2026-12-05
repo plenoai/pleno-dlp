@@ -156,3 +156,10 @@ registry tokens. One-time registry setup:
   direct publishing disabled: CI runs `npm stage publish`, and a maintainer
   approves each version with 2FA (`npm stage list pleno-dlp`, then
   `npm stage approve <stage-id>`, or the npmjs.com UI) before it is public.
+
+Each release checks the tag commit against main before building. The immutable
+GitHub release contains the six Python wheels and the npm tarball. Registry
+publish jobs download those assets and check their SHA-256 digests. The
+verify-registries jobs fetch public package bytes and compare them with the
+same release. If npm approval takes longer than the verification window,
+approve the existing stage and rerun the failed verification job.

@@ -136,7 +136,9 @@ jobs:
           retention-days: 1
 
   draft:
-    needs: [quality, native]
+    needs: [quality, native, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
+    outputs:
+      packages: ${{ steps.packages.outputs.manifest }}
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 30
     permissions:
@@ -153,6 +155,41 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bindings-lib-*
+          path: ${{ runner.temp }}/libs
+      - name: Stage platform libraries
+        run: |
+          scripts/bindings.sh version "$GITHUB_REF_NAME"
+          for target in {linux,darwin,windows}-{arm64,amd64}; do
+            d="$RUNNER_TEMP/libs/bindings-lib-$target"
+            scripts/bindings.sh stage-node "$(ls "$d"/*pleno_dlp.*)" "$target"
+          done
+      - name: Pack tested Node bindings
+        working-directory: bindings/node
+        run: |
+          npm install -g npm@11.19.0
+          npm ci --no-audit --no-fund
+          npm test
+          mkdir -p "$GITHUB_WORKSPACE/dist-packages"
+          npm pack --pack-destination "$GITHUB_WORKSPACE/dist-packages"
+          git restore -- package.json package-lock.json ../python/pleno_dlp/_version.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bindings-wheel-*
+          path: dist-packages
+          merge-multiple: true
+      - name: Record binding digests
+        id: packages
+        run: |
+          manifest=$(python3 .github/scripts/release-packages.py manifest dist-packages "${GITHUB_REF_NAME#v}")
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
 
       - name: Collect native release inputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -244,6 +281,7 @@ jobs:
     steps:
       - name: Publish immutable release
         env:
+          PACKAGES: ${{ needs.draft.outputs.packages }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
@@ -267,6 +305,12 @@ jobs:
             asset="pleno-dlp-opf-native_${platform}.tar.gz"
             expected+=("$asset" "$asset.sha256" "$asset.sigstore.json" "$asset.spdx.json")
           done
+          jq -e --argjson packages "$PACKAGES" '
+            (.assets | map({key: .name, value: .digest}) | from_entries) as $assets |
+            ($packages | length == 7) and ($packages | to_entries | all(.[]; $assets[.key] == .value))
+          ' <<<"$release" >/dev/null
+          mapfile -t package_names < <(jq -r 'keys[]' <<<"$PACKAGES")
+          expected+=("${package_names[@]}")
           mapfile -t actual < <(jq -r '.assets[].name' <<<"$release")
           if [ "${#actual[@]}" -ne "${#expected[@]}" ]; then
             echo "::error::release has ${#actual[@]} assets, want ${#expected[@]}" >&2
@@ -453,18 +497,21 @@ jobs:
   # PyPI project must list this workflow + the `pypi` environment as a
   # trusted publisher.
   pypi:
-    needs: [finalize, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
+    needs: [finalize, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 10
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          pattern: bindings-wheel-*
-          path: dist
-          merge-multiple: true
+          persist-credentials: false
+      - name: Fetch immutable binding assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-release-packages.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
@@ -480,13 +527,13 @@ jobs:
             -H 'Content-Type: application/json' -d "{\"token\":\"$oidc\"}" \
             | python -c 'import json,sys;print(json.load(sys.stdin)["token"])')
           echo "::add-mask::$token"
-          TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" python -m twine upload --non-interactive dist/*.whl
+          TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" python -m twine upload --non-interactive --skip-existing dist/*.whl
 
   # npm trusted publishing (OIDC, npm >= 11.5.1) with provenance; the npm
   # package must list this workflow + the `npm` environment as a trusted
   # publisher. One package bundles every platform library (~14 MB each).
   npm:
-    needs: [finalize, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
+    needs: [finalize, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
     # GitHub-hosted: npm only accepts provenance from github-hosted runners (ADR 0001).
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
@@ -500,32 +547,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
+      - name: Fetch immutable binding assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-release-packages.sh
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: bindings-lib-*
-          path: ${{ runner.temp }}/libs
-      - name: Stage platform libraries
-        run: |
-          scripts/bindings.sh version "$TAG"
-          for d in "$RUNNER_TEMP"/libs/bindings-lib-*; do
-            target=${d##*/bindings-lib-}
-            scripts/bindings.sh stage-node "$(ls "$d"/*pleno_dlp.*)" "$target"
-          done
-      - name: Test and publish
-        working-directory: bindings/node
+      - name: Stage immutable tarball
         run: |
           npm install -g npm@11.19.0
-          npm ci --no-audit --no-fund
-          npm test
-          # Staged publishing: the trusted publisher requires a maintainer to
-          # approve each version with 2FA (`npm stage approve <id>` or the
-          # npmjs.com UI) before it becomes public; CI only stages it.
-          npm stage publish --provenance --access public
+          npm stage publish ./dist/*.tgz --provenance --access public
+
+  verify-registries:
+    needs: [pypi, npm]
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: [pypi, npm]
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch immutable binding assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/fetch-release-packages.sh
+      - name: Verify public registry bytes
+        env:
+          REGISTRY: ${{ matrix.registry }}
+        run: python3 .github/scripts/release-packages.py "$REGISTRY" dist "${GITHUB_REF_NAME#v}"

@@ -3,6 +3,11 @@
 set -euo pipefail
 sha=$(git rev-parse --verify "${GITHUB_SHA:?}^{commit}")
 [[ $(git rev-parse HEAD) == "$sha" ]] || { echo 'unexpected checkout' >&2; exit 1; }
+if [[ ${GITHUB_REF:?} == refs/tags/* ]]; then
+  tagged=$(git rev-parse --verify "$GITHUB_REF^{commit}")
+  [[ $tagged == "$sha" ]]
+  git merge-base --is-ancestor "$tagged" refs/remotes/origin/main
+fi
 bash .github/scripts/local-run.sh verify "$sha"
 
 # The last main commit before adoption is the initial trust boundary. A tag or
