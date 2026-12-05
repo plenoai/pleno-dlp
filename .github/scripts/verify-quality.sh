@@ -1,38 +1,12 @@
 #!/usr/bin/env bash
-# GitHub verifies commit signatures, and the commit tree covers the local record.
 set -euo pipefail
+[[ ${GITHUB_REF:?} == refs/tags/* ]]
 sha=$(git rev-parse --verify "${GITHUB_SHA:?}^{commit}")
-[[ $(git rev-parse HEAD) == "$sha" ]] || { echo 'unexpected checkout' >&2; exit 1; }
-if [[ ${GITHUB_REF:?} == refs/tags/* ]]; then
-  tagged=$(git rev-parse --verify "$GITHUB_REF^{commit}")
-  [[ $tagged == "$sha" ]]
-  git merge-base --is-ancestor "$tagged" refs/remotes/origin/main
-fi
-bash .github/scripts/local-run.sh verify "$sha"
+[[ $(git rev-parse HEAD) == "$sha" && $(git rev-parse --verify "$GITHUB_REF^{commit}") == "$sha" ]]
+repo="repos/${GITHUB_REPOSITORY:?}"
+# Bind membership and protection to the same observed main tip.
+main=$(gh api "$repo/branches/main" | jq -er 'select(.protected == true) | .commit.sha')
+git merge-base --is-ancestor "$sha" "$main"
 
-# The last main commit before adoption is the initial trust boundary. A tag or
-# rerun may be older than the latest successful push, so use it only if it is
-# on the first-parent path to this checkout.
-base=2f4ad53f9cd372b9763da05e8d0c7c3e0f8f0395
-chain=$(git rev-list --first-parent "$sha")
-grep -Fxq "$base" <<<"$chain" || { echo 'commit outside trusted history' >&2; exit 1; }
-[[ $sha != "$base" ]] || { echo 'commit predates local quality records' >&2; exit 1; }
-run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0] | select(.) | [.id, .head_sha] | @tsv')
-read -r run_id previous <<<"$run"
-since_adoption=$(git rev-list --first-parent "$base..$sha")
-if [[ -n "$previous" ]] && grep -Fxq "$previous" <<<"$since_adoption"; then
-  # Successful runs from the previous workflow ran the tests directly. Only
-  # advance the boundary for a run whose local-provenance step succeeded.
-  checked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '
-    any(.jobs[]; .name == "verify" and .conclusion == "success" and
-      any(.steps[]; .name == "Verify commit signatures and local quality record" and .conclusion == "success"))')
-  if [[ $checked == true ]]; then
-    base=$previous
-  fi
-fi
-commits=$(git rev-list --first-parent "$base..$sha")
-for commit in ${commits:-$sha}; do
-  verified=$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit" --jq '.commit.verification.verified')
-  [[ $verified == true ]] || { echo "unverified commit: $commit" >&2; exit 1; }
-done
-printf 'Verified local quality record for %s\n' "$sha"
+gh api --paginate "$repo/commits/$sha/check-runs?app_id=6070083&check_name=Treewitness%20%2F%20local-quality&filter=all&per_page=100" |
+  jq -se --arg sha "$sha" -f .github/scripts/treewitness-check.jq

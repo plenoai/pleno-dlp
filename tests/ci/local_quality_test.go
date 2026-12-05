@@ -13,34 +13,31 @@ import (
 
 func TestWorkflowsVerifyLocalQuality(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
-	for name, job := range map[string]string{"test": "verify", "release": "quality"} {
-		data, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", ".github", "workflows", name+".yml"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var workflow struct {
-			Jobs map[string]struct {
-				Steps []struct {
-					Run string
-				}
+	name, job := "release", "quality"
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", ".github", "workflows", name+".yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workflow struct {
+		Jobs map[string]struct {
+			Steps []struct {
+				Run string
 			}
-		}
-		if err := yaml.Unmarshal(data, &workflow); err != nil {
-			t.Fatal(err)
-		}
-		if name == "test" && len(workflow.Jobs) != 1 {
-			t.Error("main must run only the quality verification job")
-		}
-		var commands []string
-		for _, step := range workflow.Jobs[job].Steps {
-			if step.Run != "" {
-				commands = append(commands, step.Run)
-			}
-		}
-		if strings.Join(commands, "\n") != "bash .github/scripts/verify-quality.sh" {
-			t.Errorf("%s.%s must run the shared verifier, got %q", name, job, commands)
 		}
 	}
+	if err := yaml.Unmarshal(data, &workflow); err != nil {
+		t.Fatal(err)
+	}
+	var commands []string
+	for _, step := range workflow.Jobs[job].Steps {
+		if step.Run != "" {
+			commands = append(commands, step.Run)
+		}
+	}
+	if strings.Join(commands, "\n") != "bash .github/scripts/verify-quality.sh" {
+		t.Errorf("%s.%s must run the shared verifier, got %q", name, job, commands)
+	}
+
 }
 
 func TestLocalRecordBindsPassingSuiteToTree(t *testing.T) {
@@ -89,4 +86,21 @@ func TestLocalRecordBindsPassingSuiteToTree(t *testing.T) {
 	run(false, "bash", entry, "verify")
 	run(false, "bash", entry, "run")
 	run(false, "bash", entry, "verify")
+}
+
+func TestTreewitnessCheck(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	filter := filepath.Join(filepath.Dir(file), "..", "..", ".github", "scripts", "treewitness-check.jq")
+	valid := `{"id":1,"app":{"id":6070083},"name":"Treewitness / local-quality","head_sha":"abc","status":"completed","conclusion":"success"}`
+	pending := strings.NewReplacer(`"id":1`, `"id":2`, "completed", "in_progress", `"success"`, "null").Replace(valid)
+	for name, runs := range map[string]string{"success": valid, "missing": "", "wrong app": strings.Replace(valid, "6070083", "1", 1), "stale": strings.Replace(valid, "abc", "def", 1), "pending": valid + "," + pending} {
+		t.Run(name, func(t *testing.T) {
+			cmd := exec.Command("jq", "-se", "--arg", "sha", "abc", "-f", filter)
+			cmd.Stdin = strings.NewReader(`{"check_runs":[` + runs + `]}`)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (name == "success") {
+				t.Fatalf("result %s, error %v", out, err)
+			}
+		})
+	}
 }
