@@ -4,183 +4,21 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  test:
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+  verify:
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Install Git with offline promisor-object support
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends software-properties-common
-          sudo add-apt-repository -y ppa:git-core/ppa
-          # The git-core PPA intermittently returns 503; retry before failing.
-          for attempt in 1 2 3 4 5; do
-            if sudo apt-get -o Acquire::Retries=5 update && \
-               sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends git; then
-              break
-            fi
-            if [ "$attempt" = 5 ]; then exit 1; fi
-            sleep $((attempt * 15))
-          done
-          git --version
-      - name: Record clean runner capacity
-        run: |
-          go clean -cache
-          {
-            df -Pk "$GITHUB_WORKSPACE" /tmp
-            go env GOCACHE GOMODCACHE
-            du -sk /opt/hostedtoolcache/go "$(go env GOCACHE)" "$(go env GOMODCACHE)" 2>/dev/null || true
-          } | tee "$RUNNER_TEMP/disk-before-validation.txt"
-      - name: Preserve capacity evidence before compilation
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: flash-disk-before-validation
-          path: ${{ runner.temp }}/disk-before-validation.txt
-          if-no-files-found: error
-          retention-days: 1
-      - run: bash tests/ci/full-race.sh
+      - name: Verify commit signatures and local quality record
         env:
-          RACE_BASE: ${{ github.event.before }}
-      - name: Source-to-detector prefilter boundary
-        run: go test ./pkg/connectors -run '^TestSourceFixtureDetectorKeywordMatrix$' -race -count=1
-      - name: CLI boundary E2E
-        run: bash tests/e2e/run.sh
-      - name: Crash telemetry schema contract
-        run: go test ./pkg/telemetry/crash -count=1
-      - name: Crash relay schema contract (vendored)
-        run: node --test workers/crash-relay/crash-relay.test.js
-
-  # Static gates compile independently of the race build, so they run in a
-  # parallel job instead of serializing ahead of full-race.sh on the
-  # test job's critical path.
-  lint:
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: gofmt
-        run: |
-          unformatted=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
-          if [ -n "$unformatted" ]; then echo "Unformatted files:"; echo "$unformatted"; exit 1; fi
-      - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...
-      - run: go vet ./...
-      - name: govulncheck
-        run: |
-          report="$(mktemp)"
-          trap 'rm -f "$report"' EXIT
-          go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -json ./... > "$report"
-          # ponytail: GO-2026-5932 has no fixed version and only a module-level
-          # trace; remove this exception when x/crypto or go-git ships a fix.
-          unexpected="$(
-            jq -r 'select(.finding and .finding.osv != "GO-2026-5932") | .finding.osv' "$report" |
-              sort -u
-          )"
-          if [ -n "$unexpected" ]; then
-            printf 'Unexpected govulncheck findings:\n%s\n' "$unexpected"
-            exit 1
-          fi
-      - run: go build ./...
-
-  detector-unit:
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      # detector_unit-tagged tests are excluded from the plain `go test ./...`
-      # run above so they can carry heavier per-detector fixtures. They must
-      # still compile and pass on every push/PR — run them in their own
-      # parallel job with a longer timeout instead of folding them into the
-      # `test` job above.
-      - run: go test -tags=detector_unit ./pkg/detectors/... -race -count=1 -timeout 15m
-
-  # opf-native fits the 2 vCPU class after its package bound; keeping it apart from
-  # the test job lets it run in parallel instead of queuing behind it.
-  opf-native:
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Install Git with offline promisor-object support
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends software-properties-common
-          sudo add-apt-repository -y ppa:git-core/ppa
-          # The git-core PPA intermittently returns 503; retry before failing.
-          for attempt in 1 2 3 4 5; do
-            if sudo apt-get -o Acquire::Retries=5 update && \
-               sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends git; then
-              break
-            fi
-            if [ "$attempt" = 5 ]; then exit 1; fi
-            sleep $((attempt * 15))
-          done
-          git --version
-      - name: Install native build configuration tool
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake
-      - run: cmake --version
-      - run: make opf-native-test
-
-  # Embeddable API bindings (docs/library.md): build the c-shared library and
-  # run the Python and Node.js suites against it, plus the release packaging
-  # steps so a broken wheel or npm tarball fails before a tag is pushed.
-  bindings:
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - run: scripts/bindings.sh lib "$RUNNER_TEMP/lib"
-      - run: python -m pip install --disable-pip-version-check setuptools==80.9.0 wheel==0.45.1 pytest==8.4.2
-      - name: Python wheel
-        run: |
-          scripts/bindings.sh wheel "$RUNNER_TEMP/lib/libpleno_dlp.so" manylinux-auto-aarch64 "$RUNNER_TEMP/dist"
-          python -m pip install --disable-pip-version-check "$RUNNER_TEMP"/dist/*.whl
-          cd "$RUNNER_TEMP" && python -m pytest -q "$GITHUB_WORKSPACE/bindings/python/tests"
-      - name: Node package
-        working-directory: bindings/node
-        run: |
-          ../../scripts/bindings.sh stage-node "$RUNNER_TEMP/lib/libpleno_dlp.so" linux-arm64
-          npm ci --no-audit --no-fund
-          npm test
-          npm pack --dry-run
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/verify-quality.sh

@@ -1,0 +1,92 @@
+package ci
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+func TestWorkflowsVerifyLocalQuality(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	for name, job := range map[string]string{"test": "verify", "release": "quality"} {
+		data, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", ".github", "workflows", name+".yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var workflow struct {
+			Jobs map[string]struct {
+				Steps []struct {
+					Run string
+				}
+			}
+		}
+		if err := yaml.Unmarshal(data, &workflow); err != nil {
+			t.Fatal(err)
+		}
+		if name == "test" && len(workflow.Jobs) != 1 {
+			t.Error("main must run only the quality verification job")
+		}
+		var commands []string
+		for _, step := range workflow.Jobs[job].Steps {
+			if step.Run != "" {
+				commands = append(commands, step.Run)
+			}
+		}
+		if strings.Join(commands, "\n") != "bash .github/scripts/verify-quality.sh" {
+			t.Errorf("%s.%s must run the shared verifier, got %q", name, job, commands)
+		}
+	}
+}
+
+func TestLocalRecordBindsPassingSuiteToTree(t *testing.T) {
+	_, file, _, _ := runtime.Caller(0)
+	work := t.TempDir()
+	scripts := filepath.Join(work, ".github", "scripts")
+	if err := os.MkdirAll(scripts, 0755); err != nil {
+		t.Fatal(err)
+	}
+	recorder, err := os.ReadFile(filepath.Join(filepath.Dir(file), "..", "..", ".github", "scripts", "local-run.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, contents string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(contents), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(success bool, args ...string) {
+		t.Helper()
+		cmd := exec.Command(args[0], args[1:]...)
+		cmd.Dir = work
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != success {
+			t.Fatalf("%v: got %v, want success=%t\n%s", args, err, success, out)
+		}
+	}
+	commit := func() {
+		t.Helper()
+		run(true, "git", "add", ".")
+		run(true, "git", "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "fixture")
+	}
+	entry := filepath.Join(scripts, "local-run.sh")
+	write(entry, string(recorder))
+	write(filepath.Join(scripts, "local-quality.sh"), "exit 0\n")
+	run(true, "git", "init", "-q")
+	commit()
+	run(false, "bash", entry, "verify")
+	run(true, "bash", entry, "run")
+	commit()
+	run(true, "bash", entry, "verify")
+	write(filepath.Join(scripts, "local-quality.sh"), "exit 1\n")
+	commit()
+	run(false, "bash", entry, "verify")
+	run(false, "bash", entry, "run")
+	run(false, "bash", entry, "verify")
+}

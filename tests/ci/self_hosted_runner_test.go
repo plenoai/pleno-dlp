@@ -91,8 +91,7 @@ func expectedRunnerLabels(workflow, job string) string {
 			return label
 		}
 	}
-	if workflow == "test.yml" && job == "test" ||
-		workflow == "release.yml" && (job == "quality" || job == "native") {
+	if workflow == "release.yml" && job == "native" {
 		return largeRunnerLabel
 	}
 	return smallRunnerLabel
