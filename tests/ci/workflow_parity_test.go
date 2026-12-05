@@ -8,38 +8,35 @@ import (
 	"testing"
 )
 
-func TestTestAndReleaseUseCentralFullRaceGate(t *testing.T) {
+func TestLocalQualityRunsReleaseChecks(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	sharedGates := []string{
-		"sudo add-apt-repository -y ppa:git-core/ppa",
+	data, err := os.ReadFile(filepath.Join(root, ".github", "scripts", "local-quality.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, gate := range []string{
+		"gofmt -l",
 		"go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...",
 		"go vet ./...",
+		"go run golang.org/x/vuln/cmd/govulncheck@v1.1.4",
 		"select(.finding and .finding.osv != \"GO-2026-5932\")",
 		"go build ./...",
+		"unset RACE_BASE",
 		"bash tests/ci/full-race.sh",
 		"go test ./pkg/connectors -run '^TestSourceFixtureDetectorKeywordMatrix$' -race -count=1",
 		"bash tests/e2e/run.sh",
 		"go test ./pkg/telemetry/crash -count=1",
 		"node --test workers/crash-relay/crash-relay.test.js",
 		"go test -tags=detector_unit ./pkg/detectors/... -race -count=1 -timeout 15m",
-	}
-	for _, name := range []string{"test.yml", "release.yml"} {
-		data, err := os.ReadFile(filepath.Join(root, ".github", "workflows", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := string(data)
-		if strings.Count(text, "bash tests/ci/full-race.sh") != 1 {
-			t.Errorf("%s must invoke centralized race gate exactly once", name)
-		}
-		if strings.Contains(text, "go test ./... -race") {
-			t.Errorf("%s contains a divergent inline full-race command", name)
-		}
-		for _, gate := range sharedGates {
-			if !strings.Contains(text, gate) {
-				t.Errorf("%s omits main's shared release gate %q", name, gate)
-			}
+		"make opf-native-test",
+		"scripts/bindings.sh lib",
+		"scripts/bindings.sh wheel",
+		"scripts/bindings.sh smoke",
+		"npm pack --dry-run",
+	} {
+		if !strings.Contains(string(data), gate) {
+			t.Errorf("local quality suite omits %q", gate)
 		}
 	}
 }
@@ -58,7 +55,7 @@ func TestReleaseWorkflowRemainsTagOnlyAndProvisionsJobTools(t *testing.T) {
 	}
 
 	setupGoJobs := strings.Count(release, "- uses: actions/setup-go@")
-	if setupGoJobs != 5 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
+	if setupGoJobs != 4 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
 		t.Errorf("all %d release Go setup jobs must disable cache to avoid flash disk pressure", setupGoJobs)
 	}
 
@@ -182,50 +179,5 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	}
 	if !strings.Contains(config, "draft: true") || !strings.Contains(config, "replace_existing_draft: true") {
 		t.Error("GoReleaser must leave a replaceable draft for the final publication step")
-	}
-}
-
-// The test job is the workflow's critical path; static gates must run in the
-// parallel lint job instead of serializing ahead of the race build there.
-func TestTestWorkflowRunsStaticGatesBesideRaceJob(t *testing.T) {
-	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	data, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "test.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	jobs := map[string]string{}
-	job := ""
-	for _, line := range strings.Split(string(data), "\n") {
-		if match := jobLine.FindStringSubmatch(line); match != nil {
-			job = match[1]
-		}
-		if job != "" {
-			jobs[job] += line + "\n"
-		}
-	}
-	lint, race := jobs["lint"], jobs["test"]
-	if lint == "" || race == "" {
-		t.Fatal("test.yml must define separate lint and test jobs")
-	}
-	if strings.Contains(lint, "needs:") || strings.Contains(race, "needs:") {
-		t.Error("lint and test jobs must run in parallel")
-	}
-	for _, gate := range []string{
-		"gofmt -l",
-		"go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...",
-		"go vet ./...",
-		"go run golang.org/x/vuln/cmd/govulncheck@v1.1.4",
-		"go build ./...",
-	} {
-		if !strings.Contains(lint, gate) {
-			t.Errorf("lint job must run %q", gate)
-		}
-		if strings.Contains(race, gate) {
-			t.Errorf("test job must not serialize %q ahead of the race build", gate)
-		}
-	}
-	if !strings.Contains(race, "bash tests/ci/full-race.sh") {
-		t.Error("test job must run the centralized race gate")
 	}
 }

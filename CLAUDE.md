@@ -24,24 +24,24 @@ without invoking the orchestrator.
 - All Go packages live in a single Go module rooted at this repo. New
   packages go under `pkg/<area>/<name>/` without their own `go.mod`
   (single-module configuration).
-- Test locally before pushing: run `scripts/race-affected.sh` (race
-  detector over packages changed since `origin/main` plus their reverse
-  dependencies; `go.mod`/`go.sum` changes widen it to `./...`). There is
-  no PR CI and no required check; pull requests merge on local evidence.
-- `main` push runs `test.yml` with the race run narrowed to packages
-  affected since the previous main tip; fix regressions it finds in a
-  follow-up commit. The tag release still runs the full `./...` race
-  suite as the final gate.
+- Commit the candidate changes, then run `bash .github/scripts/local-run.sh run`
+  from the repository. It checks the committed tree in an isolated checkout.
+  After it succeeds, stage `.github/local-runs/quality` and amend the commit
+  with `git commit --amend -S --no-edit`. Check the resulting commit with
+  `bash .github/scripts/local-run.sh verify HEAD`. Repeat after a rebase or
+  merge that changes the checked inputs. Sign commits with a GitHub-verified
+  key or merge using GitHub's signed merge.
+- The main push and tag release verify the recorded tree and the signatures
+  of first-parent commits since the last verified main push. The tag release
+  builds and checks the distributable artifacts after this verification.
 - Releases trigger exclusively by tag push: `vX.Y.Z` → Go binary release
   via GoReleaser trusted publishing.
-- `main` push runs build + tests only — it does not publish (this is a
-  CLI binary, not a service).
 - Because this tool handles secret material, every new secret detector
   must either implement `Verify()` or be explicitly marked
   unverified-only. PII detectors must set
   `ExtraData["finding_class"]="pii"` so downstream callers can route by
   class.
-- The verify-coverage classification is enforced in CI. Any new
+- The local quality suite enforces the verify-coverage classification. Any new
   non-Verifier detector requires three coordinated edits:
   (1) register under `pkg/detectors/<provider>/`,
   (2) add a row to `docs/verify-coverage.md` (machine block + prose
