@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/plenoai/pleno-dlp/pkg/detectors"
@@ -14,7 +15,8 @@ func TestNoArchiveExtractionScansArchiveOpaquely(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	w, _ := zw.Create("config.env")
-	_, _ = w.Write([]byte("AWS_KEY=" + akia + "\n"))
+	// Pad so deflate emits Huffman blocks; a tiny entry is stored verbatim and the opaque scan would still see it.
+	_, _ = w.Write([]byte(strings.Repeat("PAD=1\n", 256) + "AWS_KEY=" + akia + "\n"))
 	_ = zw.Close()
 
 	for _, tc := range []struct {
