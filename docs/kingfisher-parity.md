@@ -241,7 +241,7 @@ rule=betterleaks.gcp-service-account validation=Betterleaks status=covered detec
 rule=betterleaks.generic-api-key validation=- status=partial detector=GenericHighEntropy verified=-
 rule=betterleaks.generic-credential-uri validation=CredentialUri status=covered detector=GitCredentialsURL,Postgres verified=native
 rule=betterleaks.gitea-access-token validation=- status=covered detector=Gitea verified=native
-rule=betterleaks.github-app-token validation=Betterleaks status=covered detector=GitHubApp verified=native
+rule=betterleaks.github-app-token validation=Betterleaks status=covered detector=GitHub,GitHubApp verified=native
 rule=betterleaks.github-fine-grained-pat validation=Betterleaks status=covered detector=GitHub,GitHubFineGrained verified=native
 rule=betterleaks.github-oauth validation=Betterleaks status=covered detector=GitHub verified=base:GitHub
 rule=betterleaks.github-pat validation=Betterleaks status=covered detector=GitHub verified=native

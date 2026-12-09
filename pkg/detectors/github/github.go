@@ -104,6 +104,11 @@ func loadRevokeMode(clientID, clientSecret string) string {
 var (
 	classicRe = sync.OnceValue(func() *detectors.Regexp { return detectors.MustCompile(`ghp_[A-Za-z0-9]{36}\b`) })
 	fineRe    = sync.OnceValue(func() *detectors.Regexp { return detectors.MustCompile(`github_pat_[A-Za-z0-9_]{82}\b`) })
+	oauthRe   = sync.OnceValue(func() *detectors.Regexp { return detectors.MustCompile(`gh[ou]_[A-Za-z0-9]{36}\b`) })
+	// Pre-2021 tokens are bare 40-hex; require a GitHub-named assignment so commit SHAs stay out.
+	legacyRe = sync.OnceValue(func() *detectors.Regexp {
+		return detectors.MustCompile(`(?i)github[a-z0-9_.-]{0,24}["']?\s*[:=]\s*["']?([0-9a-f]{40})\b`)
+	})
 )
 
 const (
@@ -115,15 +120,24 @@ type Scanner struct{}
 
 func (Scanner) Type() detectors.DetectorType { return detectors.GitHub }
 
-func (Scanner) Keywords() []string { return []string{"ghp_", "github_pat_"} }
+func (Scanner) Keywords() []string { return []string{"ghp_", "gho_", "ghu_", "github_pat_", "github"} }
 
 func (s Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]detectors.Result, error) {
-	if !detectors.HasWordRunCandidate(data, "ghp_", classicTokenLen) &&
-		!detectors.HasWordRunCandidate(data, "github_pat_", fineTokenLen) {
-		return nil, nil
+	var matches [][]int
+	if detectors.HasWordRunCandidate(data, "ghp_", classicTokenLen) {
+		matches = append(matches, detectors.FindAllLeftWordBoundary(classicRe(), data)...)
 	}
-	matches := detectors.FindAllLeftWordBoundary(classicRe(), data)
-	matches = append(matches, detectors.FindAllLeftWordBoundary(fineRe(), data)...)
+	if detectors.HasWordRunCandidate(data, "github_pat_", fineTokenLen) {
+		matches = append(matches, detectors.FindAllLeftWordBoundary(fineRe(), data)...)
+	}
+	if detectors.HasWordRunCandidate(data, "gho_", classicTokenLen) || detectors.HasWordRunCandidate(data, "ghu_", classicTokenLen) {
+		matches = append(matches, detectors.FindAllLeftWordBoundary(oauthRe(), data)...)
+	}
+	if bytes.Contains(bytes.ToLower(data), []byte("github")) {
+		for _, m := range legacyRe().FindAllSubmatchIndex(data, -1) {
+			matches = append(matches, m[2:4])
+		}
+	}
 	if len(matches) == 0 {
 		return nil, nil
 	}
@@ -134,7 +148,7 @@ func (s Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]dete
 		extra := map[string]string{
 			"github_token_type": tokenType(token),
 		}
-		if strings.HasPrefix(token, "ghp_") {
+		if tokenType(token) == "classic" || tokenType(token) == "oauth" || tokenType(token) == "user-to-server" {
 			// A bad CRC32 suffix means GitHub never issued the token (an
 			// example, a placeholder, or a truncated copy): reject it
 			// offline instead of reporting or verifying it (#934).
@@ -252,9 +266,8 @@ func hasPrivilegedScope(scopes string) bool {
 //   - ghs_           server-to-server token (GitHub App installation)
 //   - ghr_           refresh token
 //
-// The detector only matches ghp_ and github_pat_ in regex; the other
-// prefixes are surfaced if a future regex expansion picks them up,
-// which keeps tokenType useful as a forward-looking helper.
+// ghs_ is owned by the githubapp detector and ghr_ cannot authenticate /user,
+// so neither is matched here. A bare 40-hex token is the pre-2021 format.
 func tokenType(token string) string {
 	switch {
 	case strings.HasPrefix(token, "github_pat_"):
@@ -269,6 +282,8 @@ func tokenType(token string) string {
 		return "server-to-server"
 	case strings.HasPrefix(token, "ghr_"):
 		return "refresh"
+	case len(token) == 40:
+		return "legacy"
 	default:
 		return "unknown"
 	}

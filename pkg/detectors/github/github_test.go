@@ -4,8 +4,10 @@ package github
 
 import (
 	"context"
+	"crypto/sha1"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -565,5 +567,31 @@ func TestClassicChecksumRejection(t *testing.T) {
 	bad := "ghp_" + body + "000000"
 	if res, _ := redactiontest.FromData(t, Scanner{}, context.Background(), true, []byte(" "+bad)); len(res) != 0 {
 		t.Fatalf("invalid checksum must be rejected: got %+v", res)
+	}
+}
+
+func TestFromData_OAuthAndLegacy(t *testing.T) {
+	body := "gho_abcdefghijklmnopqrstuvwxyzABCD" + detectors.CRC32Base62("abcdefghijklmnopqrstuvwxyzABCD")
+	legacy := fmt.Sprintf("%x", sha1.Sum([]byte("pleno-dlp legacy fixture")))
+	for _, tc := range []struct {
+		name, in, typ string
+		want          int
+	}{
+		{"oauth", " " + body, "oauth", 1},
+		{"oauth bad checksum", " gho_" + strings.Repeat("A", 36), "", 0},
+		{"legacy env", strings.Join([]string{"GITHUB_TOKEN", legacy}, "="), "legacy", 1},
+		{"legacy yaml", strings.Join([]string{"github_access_token: \"", legacy, "\""}, ""), "legacy", 1},
+		{"commit sha url", strings.Join([]string{"https://github.com/o/r/commit", legacy}, "/"), "", 0},
+		{"bare hex", strings.Join([]string{"sha", legacy}, "="), "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, _ := redactiontest.FromData(t, Scanner{}, context.Background(), false, []byte(tc.in))
+			if len(res) != tc.want {
+				t.Fatalf("got %d results, want %d", len(res), tc.want)
+			}
+			if tc.want == 1 && res[0].ExtraData["github_token_type"] != tc.typ {
+				t.Fatalf("token_type = %q, want %q", res[0].ExtraData["github_token_type"], tc.typ)
+			}
+		})
 	}
 }
