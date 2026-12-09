@@ -1,0 +1,318 @@
+name: CI/CD
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Every job below installs via uv against the same workspace `uv.lock`, so
+# `astral-sh/setup-uv` derives an identical cache key for each of them (the key
+# embeds a hash of the lock files). The jobs run concurrently, so they race to
+# save that one key and GitHub emits
+#   "Failed to save: Unable to reserve cache with key setup-uv-... another job
+#    may be creating this cache"
+# on whichever job loses the race (observed on the `extras` job). A distinct
+# `cache-suffix` per job namespaces the key so exactly one writer exists per
+# key, while still restoring per-job caches across runs.
+#
+# Runners: this repository is public, so every job runs on a GitHub-hosted
+# runner. Persistent self-managed runners in a public repo let any pull request
+# execute arbitrary code on infrastructure that survives between runs (reported
+# by sisakulint's runner rule). Keep the labels GitHub-hosted when adding jobs.
+
+jobs:
+  check:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # cache-suffix keeps this job's uv cache key distinct from the other
+      # parallel jobs. All five jobs share the same runner image and root
+      # uv.lock, so without a suffix they collide on the identical cache key
+      # and race to save it — the loser logs
+      # "Unable to reserve cache ... another job may be creating this cache".
+      # Per-job suffixes give each job its own key, so saves never contend.
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Unique per-job cache suffix. All five jobs derive the same
+          # OS/arch/Python/uv.lock cache key, so their parallel cache saves
+          # race and the losers log "Unable to reserve cache ... another
+          # job may be creating this cache". Distinct keys remove the race
+          # while restore-keys still warm each job from the others' caches.
+          #
+          # Lint-only job: it never installs the project, so restoring the
+          # (large) uv cache is pure overhead. Disabling it also keeps this job
+          # out of the cache save race described on the `test` job. Keep a
+          # distinct `cache-suffix` even while caching is off so the invariant
+          # guarded by packages/sdk/tests/test_ci_workflow.py and
+          # packages/training/tests/test_ci_workflow_cache.py holds (no key is
+          # ever shared between jobs).
+          enable-cache: false
+          cache-suffix: check
+      - name: Check committed uv lock
+        run: uv lock --check
+      - run: uvx ruff check server/src/
+      - run: uvx ruff format --check server/src/
+
+  test:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # setup-uv defaults `cache-dependency-glob` to `**/uv.lock`, so every
+          # step that does not override the key derives the *same* uv cache
+          # key. The key is scoped to the repository ref, so the reservation
+          # warning can be produced by two jobs in this workflow, by two
+          # concurrent runs of it, or by a different workflow (e.g. a release)
+          # dispatched against the same ref. GitHub only lets one writer
+          # reserve a key and the losers log "Failed to save: Unable to reserve
+          # cache ... another job may be creating this cache".
+          #
+          # `save-cache` is NOT a setup-uv input (the action only exposes
+          # `enable-cache`/`cache-suffix`), so an earlier `save-cache: false`
+          # guard was silently ignored and the job still saved the shared key
+          # (the warning came back, most recently on `extras`). Give every
+          # caching job a distinct `cache-suffix` so the keys can never collide
+          # — here and in every other workflow that can be dispatched against
+          # the same ref (see .github/workflows/release-*.yml); the lint-only
+          # `check` job disables caching entirely. Keep this invariant when
+          # adding jobs (guarded by packages/sdk/tests/test_ci_workflow.py and
+          # packages/training/tests/test_ci_uv_cache.py).
+          cache-suffix: test
+      # `--extra image` installs presidio-image-redactor + pillow so the image
+      # OCR redaction tests run for real in CI. These deps also ship in the
+      # runtime image (see Dockerfile), so CI exercises the same code path
+      # production runs.
+      - run: uv sync --locked --extra image
+        working-directory: server
+      - run: uv run pytest tests/ -v
+        working-directory: server
+
+  sdk:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Own key: setup-uv has no restore-only mode, so give this job its own
+          # `cache-suffix` instead of racing sibling jobs (or a release
+          # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
+          cache-suffix: sdk
+      - name: Sync workspace
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uvx ruff check packages/sdk/src packages/sdk/tests
+          uvx ruff format --check packages/sdk/src packages/sdk/tests
+      - name: Test
+        working-directory: packages/sdk
+        run: uv run pytest -q
+
+  extras:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Own key: setup-uv has no restore-only mode, so give this job its own
+          # `cache-suffix` instead of racing sibling jobs (or a release
+          # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
+          cache-suffix: extras
+      - name: Sync workspace
+        run: uv sync --locked
+      - name: Lint
+        run: |
+          uvx ruff check packages/presidio-extras/src packages/presidio-extras/tests
+          uvx ruff format --check packages/presidio-extras/src packages/presidio-extras/tests
+      - name: Test
+        working-directory: packages/presidio-extras
+        run: uv run pytest -q
+
+  training:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Own key: setup-uv has no restore-only mode, so give this job its own
+          # `cache-suffix` instead of racing sibling jobs (or a release
+          # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
+          cache-suffix: training
+      # datasets/transformers unlock the 3 hf-dependent test modules without
+      # pulling the full `hf` extra (accelerate→torch is ~2GB and needless
+      # for unit tests). The rest of the suite runs on the dev group alone.
+      - name: Test
+        working-directory: packages/training
+        run: uv run --locked --with datasets --with transformers pytest -q
+
+  deploy:
+    needs: [check, test, sdk]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && needs.check.result == 'success' &&
+        needs.test.result == 'success' && needs.sdk.result == 'success'))
+    permissions:
+      contents: read
+      checks: read
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-pleno-anonymize
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require official Treewitness success for this push
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/require-treewitness.sh
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # master
+
+      # Pre-deploy snapshot of running image ref. Combined with the post-deploy
+      # check below, this catches silent fly rejects (image > 8GB rootfs, etc.)
+      # where `flyctl deploy` exits 0 but the running machine keeps the old
+      # image. flyctl renames the local tag to `registry.fly.io/<app>:deployment-<ts>`
+      # so we cannot compare the git sha directly — we assert the ref *changes*.
+      - name: Snapshot pre-deploy image ref
+        id: pre_deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eu
+          BEFORE=$(flyctl machine list --app pleno-anonymize --json 2>/dev/null \
+            | jq -r '[.[] | .config.image] | sort | unique | join(",")' || echo "")
+          echo "before=${BEFORE}"
+          echo "before=${BEFORE}" >> "$GITHUB_OUTPUT"
+
+      # --remote-only offloads the docker build to fly's remote builder, which
+      # has a persistent BuildKit cache across deploys. This eliminates two
+      # sinks the local build path incurred:
+      #   1. ~252s exporting layers to GHA cache (`cache-to: type=gha,mode=max`)
+      #   2. ~99s uploading the local image to registry.fly.io
+      # The fly 8GB rootfs limit is no longer pre-checked locally — the
+      # post-deploy image-ref drift check below is what actually catches
+      # silent fly rejects in practice, and that path is preserved.
+      #
+      # --strategy immediate destroys the existing machine and creates a fresh
+      # one. Default `rolling` does an in-place update which previously inherited
+      # corrupt state ([PM07] machine still active, refusing to start) on
+      # machine 185173db175798 and re-broke /ready across consecutive deploys.
+      - run: flyctl deploy --remote-only --strategy immediate
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      # Silent-deploy guard (#72). Even with `flyctl deploy` exit 0, fly may
+      # have rejected the image during unpack (rootfs > 8GB, registry race) and
+      # left the previous image running. Assert the running image ref differs
+      # from the pre-deploy snapshot — this is the signal that the new image
+      # actually became live, since flyctl tags with `deployment-<ts>` per push.
+      - name: Verify deployed image ref changed
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -eu
+          EXPECTED_SHA="${{ github.sha }}"
+          BEFORE='${{ steps.pre_deploy.outputs.before }}'
+          # `flyctl deploy --strategy immediate` returns once the platform has
+          # accepted the request, but machines pass through "replacing" before
+          # reaching "started" — the previous one-shot check on commit 7836162
+          # caught machines mid-replace and reported a false "no started
+          # machine" error. Poll for up to ~6 min so the verification only
+          # fires after fly's machine state has settled (a 2.1 GB image pull
+          # can keep machines in "replacing" well past 2 min, see run 826).
+          STARTED=0
+          AFTER=""
+          for i in $(seq 1 72); do
+            flyctl machine list --app pleno-anonymize --json > machines.json
+            STARTED=$(jq '[.[] | select(.state=="started")] | length' machines.json)
+            AFTER=$(jq -r '[.[] | .config.image] | sort | unique | join(",")' machines.json)
+            echo "attempt $i: started=${STARTED} after=${AFTER}"
+            [ "$STARTED" -ge 1 ] && break
+            sleep 5
+          done
+          cat machines.json
+          echo "before=${BEFORE}"
+          echo "after=${AFTER}"
+          echo "started_count=${STARTED}"
+          if [ "$STARTED" -lt 1 ]; then
+            flyctl machine status --app pleno-anonymize "$(jq -r '.[0].id' machines.json)" || true
+            timeout 30 flyctl logs --app pleno-anonymize --no-tail 2>&1 | tail -100 || true
+            echo "::error::no started machine after deploy within 6min (sha=${EXPECTED_SHA})"
+            exit 1
+          fi
+          # Empty BEFORE = first deploy / pre-snapshot failed; skip drift check
+          # but still require AFTER to be non-empty.
+          if [ -z "$AFTER" ]; then
+            echo "::error::no image ref on any machine after deploy (sha=${EXPECTED_SHA})"
+            exit 1
+          fi
+          if [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ]; then
+            echo "::error::image ref unchanged after deploy (silent fly reject suspected; sha=${EXPECTED_SHA}, image=${AFTER})"
+            exit 1
+          fi
+
+      # /ready verification (#72). PR #61 dropped this step, hiding the silent
+      # deploy failure that #47 chased for weeks. Restore: poll /ready for up
+      # to ~6 min (12 * 30s). Records HTTP status + connect/total time per
+      # attempt so failures distinguish 'no TCP' / 'TCP no HTTP' / '5xx body'.
+      - name: Verify /ready after deploy
+        id: ready_check
+        run: |
+          set -u
+          ok=0
+          for i in $(seq 1 12); do
+            response=$(curl -sS --max-time 60 --retry 3 --retry-all-errors --retry-delay 5 \
+              -w "\n__STATUS=%{http_code} CONNECT=%{time_connect}s TOTAL=%{time_total}s" \
+              -H "Accept: application/json" https://pleno-anonymize.fly.dev/ready 2>&1 || true)
+            echo "attempt $i:"
+            # shellcheck disable=SC2001 # multi-line indent prefix; printf-style alt is unreadable
+            echo "$response" | sed 's/^/  /'
+            body=$(echo "$response" | sed '$d')
+            if echo "$body" | grep -q '"status": *"ready"'; then
+              ok=1
+              break
+            fi
+            sleep 30
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::/ready did not return ready within 6 minutes"
+            exit 1
+          fi
+
+      # Diagnostic: dump fly machine status + recent logs when /ready fails.
+      # Mirrors PR #46 — without this we are blind to whether uvicorn started,
+      # the warmup thread crashed, or the proxy is routing to a dead machine.
+      - name: Diagnose deploy on healthcheck failure
+        if: failure() && steps.ready_check.outcome == 'failure'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          echo "=== flyctl status ==="
+          flyctl status --app pleno-anonymize || true
+          echo ""
+          echo "=== flyctl machine list ==="
+          flyctl machine list --app pleno-anonymize || true
+          echo ""
+          echo "=== flyctl logs (last 300 lines) ==="
+          timeout 30 flyctl logs --app pleno-anonymize --no-tail 2>&1 | tail -300 || true

@@ -1,0 +1,20 @@
+[tool.uv]
+# Keep dependency selection reproducible without accepting distributions
+# uploaded in the last day. This used to live only in uv.lock metadata.
+exclude-newer = "1 days"
+
+[tool.uv.workspace]
+# `packages/recognizers` was merged into `packages/sdk` as
+# `pleno_anonymize.recognizers` (PR #138) and is intentionally not a member.
+members = [
+    "server",
+    "packages/training",
+    "packages/sdk",
+    "packages/presidio-extras",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "BLE", "SIM", "RUF"]
+# E501: line-length not enforced (pre-existing long doc-strings)
+# RUF001: ambiguous unicode chars — intentional in Japanese regex patterns (ja.py)
+ignore = ["E501", "RUF001"]

@@ -1,0 +1,175 @@
+name: Release model to HF Hub
+
+# Trusted-publishing-style release for ONNX model artifacts. Mirrors the
+# package/library convention in CLAUDE.md: tag push fires the release. The
+# tag namespace `model/v*` keeps model releases isolated from any future
+# library tags (`v*`) on the same repo.
+#
+# AC reference: issue #71. Real artifact push is gated on #48 producing the
+# trained model under `output/hf-ja-v0X-...`. Until then this workflow can
+# still be exercised via `workflow_dispatch` with `dry-run: true`.
+
+on:
+  push:
+    tags:
+      - 'model/v*'
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'HF Hub revision to push (e.g. v0.13.0). Required for manual dispatch.'
+        required: true
+        type: string
+      model_path:
+        description: 'Trained model directory under packages/training/. Default: output/hf-ja-v02-tiny-aug-ext'
+        required: false
+        type: string
+        default: 'output/hf-ja-v02-tiny-aug-ext'
+      dry_run:
+        description: 'Skip HF Hub push (export + log only).'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    concurrency:
+      # Serialize per-revision so a re-run cannot race itself onto the same
+      # HF branch. Tag-triggered runs have github.ref_name like
+      # `model/v0.13.0`; manual dispatch falls back to the input revision.
+      group: release-model-${{ github.event.inputs.revision || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          # Distinct key: setup-uv's default `**/uv.lock` key is shared per
+          # repository ref, so a release dispatched against the same ref as CI
+          # (or as another workflow) could race to save it and log "Unable to
+          # reserve cache ... another job may be creating this cache". Every
+          # setup-uv step therefore carries a unique `cache-suffix` so no two
+          # can compute the same key (see .github/workflows/ci.yml, guarded by
+          # packages/sdk/tests/test_ci_workflow.py). `save-cache` is not a
+          # setup-uv input, so it cannot be used to opt out of saving.
+          cache-suffix: release-model
+
+      - name: Resolve revision and model path
+        id: resolve
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REVISION: ${{ github.event.inputs.revision }}
+          INPUT_MODEL_PATH: ${{ github.event.inputs.model_path }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            # tag form: model/vX.Y.Z -> revision vX.Y.Z
+            case "$REF_NAME" in
+              model/v*)
+                revision="${REF_NAME#model/}"
+                ;;
+              *)
+                echo "::error::tag $REF_NAME does not match model/v* pattern"
+                exit 1
+                ;;
+            esac
+            # v0.13.0 ships hf_v02_tiny_aug_ext (#48/#98). Future revisions may
+            # bump this — keep the mapping explicit so it's reviewable in PRs.
+            case "$revision" in
+              v0.13.*) model_path="output/hf-ja-v02-tiny-aug-ext" ;;
+              *)       model_path="output/hf-ja-v02-tiny-aug-ext" ;;
+            esac
+            dry_run="false"
+          else
+            revision="$INPUT_REVISION"
+            model_path="${INPUT_MODEL_PATH:-output/hf-ja-v02-tiny-aug-ext}"
+            dry_run="${INPUT_DRY_RUN:-true}"
+          fi
+          {
+            echo "revision=$revision"
+            echo "model_path=$model_path"
+            echo "dry_run=$dry_run"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved: revision=$revision model_path=$model_path dry_run=$dry_run"
+
+      - name: Verify trained model artifact or already-published revision
+        id: verify
+        env:
+          MODEL_PATH: ${{ steps.resolve.outputs.model_path }}
+          DRY_RUN: ${{ steps.resolve.outputs.dry_run }}
+          REVISION: ${{ steps.resolve.outputs.revision }}
+        run: |
+          set -eu
+          full="packages/training/${MODEL_PATH}"
+          if [ -d "$full" ]; then
+            echo "artifact_present=true" >> "$GITHUB_OUTPUT"
+            echo "Trained artifact found at $full"
+            exit 0
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::warning::$full not present; dry-run continues without artifact"
+            echo "artifact_present=false" >> "$GITHUB_OUTPUT"
+            echo "skip_export=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Trained artifacts are gitignored (heavy; produced on RunPod). For
+          # tag-triggered runs, treat the workflow as a verification step: if
+          # the HF Hub revision is already published, the local push happened
+          # out-of-band and we exit success. Otherwise fail with clear guidance.
+          # Use the public HF Hub API via curl — no auth needed for read.
+          tree_url="https://huggingface.co/api/models/0xhikae/ja-ner-onnx/tree/${REVISION}"
+          http_status=$(curl -s -o /tmp/hf-tree.json -w "%{http_code}" "$tree_url" || echo 000)
+          file_count=0
+          if [ "$http_status" = "200" ]; then
+            file_count=$(grep -o '"type":' /tmp/hf-tree.json | wc -l | tr -d ' ')
+          fi
+          if [ "${file_count:-0}" -gt 0 ]; then
+            echo "::notice::HF revision ${REVISION} already has ${file_count} files; treating as already published."
+            echo "artifact_present=false" >> "$GITHUB_OUTPUT"
+            echo "skip_export=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "::error::trained model not found at $full and HF revision ${REVISION} is empty (HTTP $http_status)."
+          echo "::error::Push from a workstation: cd packages/training && uv run --extra hf python -m pleno_ner_training.export_onnx --model ${MODEL_PATH} --output ${MODEL_PATH}-onnx --push-to 0xhikae/ja-ner-onnx --revision ${REVISION}"
+          exit 1
+
+      - name: Install training extras
+        if: steps.verify.outputs.skip_export != 'true'
+        working-directory: packages/training
+        run: uv sync --extra hf
+
+      - name: Export and push ONNX (dry-run guarded)
+        if: steps.verify.outputs.skip_export != 'true'
+        working-directory: packages/training
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_PATH: ${{ steps.resolve.outputs.model_path }}
+          REVISION: ${{ steps.resolve.outputs.revision }}
+          DRY_RUN: ${{ steps.resolve.outputs.dry_run }}
+        run: |
+          set -eu
+          extra_args=""
+          if [ "$DRY_RUN" = "true" ]; then
+            extra_args="--dry-run"
+          else
+            if [ -z "${HF_TOKEN:-}" ]; then
+              echo "::error::HF_TOKEN secret is not set; configure it in repo settings before a non-dry-run release"
+              exit 1
+            fi
+          fi
+          uv run --extra hf python -m pleno_ner_training.export_onnx \
+            --model "${MODEL_PATH}" \
+            --output "${MODEL_PATH}-onnx" \
+            --push-to 0xhikae/ja-ner-onnx \
+            --revision "${REVISION}" \
+            ${extra_args}

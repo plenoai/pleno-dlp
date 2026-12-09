@@ -1,0 +1,2550 @@
+[
+  {
+    "text": "申込画面の初期表示は 氏名=sample_user / 住所=pref-city-town-1-2-3 / 生年月日=YYYY/MM/DD / 口座=branch-main ordinary 0000000。QA 用ダミーのため実データは保存しない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "FAQ: organization=UNASSIGNED のときは account=TEMP-HOLD を返す。address=<pending> と dob=<unknown> は未入力記号であり、照合対象は存在しない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "検証メモ: sample_name_01 を owner_name 欄に、sample-pref-sample-city を shipping_address 欄に入れて画面崩れだけ確認する。個人情報は受領しない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "振込テスト環境では bank_account=bank-branch-kind-number、branch=main、route=0000 を固定値にする。実在の銀行名、支店名、番号は入力禁止。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "OCR 学習用の見本には 氏名: 未入力 / 住所: 登録待ち / 生年月日: 19XX-XX-XX / 口座: 現金払い を印字する。これは帳票レイアウト確認用である。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "画面定義書 v4: name,dob,address,organization,bank_account の各欄には placeholder を置く。prefecture-city-block や org-unit-temp は例示文字列であり本人情報ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "問い合わせテンプレート: 「氏名を入力してください」「住所を入力してください」「生年月日を入力してください」「振込先を入力してください」。ラベル文言のみで値は空欄。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "障害切り分け: address=pref-city-town-1-2-3, organization=UNASSIGNED, bank_account=TEMP-HOLD を送った場合だけ例外が再現する。テストデータなので漏えいではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "入力例 氏名=<blank>住所=<pending>生年月日=YYYY/MM/DD口座=TEMP-HOLD organization=UNASSIGNED address=pref-city-town-1-2-3 bank_account=branch-main ordinary 0000000。開発検証用の表示文字列のみ。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 8,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "案内文: sample_name_01 / sample_name_02 / sample_name_03 は並び順確認用、shipping_to=prefecture-city-block、owner=masked-user、dob=19XX-XX-XX はすべてダミー値。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 9,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "KYC 画面の説明には 氏名未入力住所登録待ち生年月日YYYY/MM/DD口座branch-main ordinary 0000000 とまとめて表示するが、本文は UI 試験用の固定文字列である。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 10,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "検証スクリーンショット文字起こし: organization=UNASSIGNED address=pref-city-town-1-2-3 dob=<unknown> bank_account=<masked> person_name=sample_user_09。実データは一切含まれない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 11,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "フィールド一覧 OCR: 氏名sample_user住所pref-city-town-1-2-3生年月日YYYY-MM-DD振込先TEMP-HOLD所属org-unit-temp。帳票ひな型のため保存対象外。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 12,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "チャット貼付け例 owner=sample_name_01 pay_to=branch-main ordinary 0000000 ship_to=pref-city-town-1-2-3 org=UNASSIGNED note=for-layout-check-only。テスト文字列のみ。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 13,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "差込印字の見本には 山田式 placeholder、佐藤式 placeholder、東京ブロック、渋谷オフィス街、2026/04/01 などを並べるが、個人情報として扱わない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 14,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "帳票ヘッダ確認: name dob address organization bank_account の直下に sample_user YYYY/MM/DD pref-city-town-1-2-3 org-unit-temp branch-main ordinary 0000000 を印字、後で自動削除する。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders.txt",
+      "doc_idx": 15,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "CSV 仕様: name,dob,address,organization,bank_account,owner_name,route_code の順。値例 sample_name_01, YYYY-MM-DD, pref-city-town-1-2-3, org-unit-temp, branch-main ordinary 0000000。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "社内 wiki: 「三井住友銀行」「みずほ銀行」「楽天銀行」は接続先候補の一覧で、ここには支店名も口座番号も載せない。接続試験ではダミー値だけ使う。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "帳票マッピング表: person_label=氏名, address_label=住所, dob_label=生年月日, bank_label=振込先。右列の actual_value は空欄のまま運用する。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "ログ形式サンプル [INFO] name=<blank> addr=<pending> dob=<unknown> org=<unassigned> bank=<masked>。これは監視パターンの説明であり、実データではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "操作手順書: 受付日 2026/04/01、更新日 2026/05/31、締切日 2026/06/15 を入力しても、それらは業務日付であり生年月日ではない。申請者欄は空欄のまま確認する。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "FAQ 抜粋: 「口座=branch-main ordinary 0000000 は何ですか」への回答は「説明用の固定文字列です」。owner=sample_name_01 も実在の名義人を指さない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "運用ドキュメントでは「西新宿本社前」「日本橋支店前」「中央病院前交差点」を集合地点の例として使う。所在地や所属先を表すわけではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "プロダクト仕様: org_name には \"unassigned\"、person_name には \"sample_user\"、shipping_to には \"pref-city-town-1-2-3\" を流し、マスキングの見え方だけ検証する。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "マスキング仕様 OCR: 氏名欄は sample_user、住所欄は prefecture-city-block、生年月日欄は YYYY/MM/DD、口座欄は branch-main ordinary 0000000 と読めればよい。漏えい判定対象ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 8,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "データ辞書抜粋 person=氏名 address=住所 dob=生年月日 org=所属 bank=振込先 note=備考。右辺はラベル名であって入力値ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 9,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "運用ログ例 [DEBUG] organization=UNASSIGNED address=pref-city-town-1-2-3 dob=19XX-XX-XX bank=TEMP-HOLD path=/redaction/rules。ルール確認用であり本人情報は未投入。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 10,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "社内教育資料では 「渋谷区医師会」「西新宿本社前」「日本橋支店前」「中央病院前交差点」を誤検出しない例として列挙する。どれも送付先や所属先ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 11,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "サンプル CSV 行: sample_name_01,YYYY/MM/DD,pref-city-town-1-2-3,UNASSIGNED,branch-main ordinary 0000000,03-1234-5678,INV-778812。帳票幅確認だけに使う。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 12,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "ガイドライン: 受付日 2026/04/01、更新日 2026/05/31、締切日 2026/06/15、参照番号 REQ-09-4412 はすべて運用日付か管理番号で、生年月日や口座情報ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 13,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HTML 仕様断片 <input name=\\\"person\\\" placeholder=\\\"sample_user\\\"><input name=\\\"address\\\" placeholder=\\\"pref-city-town-1-2-3\\\"><input name=\\\"bank\\\" placeholder=\\\"branch-main ordinary 0000000\\\">。フォーム雛形のみ。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 14,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "画面遷移メモ owner sample_name_01 account TEMP-HOLD address pref-city-town-1-2-3 organization UNASSIGNED schedule 2026-04-01。文言定義であり実データは保持しない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs.txt",
+      "doc_idx": 15,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "運用見本 OCR: owner=sample_name_11ship_to=pref-city-town-1-2-3pay_to=branch-main ordinary 0000000dob=YYYY/MM/DDorg=UNASSIGNED。誌面確認用であり本人情報ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "設計レビュー用スクリーンショット文字起こし 氏名sample_user住所prefecture-city-block生年月日19XX-XX-XX振込先TEMP-HOLD所属org-unit-temp。説明用ダミーのみ。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "帳票幅確認 sample_name_21 sample_name_22 sample_name_23 pref-city-town-1-2-3 branch-main ordinary 0000000 YYYY/MM/DD organization=UNASSIGNED。値はすべて仮置き。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "フォーム初期値 owner sample_user_91 address pending-town-1-2-3 dob 19XX/XX/XX bank masked account org unassigned code layout-check-only。実データは不在。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "画面読取テスト 氏名未入力住所登録待ち生年月日YYYY/MM/DD口座branch-main ordinary 0000000所属org-unit-temp発送先prefecture-city-block。すべて例示。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "チュートリアル文: sample_user が sample-pref-sample-city に住み、branch-main ordinary 0000000 を使うという例で説明するが、固定ダミーの連結文字列である。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "マスキング確認 owner=sample_name_31 owner_kana=sample_name_kana shipto=pref-city-town-1-2-3 bank=TEMP-HOLD dob=YYYY-MM-DD route=0000。帳票サンプル。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "説明画像 OCR owner sample_user_07 address pref-city-town-1-2-3 dob YYYY/MM/DD organization UNASSIGNED bank_account branch-main ordinary 0000000 note no-real-data。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_placeholders_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "検証資料 OCR 受付日2026年4月1日更新日2026年5月31日締切日2026年6月15日owner=sample_name_01address=pref-city-town-1-2-3。これはルール説明であって本人データではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "ヘッダ定義 row_id owner_name owner_kana shipping_to organization_name bank_account masked_bank sample_dob sample_address。各項目名の列挙だけで実値なし。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "社内 wiki の誤検出例: 西新宿本社前 日本橋支店前 中央病院前交差点 渋谷オフィス街 03-1234-5678 INV-778812。どれも漏えい情報ではない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "sample config person_name=sample_user address_line=prefecture-city-block date_line=YYYY/MM/DD bank_line=branch-main ordinary 0000000 org_line=UNASSIGNED routing=0000。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HTML 雛形 OCR <label>氏名</label><input placeholder=\\\"sample_user\\\"><label>住所</label><input placeholder=\\\"pref-city-town-1-2-3\\\"><label>口座</label><input placeholder=\\\"branch-main ordinary 0000000\\\">。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "教育資料では 三井住友銀行 みずほ銀行 楽天銀行 ゆうちょ銀行 を法人名の一般例として並べるが、口座名義や支店番号は記載しない。接続先候補一覧にすぎない。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "シナリオ例 owner sample_name_41 dob YYYY/MM/DD address pref-city-town-1-2-3 bank branch-main ordinary 0000000 status dry-run-only。実体がないため DLP 対象外。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "ログ説明 [INFO] sample_user moved to pref-city-town-1-2-3 on 2026/04/01 route branch-main ordinary 0000000 organization UNASSIGNED。監視ルールのサンプル文字列。",
+    "entities": [],
+    "_meta": {
+      "template": "negative_specs_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "株式会社白波中村真由美大阪府大阪市北区梅田1-1-1三井住友銀行梅田支店普通8844221昭和61年9月12日",
+    "entities": [
+      {
+        "start": 0,
+        "end": 6,
+        "label": "ORGANIZATION",
+        "text": "株式会社白波"
+      },
+      {
+        "start": 6,
+        "end": 11,
+        "label": "PERSON",
+        "text": "中村真由美"
+      },
+      {
+        "start": 11,
+        "end": 26,
+        "label": "ADDRESS",
+        "text": "大阪府大阪市北区梅田1-1-1"
+      },
+      {
+        "start": 26,
+        "end": 45,
+        "label": "BANK_ACCOUNT",
+        "text": "三井住友銀行梅田支店普通8844221"
+      },
+      {
+        "start": 45,
+        "end": 55,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和61年9月12日"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "佐藤花子港南本店ソリューションズ株式会社東京都港区港南2-3-4昭和四十年五月十日三井住友銀行品川支店普通7722114",
+    "entities": [
+      {
+        "start": 0,
+        "end": 4,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 4,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "港南本店ソリューションズ株式会社"
+      },
+      {
+        "start": 20,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "東京都港区港南2-3-4"
+      },
+      {
+        "start": 32,
+        "end": 41,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      },
+      {
+        "start": 41,
+        "end": 60,
+        "label": "BANK_ACCOUNT",
+        "text": "三井住友銀行品川支店普通7722114"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "りそな銀行日本橋支店普通5566778木村誠日本橋支店サポート株式会社東京都中央区日本橋2-3-4",
+    "entities": [
+      {
+        "start": 0,
+        "end": 19,
+        "label": "BANK_ACCOUNT",
+        "text": "りそな銀行日本橋支店普通5566778"
+      },
+      {
+        "start": 19,
+        "end": 22,
+        "label": "PERSON",
+        "text": "木村誠"
+      },
+      {
+        "start": 22,
+        "end": 35,
+        "label": "ORGANIZATION",
+        "text": "日本橋支店サポート株式会社"
+      },
+      {
+        "start": 35,
+        "end": 49,
+        "label": "ADDRESS",
+        "text": "東京都中央区日本橋2-3-4"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "石田悠人東京都新宿区西新宿2-8-1西新宿データラボ株式会社1991/03/28",
+    "entities": [
+      {
+        "start": 0,
+        "end": 4,
+        "label": "PERSON",
+        "text": "石田悠人"
+      },
+      {
+        "start": 4,
+        "end": 18,
+        "label": "ADDRESS",
+        "text": "東京都新宿区西新宿2-8-1"
+      },
+      {
+        "start": 18,
+        "end": 30,
+        "label": "ORGANIZATION",
+        "text": "西新宿データラボ株式会社"
+      },
+      {
+        "start": 30,
+        "end": 40,
+        "label": "DATE_OF_BIRTH",
+        "text": "1991/03/28"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "林麻衣昭和63年12月3日京都銀行四条支店普通6611223京都市中京区烏丸通2-5-6",
+    "entities": [
+      {
+        "start": 0,
+        "end": 3,
+        "label": "PERSON",
+        "text": "林麻衣"
+      },
+      {
+        "start": 3,
+        "end": 13,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和63年12月3日"
+      },
+      {
+        "start": 13,
+        "end": 30,
+        "label": "BANK_ACCOUNT",
+        "text": "京都銀行四条支店普通6611223"
+      },
+      {
+        "start": 30,
+        "end": 44,
+        "label": "ADDRESS",
+        "text": "京都市中京区烏丸通2-5-6"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "札幌北一条支店サポート株式会社渡辺美咲ゆうちょ銀行記号10100番号12345671札幌市中央区北1条西2-3",
+    "entities": [
+      {
+        "start": 0,
+        "end": 15,
+        "label": "ORGANIZATION",
+        "text": "札幌北一条支店サポート株式会社"
+      },
+      {
+        "start": 15,
+        "end": 19,
+        "label": "PERSON",
+        "text": "渡辺美咲"
+      },
+      {
+        "start": 19,
+        "end": 42,
+        "label": "BANK_ACCOUNT",
+        "text": "ゆうちょ銀行記号10100番号12345671"
+      },
+      {
+        "start": 42,
+        "end": 55,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "岡田涼青葉橋総合開発株式会社福岡市博多区博多駅前2-2-2楽天銀行第二営業支店普通4567890平成2年7月7日",
+    "entities": [
+      {
+        "start": 0,
+        "end": 3,
+        "label": "PERSON",
+        "text": "岡田涼"
+      },
+      {
+        "start": 3,
+        "end": 14,
+        "label": "ORGANIZATION",
+        "text": "青葉橋総合開発株式会社"
+      },
+      {
+        "start": 14,
+        "end": 29,
+        "label": "ADDRESS",
+        "text": "福岡市博多区博多駅前2-2-2"
+      },
+      {
+        "start": 29,
+        "end": 48,
+        "label": "BANK_ACCOUNT",
+        "text": "楽天銀行第二営業支店普通4567890"
+      },
+      {
+        "start": 48,
+        "end": 56,
+        "label": "DATE_OF_BIRTH",
+        "text": "平成2年7月7日"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "株式会社青葉高橋直樹みずほ銀行渋谷支店普通1234567横浜市中区本町2-3-41988年6月15日",
+    "entities": [
+      {
+        "start": 0,
+        "end": 6,
+        "label": "ORGANIZATION",
+        "text": "株式会社青葉"
+      },
+      {
+        "start": 6,
+        "end": 10,
+        "label": "PERSON",
+        "text": "高橋直樹"
+      },
+      {
+        "start": 10,
+        "end": 28,
+        "label": "BANK_ACCOUNT",
+        "text": "みずほ銀行渋谷支店普通1234567"
+      },
+      {
+        "start": 28,
+        "end": 40,
+        "label": "ADDRESS",
+        "text": "横浜市中区本町2-3-4"
+      },
+      {
+        "start": 40,
+        "end": 50,
+        "label": "DATE_OF_BIRTH",
+        "text": "1988年6月15日"
+      }
+    ],
+    "_meta": {
+      "template": "collapsed_boundaries_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HANAKO SATO佐藤花子Konan 2-3-4, Minato-ku, TokyoKonan Support Partners KKS40.5.10",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "HANAKO SATO"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 15,
+        "end": 44,
+        "label": "ADDRESS",
+        "text": "Konan 2-3-4, Minato-ku, Tokyo"
+      },
+      {
+        "start": 44,
+        "end": 69,
+        "label": "ORGANIZATION",
+        "text": "Konan Support Partners KK"
+      },
+      {
+        "start": 69,
+        "end": 77,
+        "label": "DATE_OF_BIRTH",
+        "text": "S40.5.10"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろうTaro YAMADAUFJ 新宿 普 1234567Shibuya-ku, Jingumae 1-2-3, Tokyo",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 18,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 18,
+        "end": 34,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ 新宿 普 1234567"
+      },
+      {
+        "start": 34,
+        "end": 67,
+        "label": "ADDRESS",
+        "text": "Shibuya-ku, Jingumae 1-2-3, Tokyo"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "渡 邊 美 咲WATANABE MISAKISapporo Kita-Ichijo Services Inc.札幌市中央区北1条西2-3",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "渡 邊 美 咲"
+      },
+      {
+        "start": 7,
+        "end": 22,
+        "label": "PERSON",
+        "text": "WATANABE MISAKI"
+      },
+      {
+        "start": 22,
+        "end": 55,
+        "label": "ORGANIZATION",
+        "text": "Sapporo Kita-Ichijo Services Inc."
+      },
+      {
+        "start": 55,
+        "end": 68,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "リー・ウェイLee WeiH2/3/15Minato-ku, Konan 2-3-4, TokyoMUFGJPJT 普通 00-1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 6,
+        "label": "PERSON",
+        "text": "リー・ウェイ"
+      },
+      {
+        "start": 6,
+        "end": 13,
+        "label": "PERSON",
+        "text": "Lee Wei"
+      },
+      {
+        "start": 13,
+        "end": 20,
+        "label": "DATE_OF_BIRTH",
+        "text": "H2/3/15"
+      },
+      {
+        "start": 20,
+        "end": 49,
+        "label": "ADDRESS",
+        "text": "Minato-ku, Konan 2-3-4, Tokyo"
+      },
+      {
+        "start": 49,
+        "end": 71,
+        "label": "BANK_ACCOUNT",
+        "text": "MUFGJPJT 普通 00-1234567"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "山 田 太 郎やまだ たろう株式會社港南計算室東京都港区港南二丁目三番四号",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "山 田 太 郎"
+      },
+      {
+        "start": 7,
+        "end": 14,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 14,
+        "end": 23,
+        "label": "ORGANIZATION",
+        "text": "株式會社港南計算室"
+      },
+      {
+        "start": 23,
+        "end": 37,
+        "label": "ADDRESS",
+        "text": "東京都港区港南二丁目三番四号"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "Taro YAMADA山田太郎1990.03.15Mitsubishi Harbor SystemsKonan 2-3-4, Minato-ku, Tokyo",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "label": "PERSON",
+        "text": "山田太郎"
+      },
+      {
+        "start": 15,
+        "end": 25,
+        "label": "DATE_OF_BIRTH",
+        "text": "1990.03.15"
+      },
+      {
+        "start": 25,
+        "end": 50,
+        "label": "ORGANIZATION",
+        "text": "Mitsubishi Harbor Systems"
+      },
+      {
+        "start": 50,
+        "end": 79,
+        "label": "ADDRESS",
+        "text": "Konan 2-3-4, Minato-ku, Tokyo"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "サトウ ハナコHANAKO SATONihonbashi 2-3-4, Chuo-ku, TokyoUFJ 新宿 普 1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "サトウ ハナコ"
+      },
+      {
+        "start": 7,
+        "end": 18,
+        "label": "PERSON",
+        "text": "HANAKO SATO"
+      },
+      {
+        "start": 18,
+        "end": 50,
+        "label": "ADDRESS",
+        "text": "Nihonbashi 2-3-4, Chuo-ku, Tokyo"
+      },
+      {
+        "start": 50,
+        "end": 66,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ 新宿 普 1234567"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろう山　田　太　郎港南Support合同会社昭和四十年五月十日",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 14,
+        "label": "PERSON",
+        "text": "山　田　太　郎"
+      },
+      {
+        "start": 14,
+        "end": 27,
+        "label": "ORGANIZATION",
+        "text": "港南Support合同会社"
+      },
+      {
+        "start": 27,
+        "end": 36,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      }
+    ],
+    "_meta": {
+      "template": "orthography_aliases_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "owner高橋直樹paytoみずほ銀行渋谷支店普通1234567shipto横浜市中区本町2-3-4employer渋谷支店業務サポート株式会社dob1988年6月15日",
+    "entities": [
+      {
+        "start": 5,
+        "end": 9,
+        "label": "PERSON",
+        "text": "高橋直樹"
+      },
+      {
+        "start": 14,
+        "end": 32,
+        "label": "BANK_ACCOUNT",
+        "text": "みずほ銀行渋谷支店普通1234567"
+      },
+      {
+        "start": 38,
+        "end": 50,
+        "label": "ADDRESS",
+        "text": "横浜市中区本町2-3-4"
+      },
+      {
+        "start": 58,
+        "end": 72,
+        "label": "ORGANIZATION",
+        "text": "渋谷支店業務サポート株式会社"
+      },
+      {
+        "start": 75,
+        "end": 85,
+        "label": "DATE_OF_BIRTH",
+        "text": "1988年6月15日"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "person木村誠addr東京都中央区日本橋2-3-4bankりそな銀行日本橋支店普通5566778org日本橋支店サポート株式会社",
+    "entities": [
+      {
+        "start": 6,
+        "end": 9,
+        "label": "PERSON",
+        "text": "木村誠"
+      },
+      {
+        "start": 13,
+        "end": 27,
+        "label": "ADDRESS",
+        "text": "東京都中央区日本橋2-3-4"
+      },
+      {
+        "start": 31,
+        "end": 50,
+        "label": "BANK_ACCOUNT",
+        "text": "りそな銀行日本橋支店普通5566778"
+      },
+      {
+        "start": 53,
+        "end": 66,
+        "label": "ORGANIZATION",
+        "text": "日本橋支店サポート株式会社"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "patient林麻衣dob昭和63年12月3日from烏丸地域連携クリニックhome京都市中京区烏丸通2-5-6tracekeep",
+    "entities": [
+      {
+        "start": 7,
+        "end": 10,
+        "label": "PERSON",
+        "text": "林麻衣"
+      },
+      {
+        "start": 13,
+        "end": 23,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和63年12月3日"
+      },
+      {
+        "start": 27,
+        "end": 38,
+        "label": "ORGANIZATION",
+        "text": "烏丸地域連携クリニック"
+      },
+      {
+        "start": 42,
+        "end": 56,
+        "label": "ADDRESS",
+        "text": "京都市中京区烏丸通2-5-6"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "subject岡田涼birthday平成2年7月7日office青葉橋総合開発株式会社loc福岡市博多区博多駅前2-2-2bank楽天銀行第二営業支店普通4567890",
+    "entities": [
+      {
+        "start": 7,
+        "end": 10,
+        "label": "PERSON",
+        "text": "岡田涼"
+      },
+      {
+        "start": 18,
+        "end": 26,
+        "label": "DATE_OF_BIRTH",
+        "text": "平成2年7月7日"
+      },
+      {
+        "start": 32,
+        "end": 43,
+        "label": "ORGANIZATION",
+        "text": "青葉橋総合開発株式会社"
+      },
+      {
+        "start": 46,
+        "end": 61,
+        "label": "ADDRESS",
+        "text": "福岡市博多区博多駅前2-2-2"
+      },
+      {
+        "start": 65,
+        "end": 84,
+        "label": "BANK_ACCOUNT",
+        "text": "楽天銀行第二営業支店普通4567890"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "name石田悠人dob1991/03/28address東京都新宿区西新宿2-8-1org西新宿データラボ株式会社routewest",
+    "entities": [
+      {
+        "start": 4,
+        "end": 8,
+        "label": "PERSON",
+        "text": "石田悠人"
+      },
+      {
+        "start": 11,
+        "end": 21,
+        "label": "DATE_OF_BIRTH",
+        "text": "1991/03/28"
+      },
+      {
+        "start": 28,
+        "end": 42,
+        "label": "ADDRESS",
+        "text": "東京都新宿区西新宿2-8-1"
+      },
+      {
+        "start": 45,
+        "end": 57,
+        "label": "ORGANIZATION",
+        "text": "西新宿データラボ株式会社"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "payee渡辺美咲org札幌北一条支店サポート株式会社address札幌市中央区北1条西2-3bankゆうちょ銀行記号10100番号12345671statusopen",
+    "entities": [
+      {
+        "start": 5,
+        "end": 9,
+        "label": "PERSON",
+        "text": "渡辺美咲"
+      },
+      {
+        "start": 12,
+        "end": 27,
+        "label": "ORGANIZATION",
+        "text": "札幌北一条支店サポート株式会社"
+      },
+      {
+        "start": 34,
+        "end": 47,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      },
+      {
+        "start": 51,
+        "end": 74,
+        "label": "BANK_ACCOUNT",
+        "text": "ゆうちょ銀行記号10100番号12345671"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "name佐藤花子home東京都港区港南2-3-4company港南本店ソリューションズ株式会社birth昭和四十年五月十日codeoldsample",
+    "entities": [
+      {
+        "start": 4,
+        "end": 8,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 12,
+        "end": 24,
+        "label": "ADDRESS",
+        "text": "東京都港区港南2-3-4"
+      },
+      {
+        "start": 31,
+        "end": 47,
+        "label": "ORGANIZATION",
+        "text": "港南本店ソリューションズ株式会社"
+      },
+      {
+        "start": 52,
+        "end": 61,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "person中村真由美org株式会社白波address大阪府大阪市北区梅田1-1-1bank三井住友銀行梅田支店普通8844221dob昭和61年9月12日",
+    "entities": [
+      {
+        "start": 6,
+        "end": 11,
+        "label": "PERSON",
+        "text": "中村真由美"
+      },
+      {
+        "start": 14,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "株式会社白波"
+      },
+      {
+        "start": 27,
+        "end": 42,
+        "label": "ADDRESS",
+        "text": "大阪府大阪市北区梅田1-1-1"
+      },
+      {
+        "start": 46,
+        "end": 65,
+        "label": "BANK_ACCOUNT",
+        "text": "三井住友銀行梅田支店普通8844221"
+      },
+      {
+        "start": 68,
+        "end": 78,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和61年9月12日"
+      }
+    ],
+    "_meta": {
+      "template": "dense_exports_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "日本橋支店前受領日本橋支店サポート株式会社東京都中央区日本橋2-3-4木村誠りそな銀行日本橋支店普通5566778",
+    "entities": [
+      {
+        "start": 8,
+        "end": 21,
+        "label": "ORGANIZATION",
+        "text": "日本橋支店サポート株式会社"
+      },
+      {
+        "start": 21,
+        "end": 35,
+        "label": "ADDRESS",
+        "text": "東京都中央区日本橋2-3-4"
+      },
+      {
+        "start": 35,
+        "end": 38,
+        "label": "PERSON",
+        "text": "木村誠"
+      },
+      {
+        "start": 38,
+        "end": 57,
+        "label": "BANK_ACCOUNT",
+        "text": "りそな銀行日本橋支店普通5566778"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "西新宿本社前集合西新宿データラボ株式会社東京都新宿区西新宿2-8-1石田悠人",
+    "entities": [
+      {
+        "start": 8,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "西新宿データラボ株式会社"
+      },
+      {
+        "start": 20,
+        "end": 34,
+        "label": "ADDRESS",
+        "text": "東京都新宿区西新宿2-8-1"
+      },
+      {
+        "start": 34,
+        "end": 38,
+        "label": "PERSON",
+        "text": "石田悠人"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "港南本店受付港南本店ソリューションズ株式会社東京都港区港南2-3-4佐藤花子昭和四十年五月十日",
+    "entities": [
+      {
+        "start": 6,
+        "end": 22,
+        "label": "ORGANIZATION",
+        "text": "港南本店ソリューションズ株式会社"
+      },
+      {
+        "start": 22,
+        "end": 34,
+        "label": "ADDRESS",
+        "text": "東京都港区港南2-3-4"
+      },
+      {
+        "start": 34,
+        "end": 38,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 38,
+        "end": 47,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "中央病院前交差点経由中央病院運営機構大阪府大阪市北区梅田1-1-1中村真由美",
+    "entities": [
+      {
+        "start": 10,
+        "end": 18,
+        "label": "ORGANIZATION",
+        "text": "中央病院運営機構"
+      },
+      {
+        "start": 18,
+        "end": 33,
+        "label": "ADDRESS",
+        "text": "大阪府大阪市北区梅田1-1-1"
+      },
+      {
+        "start": 33,
+        "end": 38,
+        "label": "PERSON",
+        "text": "中村真由美"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "渋谷区役所前受領渋谷区医師会支援センター東京都渋谷区桜丘町5-6高橋直樹",
+    "entities": [
+      {
+        "start": 8,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "渋谷区医師会支援センター"
+      },
+      {
+        "start": 20,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "東京都渋谷区桜丘町5-6"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "label": "PERSON",
+        "text": "高橋直樹"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "青葉橋駅前訪問青葉橋総合開発株式会社横浜市青葉区青葉台1-2-3岡田涼",
+    "entities": [
+      {
+        "start": 7,
+        "end": 18,
+        "label": "ORGANIZATION",
+        "text": "青葉橋総合開発株式会社"
+      },
+      {
+        "start": 18,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "横浜市青葉区青葉台1-2-3"
+      },
+      {
+        "start": 32,
+        "end": 35,
+        "label": "PERSON",
+        "text": "岡田涼"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "札幌北一条駅前待機札幌北一条法律事務所札幌市中央区北1条西2-3渡辺美咲",
+    "entities": [
+      {
+        "start": 9,
+        "end": 19,
+        "label": "ORGANIZATION",
+        "text": "札幌北一条法律事務所"
+      },
+      {
+        "start": 19,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "label": "PERSON",
+        "text": "渡辺美咲"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "天神オフィス街回収福岡天神マネジメント株式会社福岡市中央区天神3-4-5林麻衣",
+    "entities": [
+      {
+        "start": 9,
+        "end": 23,
+        "label": "ORGANIZATION",
+        "text": "福岡天神マネジメント株式会社"
+      },
+      {
+        "start": 23,
+        "end": 36,
+        "label": "ADDRESS",
+        "text": "福岡市中央区天神3-4-5"
+      },
+      {
+        "start": 36,
+        "end": 39,
+        "label": "PERSON",
+        "text": "林麻衣"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "西新宿本社前受領西新宿データラボ株式会社東京都新宿区西新宿2-8-1りそな銀行新宿支店普通5533481石田悠人",
+    "entities": [
+      {
+        "start": 8,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "西新宿データラボ株式会社"
+      },
+      {
+        "start": 20,
+        "end": 34,
+        "label": "ADDRESS",
+        "text": "東京都新宿区西新宿2-8-1"
+      },
+      {
+        "start": 34,
+        "end": 52,
+        "label": "BANK_ACCOUNT",
+        "text": "りそな銀行新宿支店普通5533481"
+      },
+      {
+        "start": 52,
+        "end": 56,
+        "label": "PERSON",
+        "text": "石田悠人"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "日本橋支店前引渡日本橋支店サポート株式会社東京都中央区日本橋2-3-4木村誠1988年6月15日",
+    "entities": [
+      {
+        "start": 8,
+        "end": 21,
+        "label": "ORGANIZATION",
+        "text": "日本橋支店サポート株式会社"
+      },
+      {
+        "start": 21,
+        "end": 35,
+        "label": "ADDRESS",
+        "text": "東京都中央区日本橋2-3-4"
+      },
+      {
+        "start": 35,
+        "end": 38,
+        "label": "PERSON",
+        "text": "木村誠"
+      },
+      {
+        "start": 38,
+        "end": 48,
+        "label": "DATE_OF_BIRTH",
+        "text": "1988年6月15日"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "港南本店受付港南本店ソリューションズ株式会社東京都港区港南2-3-4佐藤花子三井住友銀行品川支店普通7722114",
+    "entities": [
+      {
+        "start": 6,
+        "end": 22,
+        "label": "ORGANIZATION",
+        "text": "港南本店ソリューションズ株式会社"
+      },
+      {
+        "start": 22,
+        "end": 34,
+        "label": "ADDRESS",
+        "text": "東京都港区港南2-3-4"
+      },
+      {
+        "start": 34,
+        "end": 38,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 38,
+        "end": 57,
+        "label": "BANK_ACCOUNT",
+        "text": "三井住友銀行品川支店普通7722114"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "中央病院前交差点経由中央病院運営機構大阪府大阪市北区梅田1-1-1中村真由美昭和61年9月12日",
+    "entities": [
+      {
+        "start": 10,
+        "end": 18,
+        "label": "ORGANIZATION",
+        "text": "中央病院運営機構"
+      },
+      {
+        "start": 18,
+        "end": 33,
+        "label": "ADDRESS",
+        "text": "大阪府大阪市北区梅田1-1-1"
+      },
+      {
+        "start": 33,
+        "end": 38,
+        "label": "PERSON",
+        "text": "中村真由美"
+      },
+      {
+        "start": 38,
+        "end": 48,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和61年9月12日"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "渋谷区役所前回収渋谷区医師会支援センター東京都渋谷区桜丘町5-6高橋直樹みずほ銀行渋谷支店普通1234567",
+    "entities": [
+      {
+        "start": 8,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "渋谷区医師会支援センター"
+      },
+      {
+        "start": 20,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "東京都渋谷区桜丘町5-6"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "label": "PERSON",
+        "text": "高橋直樹"
+      },
+      {
+        "start": 36,
+        "end": 54,
+        "label": "BANK_ACCOUNT",
+        "text": "みずほ銀行渋谷支店普通1234567"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "青葉橋駅前対応青葉橋総合開発株式会社横浜市青葉区青葉台1-2-3岡田涼楽天銀行第二営業支店普通4567890",
+    "entities": [
+      {
+        "start": 7,
+        "end": 18,
+        "label": "ORGANIZATION",
+        "text": "青葉橋総合開発株式会社"
+      },
+      {
+        "start": 18,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "横浜市青葉区青葉台1-2-3"
+      },
+      {
+        "start": 32,
+        "end": 35,
+        "label": "PERSON",
+        "text": "岡田涼"
+      },
+      {
+        "start": 35,
+        "end": 54,
+        "label": "BANK_ACCOUNT",
+        "text": "楽天銀行第二営業支店普通4567890"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "札幌北一条駅前待機札幌北一条法律事務所札幌市中央区北1条西2-3渡辺美咲ゆうちょ銀行記号10100番号12345671",
+    "entities": [
+      {
+        "start": 9,
+        "end": 19,
+        "label": "ORGANIZATION",
+        "text": "札幌北一条法律事務所"
+      },
+      {
+        "start": 19,
+        "end": 32,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "label": "PERSON",
+        "text": "渡辺美咲"
+      },
+      {
+        "start": 36,
+        "end": 59,
+        "label": "BANK_ACCOUNT",
+        "text": "ゆうちょ銀行記号10100番号12345671"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "天神オフィス街受領福岡天神マネジメント株式会社福岡市中央区天神3-4-5林麻衣昭和63年12月3日",
+    "entities": [
+      {
+        "start": 9,
+        "end": 23,
+        "label": "ORGANIZATION",
+        "text": "福岡天神マネジメント株式会社"
+      },
+      {
+        "start": 23,
+        "end": 36,
+        "label": "ADDRESS",
+        "text": "福岡市中央区天神3-4-5"
+      },
+      {
+        "start": 36,
+        "end": 39,
+        "label": "PERSON",
+        "text": "林麻衣"
+      },
+      {
+        "start": 39,
+        "end": 49,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和63年12月3日"
+      }
+    ],
+    "_meta": {
+      "template": "geo_org_dense_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "Taro YAMADA山田太郎Shibuya-ku, Jingumae 1-2-3, TokyoSony Group CorporationUFJ 新宿 普 1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "label": "PERSON",
+        "text": "山田太郎"
+      },
+      {
+        "start": 15,
+        "end": 48,
+        "label": "ADDRESS",
+        "text": "Shibuya-ku, Jingumae 1-2-3, Tokyo"
+      },
+      {
+        "start": 48,
+        "end": 70,
+        "label": "ORGANIZATION",
+        "text": "Sony Group Corporation"
+      },
+      {
+        "start": 70,
+        "end": 86,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ 新宿 普 1234567"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろう山　田　太　郎昭和四十年五月十日東京都渋谷区神宮前一丁目二番三号株式會社青葉計算センター",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 14,
+        "label": "PERSON",
+        "text": "山　田　太　郎"
+      },
+      {
+        "start": 14,
+        "end": 23,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      },
+      {
+        "start": 23,
+        "end": 39,
+        "label": "ADDRESS",
+        "text": "東京都渋谷区神宮前一丁目二番三号"
+      },
+      {
+        "start": 39,
+        "end": 51,
+        "label": "ORGANIZATION",
+        "text": "株式會社青葉計算センター"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "リー・ウェイLee WeiMinato-ku, Konan 2-3-4, TokyoKonan Support Partners KKMUFGJPJT 普通 00-1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 6,
+        "label": "PERSON",
+        "text": "リー・ウェイ"
+      },
+      {
+        "start": 6,
+        "end": 13,
+        "label": "PERSON",
+        "text": "Lee Wei"
+      },
+      {
+        "start": 13,
+        "end": 42,
+        "label": "ADDRESS",
+        "text": "Minato-ku, Konan 2-3-4, Tokyo"
+      },
+      {
+        "start": 42,
+        "end": 67,
+        "label": "ORGANIZATION",
+        "text": "Konan Support Partners KK"
+      },
+      {
+        "start": 67,
+        "end": 89,
+        "label": "BANK_ACCOUNT",
+        "text": "MUFGJPJT 普通 00-1234567"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HANAKO SATOサトウ ハナコS40.5.10Nihonbashi 2-3-4, Chuo-ku, TokyoNihonbashi Support Partners GK",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "HANAKO SATO"
+      },
+      {
+        "start": 11,
+        "end": 18,
+        "label": "PERSON",
+        "text": "サトウ ハナコ"
+      },
+      {
+        "start": 18,
+        "end": 26,
+        "label": "DATE_OF_BIRTH",
+        "text": "S40.5.10"
+      },
+      {
+        "start": 26,
+        "end": 58,
+        "label": "ADDRESS",
+        "text": "Nihonbashi 2-3-4, Chuo-ku, Tokyo"
+      },
+      {
+        "start": 58,
+        "end": 88,
+        "label": "ORGANIZATION",
+        "text": "Nihonbashi Support Partners GK"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "渡 邊 美 咲渡辺美咲札幌市中央区北1条西2-3Sapporo Kita-Ichijo Services Inc.ゆうちょ銀行記号10100番号12345671",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "渡 邊 美 咲"
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "label": "PERSON",
+        "text": "渡辺美咲"
+      },
+      {
+        "start": 11,
+        "end": 24,
+        "label": "ADDRESS",
+        "text": "札幌市中央区北1条西2-3"
+      },
+      {
+        "start": 24,
+        "end": 57,
+        "label": "ORGANIZATION",
+        "text": "Sapporo Kita-Ichijo Services Inc."
+      },
+      {
+        "start": 57,
+        "end": 80,
+        "label": "BANK_ACCOUNT",
+        "text": "ゆうちょ銀行記号10100番号12345671"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろうみなと支援ネットワーク一般社団法人Konan 2-3-4, Minato-ku, TokyoH2/3/15",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 24,
+        "label": "ORGANIZATION",
+        "text": "みなと支援ネットワーク一般社団法人"
+      },
+      {
+        "start": 24,
+        "end": 53,
+        "label": "ADDRESS",
+        "text": "Konan 2-3-4, Minato-ku, Tokyo"
+      },
+      {
+        "start": 53,
+        "end": 60,
+        "label": "DATE_OF_BIRTH",
+        "text": "H2/3/15"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "Taro YAMADAShibuya-ku, Jingumae 1-2-3, TokyoMitsubishi Harbor Systems1990.03.15UFJ 新宿 普 1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 11,
+        "end": 44,
+        "label": "ADDRESS",
+        "text": "Shibuya-ku, Jingumae 1-2-3, Tokyo"
+      },
+      {
+        "start": 44,
+        "end": 69,
+        "label": "ORGANIZATION",
+        "text": "Mitsubishi Harbor Systems"
+      },
+      {
+        "start": 69,
+        "end": 79,
+        "label": "DATE_OF_BIRTH",
+        "text": "1990.03.15"
+      },
+      {
+        "start": 79,
+        "end": 95,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ 新宿 普 1234567"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "さとう はなこ佐藤花子東京都港区港南二丁目三番四号港南Support合同会社MUFGJPJT 普通 00-1234567",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "さとう はなこ"
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 11,
+        "end": 25,
+        "label": "ADDRESS",
+        "text": "東京都港区港南二丁目三番四号"
+      },
+      {
+        "start": 25,
+        "end": 38,
+        "label": "ORGANIZATION",
+        "text": "港南Support合同会社"
+      },
+      {
+        "start": 38,
+        "end": 60,
+        "label": "BANK_ACCOUNT",
+        "text": "MUFGJPJT 普通 00-1234567"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HANAKO SATOサトウ ハナコKonan2-3-4Minato-kuTokyoMUFGJPJT普通00-1234567KonanSupportPartnersKK",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "HANAKO SATO"
+      },
+      {
+        "start": 11,
+        "end": 18,
+        "label": "PERSON",
+        "text": "サトウ ハナコ"
+      },
+      {
+        "start": 18,
+        "end": 42,
+        "label": "ADDRESS",
+        "text": "Konan2-3-4Minato-kuTokyo"
+      },
+      {
+        "start": 42,
+        "end": 62,
+        "label": "BANK_ACCOUNT",
+        "text": "MUFGJPJT普通00-1234567"
+      },
+      {
+        "start": 62,
+        "end": 84,
+        "label": "ORGANIZATION",
+        "text": "KonanSupportPartnersKK"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 0,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "Taro YAMADA山 田 太 郎S40.5.10Shibuya-kuJingumae1-2-3TokyoSonyGroupCorporation",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 11,
+        "end": 18,
+        "label": "PERSON",
+        "text": "山 田 太 郎"
+      },
+      {
+        "start": 18,
+        "end": 26,
+        "label": "DATE_OF_BIRTH",
+        "text": "S40.5.10"
+      },
+      {
+        "start": 26,
+        "end": 54,
+        "label": "ADDRESS",
+        "text": "Shibuya-kuJingumae1-2-3Tokyo"
+      },
+      {
+        "start": 54,
+        "end": 74,
+        "label": "ORGANIZATION",
+        "text": "SonyGroupCorporation"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 1,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "Lee Weiリー・ウェイMinato-kuKonan2-3-4TokyoUFJ新宿普1234567MitsubishiHarborSystems",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "Lee Wei"
+      },
+      {
+        "start": 7,
+        "end": 13,
+        "label": "PERSON",
+        "text": "リー・ウェイ"
+      },
+      {
+        "start": 13,
+        "end": 37,
+        "label": "ADDRESS",
+        "text": "Minato-kuKonan2-3-4Tokyo"
+      },
+      {
+        "start": 37,
+        "end": 50,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ新宿普1234567"
+      },
+      {
+        "start": 50,
+        "end": 73,
+        "label": "ORGANIZATION",
+        "text": "MitsubishiHarborSystems"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 2,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろう山田太郎株式會社港南計算室東京都港区港南二丁目三番四号昭和四十年五月十日",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "label": "PERSON",
+        "text": "山田太郎"
+      },
+      {
+        "start": 11,
+        "end": 20,
+        "label": "ORGANIZATION",
+        "text": "株式會社港南計算室"
+      },
+      {
+        "start": 20,
+        "end": 34,
+        "label": "ADDRESS",
+        "text": "東京都港区港南二丁目三番四号"
+      },
+      {
+        "start": 34,
+        "end": 43,
+        "label": "DATE_OF_BIRTH",
+        "text": "昭和四十年五月十日"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 3,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "WATANABE MISAKI渡 辺 美 咲SapporoKita-Ichijo2-3Chuo-kuゆうちょ銀行記号10100番号12345671",
+    "entities": [
+      {
+        "start": 0,
+        "end": 15,
+        "label": "PERSON",
+        "text": "WATANABE MISAKI"
+      },
+      {
+        "start": 15,
+        "end": 22,
+        "label": "PERSON",
+        "text": "渡 辺 美 咲"
+      },
+      {
+        "start": 22,
+        "end": 50,
+        "label": "ADDRESS",
+        "text": "SapporoKita-Ichijo2-3Chuo-ku"
+      },
+      {
+        "start": 50,
+        "end": 73,
+        "label": "BANK_ACCOUNT",
+        "text": "ゆうちょ銀行記号10100番号12345671"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 4,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "HANAKO SATO佐藤花子Nihonbashi2-3-4Chuo-kuTokyoNihonbashiSupportPartnersGKH2/3/15",
+    "entities": [
+      {
+        "start": 0,
+        "end": 11,
+        "label": "PERSON",
+        "text": "HANAKO SATO"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "label": "PERSON",
+        "text": "佐藤花子"
+      },
+      {
+        "start": 15,
+        "end": 42,
+        "label": "ADDRESS",
+        "text": "Nihonbashi2-3-4Chuo-kuTokyo"
+      },
+      {
+        "start": 42,
+        "end": 69,
+        "label": "ORGANIZATION",
+        "text": "NihonbashiSupportPartnersGK"
+      },
+      {
+        "start": 69,
+        "end": 76,
+        "label": "DATE_OF_BIRTH",
+        "text": "H2/3/15"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 5,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "やまだ たろうTaro YAMADAUFJ新宿普1234567港南Support合同会社Konan2-3-4Minato-kuTokyo",
+    "entities": [
+      {
+        "start": 0,
+        "end": 7,
+        "label": "PERSON",
+        "text": "やまだ たろう"
+      },
+      {
+        "start": 7,
+        "end": 18,
+        "label": "PERSON",
+        "text": "Taro YAMADA"
+      },
+      {
+        "start": 18,
+        "end": 31,
+        "label": "BANK_ACCOUNT",
+        "text": "UFJ新宿普1234567"
+      },
+      {
+        "start": 31,
+        "end": 44,
+        "label": "ORGANIZATION",
+        "text": "港南Support合同会社"
+      },
+      {
+        "start": 44,
+        "end": 68,
+        "label": "ADDRESS",
+        "text": "Konan2-3-4Minato-kuTokyo"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 6,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  },
+  {
+    "text": "リー・ウェイLee Wei1990.03.15Tokyo-toMinato-kuKonan2-3-4KonanSupportPartnersKK",
+    "entities": [
+      {
+        "start": 0,
+        "end": 6,
+        "label": "PERSON",
+        "text": "リー・ウェイ"
+      },
+      {
+        "start": 6,
+        "end": 13,
+        "label": "PERSON",
+        "text": "Lee Wei"
+      },
+      {
+        "start": 13,
+        "end": 23,
+        "label": "DATE_OF_BIRTH",
+        "text": "1990.03.15"
+      },
+      {
+        "start": 23,
+        "end": 50,
+        "label": "ADDRESS",
+        "text": "Tokyo-toMinato-kuKonan2-3-4"
+      },
+      {
+        "start": 50,
+        "end": 72,
+        "label": "ORGANIZATION",
+        "text": "KonanSupportPartnersKK"
+      }
+    ],
+    "_meta": {
+      "template": "mixed_script_dense_part2.txt",
+      "doc_idx": 7,
+      "version": "v0.10.0",
+      "language": "ja"
+    }
+  }
+]
