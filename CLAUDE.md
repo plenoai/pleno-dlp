@@ -25,13 +25,15 @@ without invoking the orchestrator.
   packages go under `pkg/<area>/<name>/` without their own `go.mod`
   (single-module configuration).
 - `anonymize/` is the Python uv workspace for the `anonymize` PII engine
-  (server deployed to Fly, `pleno-anonymize` SDK, `pleno-presidio-extras`,
+  (HTTP server, `pleno-anonymize` SDK, `pleno-presidio-extras`,
   NER training), imported from the archived `plenoai/pleno-anonymize`.
   It has no Go code. Its workflows are `.github/workflows/anonymize-*.yml`
   (path-filtered to `anonymize/**`); its releases use the tag prefixes
-  `anonymize-sdk/v*`, `anonymize-presidio-extras/v*`, and
-  `anonymize-model/v*`, never the bare `v*` that triggers `release.yml`.
+  `anonymize-sdk/v*` and `anonymize-presidio-extras/v*` (PyPI via
+  OIDC), never the bare `v*` that triggers `release.yml`.
   Repo-level agent notes for it live in `anonymize/AGENTS.md`.
+  No workflow may use GitHub secrets or token authentication, so there is
+  no CD for the Fly server or Hugging Face model uploads.
 - Commit the candidate changes, then run `bash .github/scripts/local-run.sh run`
   from the repository. It checks the committed tree in an isolated checkout.
   After it succeeds, stage `.github/local-runs/quality` and amend the commit

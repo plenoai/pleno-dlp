@@ -1,8 +1,11 @@
 # Model Versioning
 
 spaCy CNN の ONNX NER モデルを HuggingFace Hub (`0xhikae/ja-ner-onnx`) に
-release する手順とバージョニング規約。Closes #71. CI 実装は
-`.github/workflows/release-model.yml` を参照。
+release する手順とバージョニング規約。Closes #71.
+
+> **注意**: plenoai/pleno-dlp は GitHub secret・トークン認証を使わない方針のため、
+> HF への upload を行っていた `release-model.yml` (tag `anonymize-model/v*`) は
+> 削除済み。以下の tag push フローは現在動かない。
 
 このリポジトリには他に 2 つの独立した HF 配布先があるが、いずれも本 doc の
 tag-push フローの対象外 (下記「他の配布先との関係」参照): SDK が自動
