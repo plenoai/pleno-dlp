@@ -1,8 +1,9 @@
-Run `bash .github/scripts/local-run.sh run` after committing the proposed changes.
-The command checks the committed tree in a clean temporary checkout and writes
-`.github/local-runs/quality` only when the local quality suite succeeds.
-Commit the receipt with a verified signature and include it in the pull request.
-If merging changes the tested tree, rerun the suite on the integrated candidate.
+This workspace lives in `anonymize/` of plenoai/pleno-dlp and shares that
+repository's local quality record. Run `bash .github/scripts/local-run.sh run`
+from the repository root after committing; `.github/scripts/local-quality.sh`
+includes the anonymize uv lock, ruff, and pytest checks. Follow the record and
+signing steps in the root `CLAUDE.md`.
 
-On main, confirm the official Treewitness App (ID 6070083) reports
-`Treewitness / local-quality` success on the resulting commit SHA.
+On main, `.github/workflows/anonymize-ci.yml` deploys to Fly only after the
+official Treewitness App (ID 6070083) reports `Treewitness / local-quality`
+success on the pushed commit SHA.

@@ -20,7 +20,7 @@
 // can shortcut both the network fetch and the version pin via
 // `PLENO_DLP_E2E_ANONYMIZE_CMD`, e.g.
 //
-//	PLENO_DLP_E2E_ANONYMIZE_CMD="uv run --directory /path/to/pleno-anonymize/server uvicorn server.src.app:app --host 127.0.0.1 --port {PORT}"
+//	PLENO_DLP_E2E_ANONYMIZE_CMD="uv run --directory /path/to/pleno-dlp/anonymize/server uvicorn server.src.app:app --host 127.0.0.1 --port {PORT}"
 //
 // In that mode the test bypasses the pleno-dlp build step and uses
 // the supervised argv verbatim.

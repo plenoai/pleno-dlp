@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 WORKFLOW_DIR = REPO_ROOT / ".github/workflows"
 
 _USES_RE = re.compile(r"uses:\s*astral-sh/setup-uv@")
@@ -56,7 +56,7 @@ def _setup_uv_cache_suffixes(text: str) -> list[str | None]:
 
 def test_no_parallel_setup_uv_cache_save_race():
     workflows_with_multiple = {}
-    for workflow in sorted(WORKFLOW_DIR.glob("*.yml")):
+    for workflow in sorted(WORKFLOW_DIR.glob("anonymize-*.yml")):
         suffixes = _setup_uv_cache_suffixes(workflow.read_text(encoding="utf-8"))
         if len(suffixes) <= 1:
             # A single setup-uv step cannot race itself.
@@ -82,7 +82,7 @@ def test_no_parallel_setup_uv_cache_save_race():
 
 def test_ci_workflow_suffixes_are_distinct():
     suffixes = _setup_uv_cache_suffixes(
-        (WORKFLOW_DIR / "ci.yml").read_text(encoding="utf-8")
+        (WORKFLOW_DIR / "anonymize-ci.yml").read_text(encoding="utf-8")
     )
     assert len(suffixes) == 5, f"expected 5 setup-uv steps in ci.yml, got {suffixes}"
     assert all(suffixes), f"ci.yml setup-uv step missing cache-suffix: {suffixes}"

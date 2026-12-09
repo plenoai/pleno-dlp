@@ -12,8 +12,8 @@ tag-push フローの対象外 (下記「他の配布先との関係」参照): 
 ## TL;DR
 
 ```
-git tag model/v0.13.0
-git push origin model/v0.13.0
+git tag anonymize-model/v0.13.0
+git push origin anonymize-model/v0.13.0
 ```
 
 → `release-model.yml` が発火し、`0xhikae/ja-ner-onnx` の `v0.13.0` revision
@@ -33,11 +33,11 @@ service デプロイ (main push) とは分離し、release は明示的な tag �
 model/v<MAJOR>.<MINOR>.<PATCH>
 ```
 
-例: `model/v0.13.0`, `model/v1.0.0`, `model/v0.14.1`.
+例: `anonymize-model/v0.13.0`, `anonymize-model/v1.0.0`, `anonymize-model/v0.14.1`.
 
 - prefix `model/` で library/service の semver tag (`v*`) と namespace 分離。
 - `v` は revision に伝播される (HF Hub の branch 名は `v0.13.0`)。
-- pre-release は `model/v0.14.0-rc1` の形 (HF revision = `v0.14.0-rc1`)。
+- pre-release は `anonymize-model/v0.14.0-rc1` の形 (HF revision = `v0.14.0-rc1`)。
 
 ## Semver の解釈 (NER モデル文脈)
 
@@ -56,7 +56,7 @@ model/v<MAJOR>.<MINOR>.<PATCH>
 
 ## Revision の運用
 
-- HF Hub 上の revision = tag の `v` 部分 (例: `model/v0.13.0` → `v0.13.0`)。
+- HF Hub 上の revision = tag の `v` 部分 (例: `anonymize-model/v0.13.0` → `v0.13.0`)。
 - 同名 revision が既存の場合、`export_onnx --revision` は **再 push を拒否する**
   (既存 revision を上書きしない). published 済みモデルを clobber しないため。
 - やり直したい場合は patch を bump する (`v0.13.0` → `v0.13.1`).
@@ -130,5 +130,5 @@ SDK が pip install する spaCy wheel (`0xhikae/pleno_anonymize_ja` /
    23-25行のコメント参照) なので、生成ではなくこのテストで両者を拘束する。
 3. 上の 1〜2 コマンドが最後に案内する既存フロー — `push_model_to_hf.py` で
    wheel を HF Hub に push し、`packages/sdk/pyproject.toml` の version を
-   上げて `sdk/vX.Y.Z` tag を push (trusted publishing で PyPI に出荷) —
+   上げて `anonymize-sdk/vX.Y.Z` tag を push (trusted publishing で PyPI に出荷) —
    を実行する。ここは #296 の変更範囲外で、既存の手順のまま。

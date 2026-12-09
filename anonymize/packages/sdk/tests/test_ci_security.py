@@ -25,7 +25,7 @@ from pathlib import Path
 
 import yaml
 
-WORKFLOW_DIR = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+WORKFLOW_DIR = Path(__file__).resolve().parents[4] / ".github" / "workflows"
 
 GITHUB_HOSTED_PREFIXES = ("ubuntu-", "windows-", "macos-")
 EXTERNAL_TRIGGERS = {"workflow_dispatch", "schedule", "repository_dispatch"}
@@ -34,8 +34,8 @@ CACHE_ACTIONS = {"actions/cache", "actions/cache/save", "actions/cache/restore"}
 
 
 def _iter_workflows() -> Iterator[tuple[Path, dict]]:
-    for path in sorted(WORKFLOW_DIR.glob("*.yml")) + sorted(
-        WORKFLOW_DIR.glob("*.yaml")
+    for path in sorted(WORKFLOW_DIR.glob("anonymize-*.yml")) + sorted(
+        WORKFLOW_DIR.glob("anonymize-*.yaml")
     ):
         yield path, yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 

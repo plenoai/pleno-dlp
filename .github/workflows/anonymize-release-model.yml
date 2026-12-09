@@ -2,8 +2,8 @@ name: Release model to HF Hub
 
 # Trusted-publishing-style release for ONNX model artifacts. Mirrors the
 # package/library convention in CLAUDE.md: tag push fires the release. The
-# tag namespace `model/v*` keeps model releases isolated from any future
-# library tags (`v*`) on the same repo.
+# tag namespace `anonymize-model/v*` keeps model releases isolated from
+# pleno-dlp's own `v*` release tags in this repository.
 #
 # AC reference: issue #71. Real artifact push is gated on #48 producing the
 # trained model under `output/hf-ja-v0X-...`. Until then this workflow can
@@ -12,7 +12,7 @@ name: Release model to HF Hub
 on:
   push:
     tags:
-      - 'model/v*'
+      - 'anonymize-model/v*'
   workflow_dispatch:
     inputs:
       revision:
@@ -20,7 +20,7 @@ on:
         required: true
         type: string
       model_path:
-        description: 'Trained model directory under packages/training/. Default: output/hf-ja-v02-tiny-aug-ext'
+        description: 'Trained model directory under anonymize/packages/training/. Default: output/hf-ja-v02-tiny-aug-ext'
         required: false
         type: string
         default: 'output/hf-ja-v02-tiny-aug-ext'
@@ -39,7 +39,7 @@ jobs:
     concurrency:
       # Serialize per-revision so a re-run cannot race itself onto the same
       # HF branch. Tag-triggered runs have github.ref_name like
-      # `model/v0.13.0`; manual dispatch falls back to the input revision.
+      # `anonymize-model/v0.13.0`; manual dispatch falls back to the input revision.
       group: release-model-${{ github.event.inputs.revision || github.ref_name }}
       cancel-in-progress: false
     steps:
@@ -49,13 +49,15 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Distinct key: setup-uv's default `**/uv.lock` key is shared per
           # repository ref, so a release dispatched against the same ref as CI
           # (or as another workflow) could race to save it and log "Unable to
           # reserve cache ... another job may be creating this cache". Every
           # setup-uv step therefore carries a unique `cache-suffix` so no two
-          # can compute the same key (see .github/workflows/ci.yml, guarded by
-          # packages/sdk/tests/test_ci_workflow.py). `save-cache` is not a
+          # can compute the same key (see .github/workflows/anonymize-ci.yml, guarded by
+          # anonymize/packages/sdk/tests/test_ci_workflow.py). `save-cache` is not a
           # setup-uv input, so it cannot be used to opt out of saving.
           cache-suffix: release-model
 
@@ -70,13 +72,13 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "push" ]; then
-            # tag form: model/vX.Y.Z -> revision vX.Y.Z
+            # tag form: anonymize-model/vX.Y.Z -> revision vX.Y.Z
             case "$REF_NAME" in
-              model/v*)
-                revision="${REF_NAME#model/}"
+              anonymize-model/v*)
+                revision="${REF_NAME#anonymize-model/}"
                 ;;
               *)
-                echo "::error::tag $REF_NAME does not match model/v* pattern"
+                echo "::error::tag $REF_NAME does not match anonymize-model/v* pattern"
                 exit 1
                 ;;
             esac
@@ -107,7 +109,7 @@ jobs:
           REVISION: ${{ steps.resolve.outputs.revision }}
         run: |
           set -eu
-          full="packages/training/${MODEL_PATH}"
+          full="anonymize/packages/training/${MODEL_PATH}"
           if [ -d "$full" ]; then
             echo "artifact_present=true" >> "$GITHUB_OUTPUT"
             echo "Trained artifact found at $full"
@@ -140,17 +142,17 @@ jobs:
           fi
 
           echo "::error::trained model not found at $full and HF revision ${REVISION} is empty (HTTP $http_status)."
-          echo "::error::Push from a workstation: cd packages/training && uv run --extra hf python -m pleno_ner_training.export_onnx --model ${MODEL_PATH} --output ${MODEL_PATH}-onnx --push-to 0xhikae/ja-ner-onnx --revision ${REVISION}"
+          echo "::error::Push from a workstation: cd anonymize/packages/training && uv run --extra hf python -m pleno_ner_training.export_onnx --model ${MODEL_PATH} --output ${MODEL_PATH}-onnx --push-to 0xhikae/ja-ner-onnx --revision ${REVISION}"
           exit 1
 
       - name: Install training extras
         if: steps.verify.outputs.skip_export != 'true'
-        working-directory: packages/training
+        working-directory: anonymize/packages/training
         run: uv sync --extra hf
 
       - name: Export and push ONNX (dry-run guarded)
         if: steps.verify.outputs.skip_export != 'true'
-        working-directory: packages/training
+        working-directory: anonymize/packages/training
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           MODEL_PATH: ${{ steps.resolve.outputs.model_path }}

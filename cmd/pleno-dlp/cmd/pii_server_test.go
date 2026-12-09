@@ -554,3 +554,119 @@ func TestRealUvAvailable(t *testing.T) {
 		t.Errorf("uv --version output unexpected: %s", out)
 	}
 }
+
+func TestParseGitSource(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		in, url, subdir string
+		wantErr         bool
+	}{
+		{"git+https://github.com/plenoai/pleno-anonymize.git", "https://github.com/plenoai/pleno-anonymize.git", "", false},
+		{"git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize", "https://github.com/plenoai/pleno-dlp.git", "anonymize", false},
+		{"git+https://host/p.git@v1#subdirectory=a/b/", "https://host/p.git", filepath.Join("a", "b"), false},
+		{"git+https://host/p.git#egg=x&subdirectory=./anonymize", "https://host/p.git", "anonymize", false},
+		{"git+https://host/p.git#egg=x", "https://host/p.git", "", false},
+		{"git+https://host/p.git#subdirectory=../etc", "", "", true},
+		{"git+https://host/p.git#subdirectory=a/../../etc", "", "", true},
+		{"git+https://host/p.git#subdirectory=/abs", "", "", true},
+		{"git+https://host/p.git#subdirectory=.", "", "", true},
+		{`git+https://host/p.git#subdirectory=a\b`, "", "", true},
+	}
+	for _, c := range cases {
+		u, sub, err := parseGitSource(c.in)
+		if c.wantErr {
+			if err == nil {
+				t.Errorf("parseGitSource(%q) = %q, %q; want error", c.in, u, sub)
+			}
+			continue
+		}
+		if err != nil || u != c.url || sub != c.subdir {
+			t.Errorf("parseGitSource(%q) = %q, %q, %v; want %q, %q", c.in, u, sub, err, c.url, c.subdir)
+		}
+	}
+}
+
+func TestPrepareWorkdir_LocalMonorepoCheckout(t *testing.T) {
+	root := t.TempDir()
+	nested := filepath.Join(root, "anonymize")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nested, "pyproject.toml"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	work, _, err := prepareWorkdir(context.Background(), prepareInput{source: root})
+	if err != nil {
+		t.Fatalf("prepareWorkdir: %v", err)
+	}
+	if want, _ := filepath.Abs(nested); work != want {
+		t.Errorf("workdir=%q want %q", work, want)
+	}
+	// A workspace root with its own pyproject.toml is used as-is.
+	work, _, err = prepareWorkdir(context.Background(), prepareInput{source: nested})
+	if err != nil {
+		t.Fatalf("prepareWorkdir nested: %v", err)
+	}
+	if want, _ := filepath.Abs(nested); work != want {
+		t.Errorf("workdir=%q want %q", work, want)
+	}
+}
+
+// TestPrepareWorkdir_GitSubdirectory clones with a fake git whose checkout
+// contains anonymize/, then checks that the warm fetch targets the clone URL
+// (not "origin") and that a missing subdirectory fails closed.
+func TestPrepareWorkdir_GitSubdirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake-script test relies on POSIX exec semantics")
+	}
+	dir := t.TempDir()
+	cache := filepath.Join(dir, "cache")
+	fakeGit := filepath.Join(dir, "git")
+	body := `#!/bin/sh
+set -e
+case "$1" in
+clone)
+  for a in "$@"; do dst="$a"; done
+  mkdir -p "$dst/.git" "$dst/anonymize"
+  ;;
+fetch|checkout)
+  echo "$*" >> .git/args
+  ;;
+esac
+`
+	if err := os.WriteFile(fakeGit, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	prevGit := gitBin
+	gitBin = fakeGit
+	t.Cleanup(func() { gitBin = prevGit })
+
+	src := "git+https://example.com/pleno-dlp.git#subdirectory=anonymize"
+	absCache, _ := filepath.Abs(cache)
+	want := filepath.Join(absCache, "anonymize")
+	for _, noFetch := range []bool{false, false, true} {
+		work, _, err := prepareWorkdir(context.Background(), prepareInput{
+			source: src, gitRef: "v1", cacheDir: cache, noFetch: noFetch, stderr: &bytes.Buffer{},
+		})
+		if err != nil {
+			t.Fatalf("prepareWorkdir(noFetch=%v): %v", noFetch, err)
+		}
+		if work != want {
+			t.Errorf("workdir=%q want %q", work, want)
+		}
+	}
+	args, err := os.ReadFile(filepath.Join(cache, ".git", "args"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(args), "fetch --depth 1 https://example.com/pleno-dlp.git v1") {
+		t.Errorf("warm fetch must target the clone URL; got %q", args)
+	}
+
+	_, _, err = prepareWorkdir(context.Background(), prepareInput{
+		source: "git+https://example.com/pleno-dlp.git#subdirectory=missing", cacheDir: cache, noFetch: true,
+	})
+	if err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Errorf("missing subdirectory: err=%v; want failure naming it", err)
+	}
+}

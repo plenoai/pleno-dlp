@@ -35,3 +35,16 @@ updates:
     directory: "/bindings/python"
     schedule:
       interval: weekly
+
+  # anonymize/ uv workspace (server, SDK, presidio-extras, training). The uv
+  # ecosystem reads anonymize/uv.lock, which covers every workspace member.
+  - package-ecosystem: uv
+    directory: "/anonymize"
+    schedule:
+      interval: weekly
+
+  # anonymize/website (pnpm).
+  - package-ecosystem: npm
+    directory: "/anonymize/website"
+    schedule:
+      interval: weekly

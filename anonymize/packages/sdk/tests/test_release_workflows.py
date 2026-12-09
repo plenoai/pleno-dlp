@@ -13,13 +13,17 @@ from pathlib import Path
 import pytest
 import yaml
 
-WORKFLOW_DIR = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+WORKFLOW_DIR = Path(__file__).resolve().parents[4] / ".github" / "workflows"
 SETUP_UV_PREFIX = "astral-sh/setup-uv"
 PYPI_PUBLISH_PREFIX = "pypa/gh-action-pypi-publish"
 
 RELEASES = [
-    ("release-pypi.yml", "release-pypi", "sdk"),
-    ("release-presidio-extras.yml", "release-presidio-extras", "presidio-extras"),
+    ("anonymize-release-pypi.yml", "release-pypi", "anonymize-sdk"),
+    (
+        "anonymize-release-presidio-extras.yml",
+        "release-presidio-extras",
+        "anonymize-presidio-extras",
+    ),
 ]
 
 

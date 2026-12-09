@@ -32,8 +32,8 @@ from pathlib import Path
 
 import yaml
 
-WORKFLOW_DIR = Path(__file__).resolve().parents[3] / ".github" / "workflows"
-CI_YML = WORKFLOW_DIR / "ci.yml"
+WORKFLOW_DIR = Path(__file__).resolve().parents[4] / ".github" / "workflows"
+CI_YML = WORKFLOW_DIR / "anonymize-ci.yml"
 SETUP_UV_PREFIX = "astral-sh/setup-uv"
 # `save-cache` is not part of setup-uv's action.yml, so it is silently ignored.
 UNSUPPORTED_INPUTS = {"save-cache"}
@@ -56,7 +56,7 @@ def _ci_setup_uv_steps() -> list[tuple[str, dict]]:
 def _all_setup_uv_steps() -> list[tuple[str, str, dict]]:
     """Return ``(workflow_file, job_name, with)`` for every setup-uv step."""
     steps: list[tuple[str, str, dict]] = []
-    for path in sorted(WORKFLOW_DIR.glob("*.yml")):
+    for path in sorted(WORKFLOW_DIR.glob("anonymize-*.yml")):
         steps.extend((path.name, job, with_) for job, with_ in _iter_setup_uv(path))
     return steps
 

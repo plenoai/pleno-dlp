@@ -133,7 +133,8 @@ var piiServerCmd = &cobra.Command{
 		"  pleno-dlp pii-server                  # ephemeral; resolved port is printed\n" +
 		"  pleno-dlp pii-server --git-ref v0.5.0 # pin to a different tag\n" +
 		"  pleno-dlp pii-server --no-fetch       # use the cached checkout as-is\n" +
-		"  pleno-dlp pii-server --source /path/to/checkout  # local workspace root\n" +
+		"  pleno-dlp pii-server --source /path/to/checkout  # workspace root, or a pleno-dlp checkout (uses anonymize/)\n" +
+		"  pleno-dlp pii-server --source 'git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize' --git-ref <tag>\n" +
 		"\n" +
 		"--host is restricted to loopback / RFC1918 / link-local addresses; binding\n" +
 		"a public interface is refused so a DLP tool cannot accidentally relay scanned\n" +
@@ -152,7 +153,9 @@ func init() {
 			"(see defaultPIIServerGitRef / docs/pii-detection.md). Pass an explicit ref (including \"\" or \"main\") "+
 			"to knowingly track a mutable ref instead")
 	piiServerCmd.Flags().StringVar(&piiServerOpts.source, "source", defaultPIIServerSource,
-		"clone source. A 'git+<URL>' value triggers cached clone+fetch; an absolute filesystem path is treated as an existing workspace root and used in-place.")
+		"clone source. A 'git+<URL>[#subdirectory=<dir>]' value triggers cached clone+fetch and runs the uv workspace from <dir> inside the checkout "+
+			"(e.g. 'git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize'); a filesystem path is used in-place as the workspace root, "+
+			"or its anonymize/ subdirectory when the path is a pleno-dlp checkout.")
 	piiServerCmd.Flags().StringVar(&piiServerOpts.cacheDir, "cache-dir", "",
 		"directory holding the cached pleno-anonymize checkout and uv venv. Empty = $PLENO_DLP_ANONYMIZE_CACHE if set, else <os.UserCacheDir>/pleno-dlp/pleno-anonymize. Created with 0o700 perms.")
 	piiServerCmd.Flags().BoolVar(&piiServerOpts.noFetch, "no-fetch", false,
@@ -323,10 +326,10 @@ func prepareWorkdir(ctx context.Context, in prepareInput) (workdir string, fresh
 		if !fi.IsDir() {
 			return "", false, fmt.Errorf("--source %q: not a directory", in.source)
 		}
-		return abs, false, nil
+		return localWorkspaceRoot(abs), false, nil
 	}
 
-	cloneURL, err := stripGitURLPrefix(in.source)
+	cloneURL, subdir, err := parseGitSource(in.source)
 	if err != nil {
 		return "", false, err
 	}
@@ -347,19 +350,19 @@ func prepareWorkdir(ctx context.Context, in prepareInput) (workdir string, fresh
 		if err := runGitClone(ctx, cloneURL, in.gitRef, cacheDir, in.stderr); err != nil {
 			return "", false, err
 		}
-		return cacheDir, true, nil
+		return workspaceDir(cacheDir, subdir, true)
 	case statErr != nil:
 		return "", false, fmt.Errorf("stat cache dir %q: %w", cacheDir, statErr)
 	default:
 		// Warm cache.
 		if in.noFetch {
-			return cacheDir, false, nil
+			return workspaceDir(cacheDir, subdir, false)
 		}
 		ref := in.gitRef
 		if ref == "" {
 			ref = "main"
 		}
-		if err := runGitFetchCheckout(ctx, cacheDir, ref, in.stderr); err != nil {
+		if err := runGitFetchCheckout(ctx, cacheDir, cloneURL, ref, in.stderr); err != nil {
 			return "", false, err
 		}
 		// Treat any successful fetch+checkout as "fresh" for NER-wheel
@@ -367,8 +370,74 @@ func prepareWorkdir(ctx context.Context, in prepareInput) (workdir string, fresh
 		// require parsing `git rev-parse` output; the cost of a redundant
 		// `uv pip install` (idempotent) is trivial vs. the cost of
 		// missing a needed reinstall after a real ref change.
-		return cacheDir, true, nil
+		return workspaceDir(cacheDir, subdir, true)
 	}
+}
+
+// monorepoWorkspaceSubdir is where the pleno-anonymize uv workspace lives
+// inside a plenoai/pleno-dlp checkout.
+const monorepoWorkspaceSubdir = "anonymize"
+
+// localWorkspaceRoot lets --source name either the uv workspace root itself
+// or a pleno-dlp checkout whose anonymize/ subdirectory holds it.
+func localWorkspaceRoot(dir string) string {
+	if _, err := os.Stat(filepath.Join(dir, "pyproject.toml")); err == nil {
+		return dir
+	}
+	nested := filepath.Join(dir, monorepoWorkspaceSubdir)
+	if _, err := os.Stat(filepath.Join(nested, "pyproject.toml")); err == nil {
+		return nested
+	}
+	return dir
+}
+
+// workspaceDir joins the validated subdirectory onto the checkout and
+// requires the result to be a directory, so a ref that predates the
+// subdirectory fails here instead of inside `uv sync`.
+func workspaceDir(checkout, subdir string, fresh bool) (string, bool, error) {
+	if subdir == "" {
+		return checkout, fresh, nil
+	}
+	dir := filepath.Join(checkout, subdir)
+	fi, err := os.Stat(dir)
+	if err != nil {
+		return "", false, fmt.Errorf("--source subdirectory %q: %w", subdir, err)
+	}
+	if !fi.IsDir() {
+		return "", false, fmt.Errorf("--source subdirectory %q: not a directory", subdir)
+	}
+	return dir, fresh, nil
+}
+
+// parseGitSource splits a uv/pip-style "git+<URL>[@ref][#subdirectory=<dir>]"
+// source into the bare clone URL and the workspace subdirectory inside the
+// checkout ("" for the checkout root). The subdirectory must be a relative
+// path that stays inside the checkout.
+func parseGitSource(s string) (cloneURL, subdir string, err error) {
+	cloneURL, err = stripGitURLPrefix(s)
+	if err != nil {
+		return "", "", err
+	}
+	i := strings.Index(s, "#")
+	if i < 0 {
+		return cloneURL, "", nil
+	}
+	frag, err := url.ParseQuery(s[i+1:])
+	if err != nil {
+		return "", "", fmt.Errorf("--source: parse fragment: %w", err)
+	}
+	raw := frag.Get("subdirectory")
+	if raw == "" {
+		return cloneURL, "", nil
+	}
+	if strings.Contains(raw, "\\") || filepath.IsAbs(raw) || path.IsAbs(raw) {
+		return "", "", fmt.Errorf("--source subdirectory %q: must be a relative slash-separated path", raw)
+	}
+	clean := path.Clean(raw)
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", "", fmt.Errorf("--source subdirectory %q: must stay inside the checkout", raw)
+	}
+	return cloneURL, filepath.FromSlash(clean), nil
 }
 
 // stripGitURLPrefix removes the leading "git+" and any
@@ -433,9 +502,12 @@ func runGitClone(ctx context.Context, url, ref, dst string, stderr io.Writer) er
 
 // runGitFetchCheckout updates a warm cache to ref. We fetch shallowly
 // to keep network cost bounded even when ref has moved far. Detached
-// HEAD is acceptable — we never push from the cache.
-func runGitFetchCheckout(ctx context.Context, dir, ref string, stderr io.Writer) error {
-	fetch := exec.CommandContext(ctx, gitBin, "fetch", "--depth", "1", "origin", ref)
+// HEAD is acceptable — we never push from the cache. The fetch names
+// the clone URL rather than "origin" so a changed --source (for example
+// the move from plenoai/pleno-anonymize to plenoai/pleno-dlp) takes
+// effect on a warm cache instead of silently reusing the old remote.
+func runGitFetchCheckout(ctx context.Context, dir, cloneURL, ref string, stderr io.Writer) error {
+	fetch := exec.CommandContext(ctx, gitBin, "fetch", "--depth", "1", cloneURL, ref)
 	fetch.Dir = dir
 	fetch.Stdout = stderr
 	fetch.Stderr = stderr

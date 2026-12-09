@@ -8,7 +8,7 @@ name: Release pleno-anonymize to PyPI
 # Server is delivered as a Docker image; NER models live on Hugging Face.
 #
 # Tag convention:
-#   sdk/vX.Y.Z -> packages/sdk (PyPI name: pleno-anonymize)
+#   anonymize-sdk/vX.Y.Z -> anonymize/packages/sdk (PyPI name: pleno-anonymize)
 #
 # Only a tag push publishes; workflow_dispatch is a build-only check with no
 # OIDC token. The publish job fails if the tag does not match pyproject.toml
@@ -20,7 +20,7 @@ name: Release pleno-anonymize to PyPI
 on:
   push:
     tags:
-      - 'sdk/v*'
+      - 'anonymize-sdk/v*'
   workflow_dispatch:
 
 permissions:
@@ -39,22 +39,24 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Distinct key per job: setup-uv's default `**/uv.lock` key is shared
           # per repository ref, so concurrent jobs could race to save it. Every
           # setup-uv step carries a unique `cache-suffix` (guarded by
-          # packages/sdk/tests/test_ci_workflow.py).
+          # anonymize/packages/sdk/tests/test_ci_workflow.py).
           cache-suffix: release-pypi-build
 
       - name: Build wheel and sdist
-        working-directory: packages/sdk
+        working-directory: anonymize/packages/sdk
         run: uv build --out-dir dist
 
       - name: List build artifacts
-        working-directory: packages/sdk
+        working-directory: anonymize/packages/sdk
         run: ls -la dist
 
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/sdk/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/anonymize-sdk/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -71,10 +73,12 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Distinct key per job: setup-uv's default `**/uv.lock` key is shared
           # per repository ref, so concurrent jobs could race to save it. Every
           # setup-uv step carries a unique `cache-suffix` (guarded by
-          # packages/sdk/tests/test_ci_workflow.py).
+          # anonymize/packages/sdk/tests/test_ci_workflow.py).
           cache-suffix: release-pypi-publish
 
       - name: Verify tag matches package version
@@ -87,23 +91,23 @@ jobs:
           import sys, tomllib
           with open(sys.argv[1], 'rb') as f:
               print(tomllib.load(f)['project']['version'])
-          " packages/sdk/pyproject.toml)
+          " anonymize/packages/sdk/pyproject.toml)
           if [ "$tag_version" != "$pkg_version" ]; then
-            echo "::error::tag ${REF_NAME} does not match packages/sdk/pyproject.toml version ${pkg_version}"
+            echo "::error::tag ${REF_NAME} does not match anonymize/packages/sdk/pyproject.toml version ${pkg_version}"
             exit 1
           fi
 
       - name: Build wheel and sdist
-        working-directory: packages/sdk
+        working-directory: anonymize/packages/sdk
         run: uv build --out-dir dist
 
       - name: List build artifacts
-        working-directory: packages/sdk
+        working-directory: anonymize/packages/sdk
         run: ls -la dist
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
         with:
-          packages-dir: packages/sdk/dist
+          packages-dir: anonymize/packages/sdk/dist
           # Re-publishing an existing version must fail, not silently pass.
           skip-existing: false

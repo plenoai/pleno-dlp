@@ -94,7 +94,7 @@ You are an autonomous NER research agent. Execute the improvement loop below. Ea
 
 1. Run the baseline evaluator on the current model:
    ```bash
-   cd /Users/hikae/ghq/github.com/plenoai/pleno-anonymize
+   cd /Users/hikae/ghq/github.com/plenoai/pleno-dlp/anonymize
    uv run --with datasets python packages/sdk/scripts/eval_pii_masking_300k.py \
      --engines builtin \
      --language English --pleno-language en \
@@ -153,7 +153,7 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 4. **Evaluate against the baseline** (the only metric that gates Phase 3):
    ```bash
-   cd /Users/hikae/ghq/github.com/plenoai/pleno-anonymize
+   cd /Users/hikae/ghq/github.com/plenoai/pleno-dlp/anonymize
    uv run --with datasets python packages/sdk/scripts/eval_pii_masking_300k.py \
      --engines builtin \
      --language English --pleno-language en \

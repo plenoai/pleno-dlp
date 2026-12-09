@@ -114,6 +114,9 @@ pleno-dlp detectors list --revoke-support
 ## PII detection
 
 Opt-in. Engines and setup in [`docs/pii-detection.md`](docs/pii-detection.md).
+The `anonymize` engine's Python server lives in [`anonymize/`](anonymize/), a uv
+workspace with the server, the `pleno-anonymize` SDK, `pleno-presidio-extras`,
+and the NER training pipeline.
 
 ```sh
 pleno-dlp scan filesystem ./src --pii-engine=anonymize

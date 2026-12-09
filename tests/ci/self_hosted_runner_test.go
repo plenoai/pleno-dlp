@@ -59,7 +59,7 @@ func TestWorkflowsUsePinnedRunnerPolicy(t *testing.T) {
 				continue
 			}
 			found = true
-			if !strings.HasPrefix(value, "blacksmith-") && hostedOS.MatchString(value) && !(name == "release.yml" && githubHostedRunners[job] == value) {
+			if !strings.HasPrefix(value, "blacksmith-") && hostedOS.MatchString(value) && !(name == "release.yml" && githubHostedRunners[job] == value) && !isAnonymizeWorkflow(name) {
 				t.Errorf("%s:%d: runs-on must not select a GitHub-hosted runner: %q", name, i+1, value)
 			}
 			if !runnerMatchesPolicy(name, job, value) {
@@ -85,7 +85,20 @@ var githubHostedRunners = map[string]string{
 	"npm":                          "ubuntu-24.04-arm",
 }
 
+// anonymizeRunnerLabel is the runner for the anonymize/ Python workspace
+// workflows imported from plenoai/pleno-anonymize. They keep the GitHub-hosted
+// runner they ran on before the import; anonymize/packages/sdk/tests/
+// test_ci_security.py enforces the same label from the Python side.
+const anonymizeRunnerLabel = "ubuntu-latest"
+
+func isAnonymizeWorkflow(name string) bool {
+	return strings.HasPrefix(name, "anonymize-")
+}
+
 func expectedRunnerLabels(workflow, job string) string {
+	if isAnonymizeWorkflow(workflow) {
+		return anonymizeRunnerLabel
+	}
 	if workflow == "release.yml" {
 		if label, ok := githubHostedRunners[job]; ok {
 			return label

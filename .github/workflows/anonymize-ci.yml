@@ -1,10 +1,18 @@
-name: CI/CD
+name: anonymize CI/CD
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'anonymize/**'
+      - '.github/workflows/anonymize-*.yml'
+      - '.github/scripts/anonymize-require-treewitness.sh'
   pull_request:
+    paths:
+      - 'anonymize/**'
+      - '.github/workflows/anonymize-*.yml'
+      - '.github/scripts/anonymize-require-treewitness.sh'
 
 permissions:
   contents: read
@@ -28,6 +36,9 @@ jobs:
   check:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -40,6 +51,8 @@ jobs:
       # Per-job suffixes give each job its own key, so saves never contend.
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Unique per-job cache suffix. All five jobs derive the same
           # OS/arch/Python/uv.lock cache key, so their parallel cache saves
           # race and the losers log "Unable to reserve cache ... another
@@ -63,12 +76,17 @@ jobs:
   test:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # setup-uv defaults `cache-dependency-glob` to `**/uv.lock`, so every
           # step that does not override the key derives the *same* uv cache
           # key. The key is scoped to the repository ref, so the reservation
@@ -94,19 +112,24 @@ jobs:
       # runtime image (see Dockerfile), so CI exercises the same code path
       # production runs.
       - run: uv sync --locked --extra image
-        working-directory: server
+        working-directory: anonymize/server
       - run: uv run pytest tests/ -v
-        working-directory: server
+        working-directory: anonymize/server
 
   sdk:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Own key: setup-uv has no restore-only mode, so give this job its own
           # `cache-suffix` instead of racing sibling jobs (or a release
           # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
@@ -118,18 +141,23 @@ jobs:
           uvx ruff check packages/sdk/src packages/sdk/tests
           uvx ruff format --check packages/sdk/src packages/sdk/tests
       - name: Test
-        working-directory: packages/sdk
+        working-directory: anonymize/packages/sdk
         run: uv run pytest -q
 
   extras:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Own key: setup-uv has no restore-only mode, so give this job its own
           # `cache-suffix` instead of racing sibling jobs (or a release
           # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
@@ -141,18 +169,23 @@ jobs:
           uvx ruff check packages/presidio-extras/src packages/presidio-extras/tests
           uvx ruff format --check packages/presidio-extras/src packages/presidio-extras/tests
       - name: Test
-        working-directory: packages/presidio-extras
+        working-directory: anonymize/packages/presidio-extras
         run: uv run pytest -q
 
   training:
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
+          # The uv workspace (pyproject.toml, uv.lock) lives in anonymize/.
+          working-directory: anonymize
           # Own key: setup-uv has no restore-only mode, so give this job its own
           # `cache-suffix` instead of racing sibling jobs (or a release
           # workflow) for the shared `**/uv.lock` key (see the `test` job comment).
@@ -161,8 +194,33 @@ jobs:
       # pulling the full `hf` extra (accelerate→torch is ~2GB and needless
       # for unit tests). The rest of the suite runs on the dev group alone.
       - name: Test
-        working-directory: packages/training
+        working-directory: anonymize/packages/training
         run: uv run --locked --with datasets --with transformers pytest -q
+
+  # Build-only check for anonymize/website. The site is not deployed from this
+  # repository: pleno-dlp's own website.yml owns GitHub Pages, and the archived
+  # plenoai/pleno-anonymize repository keeps serving plenoai.com/pleno-anonymize/.
+  website:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anonymize/website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+        with:
+          version: 9
+      # No `cache: pnpm`: this workflow is reachable through workflow_dispatch,
+      # so a shared dependency cache could be poisoned (sisakulint
+      # cache-poisoning).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
 
   deploy:
     needs: [check, test, sdk]
@@ -186,7 +244,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/require-treewitness.sh
+        run: bash .github/scripts/anonymize-require-treewitness.sh
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1  # master
 
       # Pre-deploy snapshot of running image ref. Combined with the post-deploy
@@ -218,7 +276,10 @@ jobs:
       # one. Default `rolling` does an in-place update which previously inherited
       # corrupt state ([PM07] machine still active, refusing to start) on
       # machine 185173db175798 and re-broke /ready across consecutive deploys.
+      # fly.toml and the Dockerfile live in anonymize/, which is also the
+      # Docker build context (every COPY path is relative to it).
       - run: flyctl deploy --remote-only --strategy immediate
+        working-directory: anonymize
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
 

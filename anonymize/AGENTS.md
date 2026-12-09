@@ -21,3 +21,15 @@ README before/after presidio OCR redaction banner + reproducible generator scrip
 ## release-gate-flow ([[release-gate-flow]])
 リリース前は /release-gate (academic-validity-reviewer による敵対的学術査読) が必須。KEEP は出荷許可ではない
 <!-- agentops:dreaming:end -->
+
+## Monorepo layout
+
+This directory is the uv workspace formerly hosted at plenoai/pleno-anonymize
+(archived; history imported with `git subtree`). Run uv, ruff, and pytest from
+`anonymize/`. Workflows are `.github/workflows/anonymize-*.yml` at the
+repository root. Release tags: `anonymize-sdk/vX.Y.Z` (PyPI
+`pleno-anonymize`), `anonymize-presidio-extras/vX.Y.Z` (PyPI
+`pleno-presidio-extras`), `anonymize-model/vX.Y.Z` (Hugging Face). Never push
+a bare `vX.Y.Z` tag for this workspace: that releases the pleno-dlp Go binary.
+The website under `website/` is build-checked only; it is not deployed from
+this repository.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from an isolated checkout with native Go, Git, cmake, Node.js, and Python.
+# Run from an isolated checkout with native Go, Git, cmake, Node.js, Python, and uv.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 target="$(go env GOHOSTOS)-$(go env GOHOSTARCH)"
@@ -49,6 +49,23 @@ go test -tags=detector_unit ./pkg/detectors/... -race -count=1 -timeout 15m
 # opf-native
 cmake --version
 make opf-native-test
+
+# anonymize (Python uv workspace; its CI jobs skip pushes, so this record
+# is what gates the main-push Fly deploy in anonymize-ci.yml)
+(
+  cd anonymize
+  uv lock --check
+  uvx ruff check server/src/
+  uvx ruff format --check server/src/
+  (cd server && uv sync --locked --extra image && uv run pytest tests/ -q)
+  uv sync --locked
+  for package in sdk presidio-extras; do
+    uvx ruff check "packages/$package/src" "packages/$package/tests"
+    uvx ruff format --check "packages/$package/src" "packages/$package/tests"
+    (cd "packages/$package" && uv run pytest -q)
+  done
+  (cd packages/training && uv run --locked --with datasets --with transformers pytest -q)
+)
 
 # bindings
 scripts/bindings.sh lib "$RUNNER_TEMP/lib"

@@ -21,7 +21,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-WORKFLOWS_DIR = Path(__file__).resolve().parents[3] / ".github" / "workflows"
+WORKFLOWS_DIR = Path(__file__).resolve().parents[4] / ".github" / "workflows"
 
 _SETUP_UV_RE = re.compile(r"^(\s*)-\s+uses:\s*astral-sh/setup-uv@\S+")
 _JOB_RE = re.compile(r"^  ([A-Za-z0-9_-]+):\s*$")
@@ -73,7 +73,7 @@ def _parse_setup_uv_steps(text: str) -> dict[str, list[str | None]]:
 
 
 def _workflow_files() -> list[Path]:
-    return sorted(WORKFLOWS_DIR.glob("*.yml")) + sorted(WORKFLOWS_DIR.glob("*.yaml"))
+    return sorted(WORKFLOWS_DIR.glob("anonymize-*.yml")) + sorted(WORKFLOWS_DIR.glob("anonymize-*.yaml"))
 
 
 def test_workflow_files_present() -> None:
@@ -122,7 +122,7 @@ def test_cache_suffixes_unique_per_workflow() -> None:
 def test_ci_setup_uv_jobs_are_covered() -> None:
     """Pin the exact jobs that regressed (`extras` emitted the warning)."""
     steps = _parse_setup_uv_steps(
-        (WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8")
+        (WORKFLOWS_DIR / "anonymize-ci.yml").read_text(encoding="utf-8")
     )
     expected = {"check", "test", "sdk", "extras", "training"}
     assert expected <= steps.keys(), (

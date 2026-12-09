@@ -25,8 +25,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-CI_WORKFLOW = REPO_ROOT / ".github/workflows/ci.yml"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+CI_WORKFLOW = REPO_ROOT / ".github/workflows/anonymize-ci.yml"
 
 # A step is `- uses: ...` at six-space indent; its attributes and any
 # trailing comments are the following lines indented at least eight spaces.

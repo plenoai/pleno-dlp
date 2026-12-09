@@ -1,3 +1,0 @@
-[submodule "packages/spacy-llm"]
-	path = packages/spacy-llm
-	url = https://github.com/explosion/spacy-llm.git
