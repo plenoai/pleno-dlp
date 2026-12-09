@@ -51,7 +51,7 @@ cmake --version
 make opf-native-test
 
 # anonymize (Python uv workspace; its CI jobs skip pushes, so this record
-# is what gates the main-push Fly deploy in anonymize-ci.yml)
+# is the only main-branch check of it)
 (
   cd anonymize
   uv lock --check
