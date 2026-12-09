@@ -1,0 +1,60 @@
+[project]
+name = "pleno-anonymize"
+version = "0.4.0"
+description = "Local-first Japanese PII detection and redaction. SDK + `pleno-anonymize` CLI sharing the same recognizer registry and NER pipeline as the pleno-anonymize server."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12"
+authors = [{ name = "pleno", email = "39324739+HikaruEgashira@users.noreply.github.com" }]
+keywords = ["pii", "redaction", "anonymize", "presidio", "japanese", "ner", "scanner", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Text Processing :: Linguistic",
+    "Environment :: Console",
+]
+dependencies = [
+    "presidio-analyzer>=2.2.364",
+    "presidio-anonymizer>=2.2.363",
+    "spacy[ja]>=3.8.16",
+]
+
+[project.optional-dependencies]
+remote = ["httpx>=0.27"]
+# OPF (openai/privacy-filter) isn't on PyPI yet — and PyPI rejects wheels
+# whose extras carry direct URL deps (`Can't have direct dependency: opf @
+# git+...`, 400 from upload.pypi.org). Users who want the OPF engine install
+# it themselves alongside this package:
+#   pip install pleno-anonymize 'opf @ git+https://github.com/openai/privacy-filter@main'
+# Once OPF ships to PyPI we can restore an `openai` extra. The engine code
+# in src/pleno_anonymize/engines/opf.py stays — it just imports opf lazily.
+
+[project.scripts]
+pleno-anonymize = "pleno_anonymize._cli:main"
+
+[project.urls]
+Homepage = "https://github.com/plenoai/pleno-anonymize"
+Source = "https://github.com/plenoai/pleno-anonymize"
+Issues = "https://github.com/plenoai/pleno-anonymize/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "pytest-mock>=3.16.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+# Pinned so the published wheel/sdist is reproducible over time; uv.lock does
+# not cover build-system.requires. Bump deliberately alongside releases.
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pleno_anonymize"]

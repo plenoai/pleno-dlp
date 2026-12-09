@@ -239,7 +239,7 @@ func TestFlagUsageHelp(t *testing.T) {
 			want: []string{
 				"--source string",
 				"--no-fetch[=true|false]   skip the 'git fetch'",
-				"A 'git+<URL>' value",
+				"A 'git+<URL>[#subdirectory=<dir>]' value",
 			},
 		},
 		{

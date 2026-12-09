@@ -1,0 +1,62 @@
+{
+  "token_acc": 1.0,
+  "token_p": 1.0,
+  "token_r": 1.0,
+  "token_f": 1.0,
+  "sents_p": null,
+  "sents_r": null,
+  "sents_f": null,
+  "tag_acc": null,
+  "pos_acc": null,
+  "morph_acc": null,
+  "morph_micro_p": null,
+  "morph_micro_r": null,
+  "morph_micro_f": null,
+  "morph_per_feat": null,
+  "dep_uas": null,
+  "dep_las": null,
+  "dep_las_per_type": null,
+  "ents_p": 0.9732304900181489,
+  "ents_r": 0.9857536764705882,
+  "ents_f": 0.9794520547945206,
+  "ents_per_type": {
+    "PERSON": {
+      "p": 0.9759188846641318,
+      "r": 0.9922680412371134,
+      "f": 0.9840255591054313
+    },
+    "ADDRESS": {
+      "p": 0.9869565217391304,
+      "r": 0.9869565217391304,
+      "f": 0.9869565217391304
+    },
+    "DATE_OF_BIRTH": {
+      "p": 0.9475982532751092,
+      "r": 0.9819004524886877,
+      "f": 0.9644444444444443
+    },
+    "ORGANIZATION": {
+      "p": 0.9795158286778398,
+      "r": 0.9924528301886792,
+      "f": 0.985941893158388
+    },
+    "BANK_ACCOUNT": {
+      "p": 0.9417989417989417,
+      "r": 0.9417989417989417,
+      "f": 0.9417989417989417
+    }
+  },
+  "cats_score": 0.0,
+  "cats_score_desc": "macro F",
+  "cats_micro_p": 0.0,
+  "cats_micro_r": 0.0,
+  "cats_micro_f": 0.0,
+  "cats_macro_p": 0.0,
+  "cats_macro_r": 0.0,
+  "cats_macro_f": 0.0,
+  "cats_macro_auc": 0.0,
+  "cats_f_per_type": {},
+  "cats_auc_per_type": {},
+  "latency_ms_per_doc": 78.9,
+  "model_size_mb": 480.8
+}

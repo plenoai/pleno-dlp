@@ -5,6 +5,18 @@ Two packages implement the pleno-anonymize integration:
 `pkg/detectors/anonymize` (detector half). This document records the
 design decisions behind both.
 
+The Python server, SDK, Presidio extensions, and training pipeline live in
+this repository under `anonymize/` (a uv workspace imported from the
+archived `plenoai/pleno-anonymize` repository with its history).
+`pleno-dlp pii-server --source` accepts a `git+<URL>#subdirectory=<dir>`
+source and runs the uv workspace from that subdirectory of the checkout;
+a local `--source` that points at a pleno-dlp checkout resolves to its
+`anonymize/` directory. The shipped default still pins the
+`plenoai/pleno-anonymize` release tag (`defaultPIIServerGitRef`), which
+stays clonable after the archive; moving the default to a pleno-dlp tag
+requires bumping the `nerWheels` hashes in lockstep with the server it
+selects.
+
 ## Supervisor lifecycle (`pkg/piiengine/anonymize`)
 
 The supervisor exists because pleno-anonymize is a Python application
