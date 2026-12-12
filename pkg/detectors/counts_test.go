@@ -13,7 +13,7 @@ import (
 
 // TestPublishedCountsMatchSource is the single CI gate for every
 // human-facing "N detectors" / "N sources" claim published in
-// README.md, website/index.html, and docs/verify-coverage.md. See
+// website/index.html and docs/verify-coverage.md. See
 // docs/counts.md for what each number counts and why. In short:
 //
 //   - The pleno-dlp detector-type count (and its verified/unverified
@@ -74,11 +74,6 @@ func TestPublishedCountsMatchSource(t *testing.T) {
 		regexp.MustCompile(`(?m)^b=(\d+)$`), byDesign)
 	checkInt(t, "docs/verify-coverage.md", "machine block c=", coverage,
 		regexp.MustCompile(`(?m)^c=(\d+)$`), gaps)
-
-	// README.md
-	readme := readFile(t, filepath.Join(root, "README.md"))
-	checkInt(t, "README.md", `"N built-in detector types"`, readme,
-		regexp.MustCompile(`(\d+) built-in detector types`), total)
 
 	// website/index.html
 	website := readFile(t, filepath.Join(root, "website", "index.html"))

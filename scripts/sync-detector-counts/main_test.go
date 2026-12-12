@@ -8,7 +8,6 @@ import (
 
 func documents() map[string]string {
 	return map[string]string{
-		readme: "Pleno DLP registers [9 built-in detector types](docs/counts.md).",
 		counts: "**Current value:** 9 total (8 verified, 1 unverified-by-design).\n**Current value:** 32 wired sources.",
 		coverage: "Total = 9: 7 secret detectors\n## (a) Verify implemented — 8 detectors\n" +
 			"## (b) Unverified-by-design — 1 detectors\n```coverage-machine\ntotal=9\na=8\nb=1\nc=0\ntype=Example class=c\n```",
@@ -19,7 +18,6 @@ func documents() map[string]string {
 func TestRewrite(t *testing.T) {
 	docs := documents()
 	want := map[string]string{
-		readme: "Pleno DLP registers [123 built-in detector types](docs/counts.md).",
 		counts: "**Current value:** 123 total (100 verified, 23 unverified-by-design).\n**Current value:** 32 wired sources.",
 		coverage: "Total = 123: 121 secret detectors\n## (a) Verify implemented — 100 detectors\n" +
 			"## (b) Unverified-by-design — 22 detectors\n```coverage-machine\ntotal=123\na=100\nb=22\nc=1\ntype=Example class=c\n```",

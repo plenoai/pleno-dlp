@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	readme   = "README.md"
 	counts   = "docs/counts.md"
 	coverage = "docs/verify-coverage.md"
 	website  = "website/index.html"
@@ -32,7 +31,7 @@ func main() {
 	}
 
 	original := make(map[string]string)
-	for _, path := range []string{readme, counts, coverage, website} {
+	for _, path := range []string{counts, coverage, website} {
 		data, err := os.ReadFile(path)
 		if err != nil {
 			log.Fatal(err)
@@ -65,7 +64,6 @@ func rewrite(docs map[string]string, total, verified, secrets int) error {
 		path, pattern string
 		values        []int
 	}{
-		{readme, `(?:^|\s|\[)(\d+) built-in detector types\b`, []int{total}},
 		{counts, `\*\*Current value:\*\* (\d+) total \((\d+) verified, (\d+) unverified-by-design\)`, []int{total, verified, unverified}},
 		{coverage, `Total = (\d+): (\d+) secret\b`, []int{total, secrets}},
 		{coverage, `(?m)^## \(a\) Verify implemented — (\d+) detectors$`, []int{verified}},
