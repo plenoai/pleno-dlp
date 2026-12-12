@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>測定方法と集計 | Pleno DLP</title>
+  <meta name="description" content="人工データを使ったシークレットと個人情報の検出比較について測定条件と集計方法を示します。">
+  <link rel="canonical" href="https://plenoai.com/pleno-dlp/ja/benchmark/">
+  <link rel="alternate" hreflang="en" href="https://plenoai.com/pleno-dlp/benchmark/">
+  <link rel="alternate" hreflang="ja" href="https://plenoai.com/pleno-dlp/ja/benchmark/">
+  <link rel="alternate" hreflang="x-default" href="https://plenoai.com/pleno-dlp/benchmark/">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../../benchmark/method.css">
+</head>
+<body>
+  <a class="skip" href="#main">本文に移動</a>
+  <header>
+    <nav class="wrap" aria-label="メインメニュー">
+      <a class="brand" href="../"><svg viewBox="0 0 36 36" aria-hidden="true">
+        <g transform="skewY(-11)" stroke="currentColor" stroke-width="1.5">
+          <rect x="17" y="11" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".1" opacity=".5"/>
+          <rect x="10" y="9" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".25" opacity=".8"/>
+          <rect x="3" y="7" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".75"/>
+        </g>
+      </svg>Pleno DLP</a>
+      <div class="locale" role="group" aria-label="表示言語">
+        <a lang="en" hreflang="en" href="../../benchmark/">EN</a><span aria-hidden="true">/</span><a lang="ja" hreflang="ja" href="./" aria-current="page">日本語</a>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap method" id="main">
+    <a class="method-back" href="../#benchmarks">← ベンチマークに戻る</a>
+    <h1>測定方法と集計</h1>
+    <p class="method-run"><time datetime="2026-12-12">2026年12月12日</time> · Mac Studio · Apple M5 Ultra · macOS 27.2</p>
+    <p>測定前に合成データと正解ラベルを固定しました。比較するツールごとに同じ入力を2回ずつ処理しました。全件で2回の判定が一致したため各入力を1回だけ集計しています。</p>
+    <p>ファイルや文書内で1件でも検出すれば陽性です。検出位置や種類は採点していません。結果は例題の構成に依存します。実際のデータで同じ精度が出るとは限りません。</p>
+    <p>TP と TN はそれぞれ陽性と陰性の正解数です。FP は誤検出数で FN は見逃し数です。全件を合算してから次の式で計算しました。適合率 = TP / (TP + FP)　再現率 = TP / (TP + FN)　F1 = 2TP / (2TP + FP + FN)</p>
+    <p><a href="../../benchmark/results.csv" download>集計値をダウンロード（CSV）</a>。各表の下から正解ラベルと判定（1 は陽性・0 は陰性）を入手できます。入力本文は含みません。</p>
+
+    <section aria-labelledby="secrets">
+      <h2 id="secrets">シークレット検出</h2>
+      <p>120ファイルを使いました。対象は GitHub classic PAT・Slack bot トークン・Stripe テスト用秘密鍵・Google API キー・JWT・PostgreSQL URL の6形式です。各形式の陽性10例と陰性10例をシェル・JSON・TOML・単独行・汎用設定に均等に割り振りました。</p>
+      <p>陽性は認証情報の形式を模した例です。陰性には短すぎるキーや署名のない JWT なども含みます。これらを意図的に報告するツールもあります。有効な認証情報は使っていません。</p>
+      <p>各ツールの内蔵ルールと通常の報告基準を使いました。外部通信を遮断しオンライン検証を無効にしました。Pleno DLP は個人情報検出をオフにし、許可リストを空にしました。</p>
+      <table aria-labelledby="secrets">
+        <thead>
+          <tr><th scope="col">ツール</th><th scope="col">TP</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">TN</th></tr>
+        </thead>
+        <tbody>
+          <tr data-result="kingfisher"><th scope="row"><a href="https://github.com/mongodb/kingfisher">Kingfisher</a> 2.22.0</th><td>50</td><td>10</td><td>10</td><td>50</td></tr>
+          <tr data-result="pleno"><th scope="row"><a href="https://github.com/plenoai/pleno-dlp">Pleno DLP</a> 0.75.0</th><td>59</td><td>27</td><td>1</td><td>33</td></tr>
+          <tr data-result="betterleaks"><th scope="row"><a href="https://github.com/betterleaks/betterleaks">Betterleaks</a> 1.10.1</th><td>60</td><td>33</td><td>0</td><td>27</td></tr>
+          <tr data-result="gitleaks"><th scope="row"><a href="https://github.com/gitleaks/gitleaks">Gitleaks</a> 8.30.1</th><td>50</td><td>36</td><td>10</td><td>24</td></tr>
+          <tr data-result="trufflehog"><th scope="row"><a href="https://github.com/trufflesecurity/trufflehog">TruffleHog</a> 3.99.7</th><td>30</td><td>0</td><td>30</td><td>60</td></tr>
+        </tbody>
+      </table>
+      <p class="downloads"><a href="../../benchmark/secrets.csv" download>ファイル別の判定（CSV）</a> · <a href="../../benchmark/secret-flags.json" download>使用バージョンと実行引数（JSON）</a></p>
+      <details><summary>入力一覧の SHA-256</summary><code>1c9dbb87b314e40149e4293071116f8b32c370c8d6ee1b14a8d3b1bee04676b5</code></details>
+    </section>
+
+    <section aria-labelledby="pii">
+      <h2 id="pii">個人情報検出</h2>
+      <p>日本語・英語・日英混在の計1,152文書を使いました。対象は氏名・住所・メールアドレス・電話番号の4種類です。項目名付きの文と自然文を用意しました。各組み合わせに陽性と陰性が24件ずつあります。陰性では個人の代わりに部署や共用窓口などを記載しました。文型と値は一部の区分で共通です。</p>
+      <p><a href="https://github.com/plenoai/pleno-dlp/tree/v0.75.0/pkg/piiengine">Pleno DLP 0.75.0</a> の両エンジンに Go API で本文だけを渡しました。内蔵ルールは既定の設定です。<code>openai-pf-native</code> は <a href="https://huggingface.co/LocalAI-io/privacy-filter-GGUF/tree/935d86882f4b5dc6e0eef05aae48ae5ba0a82a7a">LocalAI-io の GGUF Q8 量子化版</a>を CPU で実行しました。しきい値は 0.50 です。この測定は独自のもので OpenAI 公式のベンチマークではありません。</p>
+      <table aria-labelledby="pii">
+        <thead>
+          <tr><th scope="col">エンジン</th><th scope="col">TP</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">TN</th></tr>
+        </thead>
+        <tbody>
+          <tr data-result="opf"><th scope="row"><a href="https://github.com/openai/privacy-filter">OpenAI Privacy Filter</a> GGUF Q8</th><td>471</td><td>18</td><td>105</td><td>558</td></tr>
+          <tr data-result="builtin"><th scope="row"><a href="https://github.com/plenoai/pleno-dlp">Pleno DLP</a> 内蔵ルール</th><td>336</td><td>30</td><td>240</td><td>546</td></tr>
+        </tbody>
+      </table>
+      <p class="downloads"><a href="../../benchmark/pii.csv" download>言語・種類・文体ごとの文書別判定（CSV）</a></p>
+      <details><summary>入力とモデルの SHA-256</summary>
+        <p>入力文書（JSONL）</p><code>5bf12217109362e535d0616ad900455f8a1fe046281f7657a7f509ae11093d87</code>
+        <p>privacy-filter-q8.gguf</p><code>80efc1803eda7c095a79741d2008c07e2e0a57b01bac8825fbeb448fd097998c</code>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+.method {
+  max-width: 48rem;
+  padding-block: clamp(2rem, 5vw, 4rem) clamp(4rem, 9vw, 7rem);
+}
+
+.method a {
+  color: var(--mint);
+  text-decoration: underline;
+  text-decoration-color: #2b6a56;
+  text-underline-offset: .24em;
+}
+
+.method a:hover { text-decoration-color: currentColor; }
+
+.method-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: .9rem;
+}
+
+.method h1,
+.method h2 { text-wrap: wrap; }
+
+.method .method-run {
+  color: var(--muted);
+  font-size: .9rem;
+  margin-bottom: 1.25rem;
+}
+
+.method p + p { margin-top: .75rem; }
+
+.method section {
+  display: block;
+  margin-top: 2.5rem;
+  padding: 1.75rem 0 0;
+}
+
+.method h2 {
+  font-size: clamp(1.4rem, 3.5vw, 1.85rem);
+  margin: 0 0 .7rem;
+}
+
+.method table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+  font-variant-numeric: tabular-nums;
+  table-layout: fixed;
+}
+
+.method th,
+.method td {
+  padding: .55rem clamp(.2rem, 1.2vw, .65rem);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.method th:first-child {
+  width: 52%;
+  padding-left: 0;
+  text-align: left;
+  font-family: system-ui, sans-serif;
+}
+
+.method tbody th,
+.method td:last-child { color: inherit; }
+
+.method .downloads { margin-block: 1rem .5rem; }
+.method summary { color: var(--muted); cursor: pointer; }
+.method details code { white-space: normal; overflow-wrap: anywhere; }
+.method details p { margin-top: .75rem; }
+
+@media (max-width: 30rem) {
+  .method table { font-size: .85rem; }
+  .method th:first-child { width: 47%; }
+}

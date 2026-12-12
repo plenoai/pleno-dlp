@@ -32,9 +32,8 @@ from the registry after adding, removing, or reclassifying a detector.
 
 **Current value:** 723 total (643 verified, 80 unverified-by-design).
 
-**Where it's quoted:** README.md ("N built-in detector types"),
-website/index.html (source coverage and verification capability), and
-docs/verify-coverage.md (the prose total, the
+**Where it's quoted:** website/index.html (source coverage and verification
+capability) and docs/verify-coverage.md (the prose total, the
 (a)/(b) section headings, and the machine block).
 
 **When this legitimately changes:** every time a detector is added or
@@ -56,7 +55,7 @@ published count.
 **This page's "Current value" line is the canonical text.**
 `cmd/pleno-dlp/cmd/sources_sync_test.go` fails CI when that value disagrees
 with the registry in either direction, and `pkg/detectors/counts_test.go`
-cross-checks the public website and README claims.
+cross-checks the count on the public website.
 
 **Current value:** 32 wired sources.
 

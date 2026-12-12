@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmark methodology and counts | Pleno DLP</title>
+  <meta name="description" content="How Pleno DLP benchmarks score secret and personal data detection on synthetic inputs.">
+  <link rel="canonical" href="https://plenoai.com/pleno-dlp/benchmark/">
+  <link rel="alternate" hreflang="en" href="https://plenoai.com/pleno-dlp/benchmark/">
+  <link rel="alternate" hreflang="ja" href="https://plenoai.com/pleno-dlp/ja/benchmark/">
+  <link rel="alternate" hreflang="x-default" href="https://plenoai.com/pleno-dlp/benchmark/">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="method.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="../"><svg viewBox="0 0 36 36" aria-hidden="true">
+        <g transform="skewY(-11)" stroke="currentColor" stroke-width="1.5">
+          <rect x="17" y="11" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".1" opacity=".5"/>
+          <rect x="10" y="9" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".25" opacity=".8"/>
+          <rect x="3" y="7" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".75"/>
+        </g>
+      </svg>Pleno DLP</a>
+      <div class="locale" role="group" aria-label="Language">
+        <a lang="en" hreflang="en" href="./" aria-current="page">EN</a><span aria-hidden="true">/</span><a lang="ja" hreflang="ja" href="../ja/benchmark/">日本語</a>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap method" id="main">
+    <a class="method-back" href="../#benchmarks">← Back to benchmarks</a>
+    <h1>How we measured detection</h1>
+    <p class="method-run"><time datetime="2026-12-12">December 12, 2026</time> · Mac Studio · Apple M5 Ultra · macOS 27.2</p>
+    <p>We fixed the synthetic inputs and labels before testing. Each tool in a comparison received the same inputs twice. Both runs gave identical decisions. Each input counts once.</p>
+    <p>We counted a file or document as positive if the tool reported anything. We did not score the match location or label. These results reflect this mix of examples, not performance on your data.</p>
+    <p>TP and TN are correct positive and negative decisions. FP counts false alarms and FN counts misses. We pooled the counts before calculating precision = TP / (TP + FP), recall = TP / (TP + FN) and F1 = 2TP / (2TP + FP + FN).</p>
+    <p><a href="results.csv" download>Download aggregate counts (CSV)</a>. The per-input files below contain labels and decisions (1 = positive, 0 = negative), not the input text.</p>
+
+    <section aria-labelledby="secrets">
+      <h2 id="secrets">Secret detection</h2>
+      <p>We used 120 files covering six formats: GitHub classic PAT, Slack bot token, Stripe test secret key, Google API key, JWT and PostgreSQL URL. Each format had 10 synthetic positives and 10 lookalikes, split evenly between shell, JSON, TOML, bare text and generic configuration entries.</p>
+      <p>Positives matched a credential format. Examples labeled negative included truncated keys, unsigned JWTs and URLs without passwords. A scanner may intentionally report these. No live credentials were used.</p>
+      <p>Each scanner used its built-in rules and normal reporting thresholds. We blocked network access and disabled online checks. Pleno DLP ran with PII detection off and an empty allowlist.</p>
+      <table aria-labelledby="secrets">
+        <thead>
+          <tr><th scope="col">Tool</th><th scope="col">TP</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">TN</th></tr>
+        </thead>
+        <tbody>
+          <tr data-result="kingfisher"><th scope="row"><a href="https://github.com/mongodb/kingfisher">Kingfisher</a> 2.22.0</th><td>50</td><td>10</td><td>10</td><td>50</td></tr>
+          <tr data-result="pleno"><th scope="row"><a href="https://github.com/plenoai/pleno-dlp">Pleno DLP</a> 0.75.0</th><td>59</td><td>27</td><td>1</td><td>33</td></tr>
+          <tr data-result="betterleaks"><th scope="row"><a href="https://github.com/betterleaks/betterleaks">Betterleaks</a> 1.10.1</th><td>60</td><td>33</td><td>0</td><td>27</td></tr>
+          <tr data-result="gitleaks"><th scope="row"><a href="https://github.com/gitleaks/gitleaks">Gitleaks</a> 8.30.1</th><td>50</td><td>36</td><td>10</td><td>24</td></tr>
+          <tr data-result="trufflehog"><th scope="row"><a href="https://github.com/trufflesecurity/trufflehog">TruffleHog</a> 3.99.7</th><td>30</td><td>0</td><td>30</td><td>60</td></tr>
+        </tbody>
+      </table>
+      <p class="downloads"><a href="secrets.csv" download>File decisions (CSV)</a> · <a href="secret-flags.json" download>Scanner versions and flags (JSON)</a></p>
+      <details><summary>Input manifest SHA-256</summary><code>1c9dbb87b314e40149e4293071116f8b32c370c8d6ee1b14a8d3b1bee04676b5</code></details>
+    </section>
+
+    <section aria-labelledby="pii">
+      <h2 id="pii">Personal data detection</h2>
+      <p>We used 1,152 documents across three language groups (English, Japanese and mixed), four data types (name, address, email and phone) and two styles (labeled fields and prose). Each combination had 24 positives and 24 negatives. Negatives referred to a department or shared contact instead of a person. Some templates and values recur across groups.</p>
+      <p>We passed only the document text to both Go engines in <a href="https://github.com/plenoai/pleno-dlp/tree/v0.75.0/pkg/piiengine">Pleno DLP 0.75.0</a>. We used the default built-in rules and ran <code>openai-pf-native</code> on CPU with <a href="https://huggingface.co/LocalAI-io/privacy-filter-GGUF/tree/935d86882f4b5dc6e0eef05aae48ae5ba0a82a7a">LocalAI-io’s Q8 GGUF</a> at a threshold of 0.50. This is our own test of that quantized build, not an official OpenAI benchmark.</p>
+      <table aria-labelledby="pii">
+        <thead>
+          <tr><th scope="col">Tool</th><th scope="col">TP</th><th scope="col">FP</th><th scope="col">FN</th><th scope="col">TN</th></tr>
+        </thead>
+        <tbody>
+          <tr data-result="opf"><th scope="row"><a href="https://github.com/openai/privacy-filter">OpenAI Privacy Filter</a> GGUF Q8</th><td>471</td><td>18</td><td>105</td><td>558</td></tr>
+          <tr data-result="builtin"><th scope="row"><a href="https://github.com/plenoai/pleno-dlp">Pleno DLP</a> built-in rules</th><td>336</td><td>30</td><td>240</td><td>546</td></tr>
+        </tbody>
+      </table>
+      <p class="downloads"><a href="pii.csv" download>Document decisions by language, type and style (CSV)</a></p>
+      <details><summary>Input and model SHA-256</summary>
+        <p>Documents (JSONL)</p><code>5bf12217109362e535d0616ad900455f8a1fe046281f7657a7f509ae11093d87</code>
+        <p>privacy-filter-q8.gguf</p><code>80efc1803eda7c095a79741d2008c07e2e0a57b01bac8825fbeb448fd097998c</code>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
