@@ -2,7 +2,10 @@
 
 import importlib.util
 import json
+import os
+import shutil
 from pathlib import Path
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -158,3 +161,73 @@ def test_report_detects_label_boundary_and_document_changes():
         {"p": 0.5, "r": 1 / 3, "f": 0.4}
     )
     assert report["per_label"]["ORG"]["p"] == 0.0
+
+
+@pytest.fixture
+def wheel_script(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import compact_spacy_wheel
+
+    return compact_spacy_wheel
+
+
+def test_wheels_reject_other_models(wheel_script, source, tmp_path):
+    output = tmp_path / "dist"
+    with pytest.raises(ValueError, match="unmodified pleno_anonymize_ja"):
+        wheel_script.main([str(source), str(output)])
+    assert not output.exists()
+
+
+def test_wheel_loader(wheel_script, source, tmp_path, monkeypatch):
+    package = "sample_compact_ner"
+    monkeypatch.setattr(wheel_script, "PACKAGE", package)
+    model = shutil.copytree(source, tmp_path / "model")
+    (model / "README.md").write_text("fixture", encoding="utf-8")
+    dist = tmp_path / "dist"
+    wheel_script.build_wheel(model, tmp_path / "build", dist, fp16=True)
+    site = tmp_path / "site"
+    with ZipFile(next(dist.glob("*.whl"))) as wheel:
+        wheel.extractall(site)
+    monkeypatch.syspath_prepend(str(site))
+    saved = site / package / f"{package}-0.3.0+fp16" / "ner/model"
+    original = saved.read_bytes()
+    nlp = spacy.load(package, disable=["ner"])
+    assert nlp.disabled == ["ner"]
+    assert nlp.meta["version"] == "0.3.0+fp16"
+    for _, component in nlp.components:
+        for node in component.model.walk():
+            for key in node.param_names:
+                assert node.get_param(key).dtype == np.float32
+    nlp.enable_pipe("ner")
+    assert nlp("Alice").text == "Alice"
+    assert saved.read_bytes() == original
+    saved.write_bytes((model / "ner/model").read_bytes())
+    with pytest.raises(ValueError, match="Expected FP16 parameter"):
+        spacy.load(package)
+    saved.unlink()
+    with pytest.raises(FileNotFoundError):
+        spacy.load(package, disable=["ner"])
+    assert spacy.load(package, exclude=["ner"]).component_names == ["tok2vec"]
+
+
+@pytest.mark.slow
+def test_installed_ja_wheel(wheel_script):
+    if not (path := os.environ.get("PLENO_COMPACT_JA_SOURCE")):
+        pytest.skip("Requires a trusted JA 0.3.0 source and an installed local wheel")
+    source = Path(path)
+    wheel_script.verify_source(source)
+    nlp = spacy.load(wheel_script.PACKAGE)
+    assert nlp.meta["version"] in {"0.3.0+fp16", "0.3.0+fp32"}
+    versions = ["0.10.0", "0.11.0", "0.12.0", "0.12.1-leak-fixed", "0.13.0-held-out"]
+    benchmark = ROOT / "data/benchmark"
+    texts = list(
+        dict.fromkeys(
+            row["text"]
+            for version in versions
+            for row in json.loads(
+                (benchmark / f"v{version}/ja/raw.json").read_text("utf-8")
+            )
+        )
+    )
+    assert len(texts) == 604
+    assert compact.predict(nlp, texts) == compact.predict(spacy.load(source), texts)

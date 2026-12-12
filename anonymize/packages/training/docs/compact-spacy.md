@@ -81,3 +81,35 @@ SudachiDict-core 20260116、CPU、バッチサイズ 32。0.3.0 は `pleno_anony
 `fp32/` と `restored/` の差は 0 行、追加・消失とも 0 スパンで、5 ラベルの各指標は
 変化しなかった。これは重複を含む回帰検査であり、未知の入力での一致や独立な精度評価を
 保証するものではない。英語の実モデルは未評価。
+
+## ローカル専用の JA 0.3.0 wheel
+
+`scripts/compact_spacy_wheel.py` は通常の出荷処理とは別の実験用コマンドである。
+上記の `SOURCE` 配下の全ファイルの相対パスと内容の SHA-256 を照合し、既知の JA 0.3.0
+だけを受け付ける。通常版と同じパッケージ名を使うため、隔離環境で一度に片方だけを
+利用し、公開したり本番のモデルを置き換えたりしない。
+
+```bash
+uv run --locked --package pleno-ner-training python \
+  packages/training/scripts/compact_spacy_wheel.py "$SOURCE" "$WORK/wheels"
+for variant in fp32 fp16; do
+  site="$WORK/site-$variant"
+  uv pip install --offline --no-deps --target "$site" \
+    "$WORK/wheels/pleno_anonymize_ja-0.3.0+$variant-py3-none-any.whl"
+  PYTHONPATH="$site" PLENO_COMPACT_JA_SOURCE="$SOURCE" \
+    uv run --locked --package pleno-ner-training python -m pytest -q -m slow \
+    packages/training/tests/test_compact_spacy.py
+done
+```
+
+`0.3.0+fp32` は元の語彙と重みを維持した対照。`0.3.0+fp16` は文字列一覧を空にし、
+FP16 配列を通常の `model` ファイル名で格納する。利用側は従来どおり
+`spacy.load("pleno_anonymize_ja")` を呼ぶ。パッケージの `load` がロード直後に無効化中の
+コンポーネントを含む全パラメータをメモリ上で FP32 に戻す。`exclude` されたコンポーネントは
+読み込まない。手動復元とディスクキャッシュは不要。モデル内部のディレクトリを直接
+`spacy.load` に渡すとこの処理を通らないため、必ずパッケージ名でロードする。
+
+同一条件（setuptools 83.0.0、`SOURCE_DATE_EPOCH=946684800`）で作った wheel のサイズは
+対照が 6,057,867 bytes、FP16 版が 2,698,320 bytes（**55.46% 削減**）。再ビルドでも両方の
+ファイルがそれぞれバイト単位で一致した。各 wheel を別々にインストールし、重複を除いた
+604 本文で比較した結果、両方とも元の 603 検出と開始・終了位置・ラベルが一致した。
