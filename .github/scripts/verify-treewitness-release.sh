@@ -8,5 +8,5 @@ repo="repos/${GITHUB_REPOSITORY:?}"
 main=$(gh api "$repo/branches/main" | jq -er 'select(.protected == true) | .commit.sha')
 git merge-base --is-ancestor "$sha" "$main"
 
-gh api --paginate "$repo/commits/$sha/check-runs?app_id=6070083&check_name=Treewitness%20%2F%20local-quality&filter=all&per_page=100" |
+gh api --paginate "$repo/commits/$sha/check-runs?app_id=6070083&filter=all&per_page=100" |
   jq -se --arg sha "$sha" -f .github/scripts/treewitness-check.jq
