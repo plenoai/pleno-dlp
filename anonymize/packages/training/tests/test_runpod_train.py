@@ -17,11 +17,14 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shlex
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+from spacy.cli._util import parse_config_overrides
+from spacy.util import load_config, load_model_from_config
 
 TRAINING_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT_PATH = TRAINING_ROOT / "scripts" / "runpod_train.py"
@@ -87,6 +90,50 @@ def test_dry_run_requires_no_api_key(monkeypatch):
     monkeypatch.delenv("RUNPOD_API_KEY", raising=False)
     # Would fail before reaching dry-run print if the env var were required.
     assert runpod_train.main(["--language", "ja", "--dry-run"]) == 0
+
+
+def test_bilingual_plan_resolves_one_small_sudachi_cnn(monkeypatch, capsys):
+    monkeypatch.delenv("RUNPOD_API_KEY", raising=False)
+    assert runpod_train.main(["--language", "bilingual", "--dry-run"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["uploads"] == [
+        "configs/train_cnn.cfg",
+        "output/bilingual/corpus/fit/train.spacy",
+        "output/bilingual/corpus/fit/dev.spacy",
+    ]
+    assert plan["artifact_local_path"] == "output/bilingual/model-best"
+    assert "spacy[ja]" in plan["remote_setup_command"]
+    assert "en_core" not in plan["remote_setup_command"]
+    command = shlex.split(plan["remote_train_command"])
+    overrides = parse_config_overrides(command[command.index("--paths.train"):])
+    config = load_config(TRAINING_ROOT / plan["uploads"][0], overrides=overrides, interpolate=False)
+    pipeline = load_model_from_config(config, auto_fill=True)
+    assert pipeline.lang == "ja"
+    assert pipeline.pipe_names == ["tok2vec", "ner"]
+    resolved = pipeline.config.interpolate()
+    assert resolved["paths"]["train"] == "train.spacy"
+    assert resolved["paths"]["dev"] == "dev.spacy"
+    assert resolved["paths"]["vectors"] is None
+    cnn = resolved["components"]["tok2vec"]["model"]
+    assert not cnn["pretrained_vectors"]
+    assert (cnn["width"], cnn["depth"], cnn["embed_size"]) == (96, 3, 1500)
+    assert resolved["components"]["ner"]["model"]["tok2vec"]["width"] == cnn["width"]
+
+
+def test_bilingual_refuses_unverified_data_before_pod_creation(tmp_path, monkeypatch):
+    from pleno_ner_training.prepare_bilingual import prepare
+
+    monkeypatch.chdir(TRAINING_ROOT)
+    monkeypatch.setenv("RUNPOD_API_KEY", "fake-key")
+    monkeypatch.setattr(runpod_train, "run_training", lambda *args, **kwargs: pytest.fail("unexpected pod"))
+    data = tmp_path / "fit"
+    args = ["--language", "bilingual", "--data-dir", str(data)]
+    assert runpod_train.main(args) == 1
+    prepare(tmp_path, count=300, faker_count=0, seed=42)
+    plan = runpod_train.build_plan(runpod_train.build_arg_parser().parse_args(args))
+    runpod_train.validate_bilingual_inputs(plan)
+    (data / "train.spacy").write_bytes(b"unreviewed corpus")
+    assert runpod_train.main(args) == 1
 
 
 def test_missing_api_key_fails_fast_without_dry_run(monkeypatch):

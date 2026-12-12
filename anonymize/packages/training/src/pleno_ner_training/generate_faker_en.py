@@ -6,7 +6,7 @@ tickets) and labels spans at COMPONENT granularity: given name and surname
 are separate PERSON spans, and each address part (street / city / state /
 postcode / building / country / secondary) is its own ADDRESS span. This
 matches how downstream evaluators score partial-name/address matches
-(char-IoU per component), and how the JA pipeline already annotates.
+(char-IoU per component), unlike the full spans in the JA pipeline.
 
 No third-party dataset text is used — all strings come from Faker plus
 hand-written templates, so the output and any model trained on it can ship
@@ -235,24 +235,28 @@ TEMPLATES = [
 ]
 
 
+def generate_docs(count: int, seed: int) -> list[dict]:
+    random.seed(seed)
+    Faker.seed(seed)
+    fakers = [Faker(loc) for loc in LOCALES]
+
+    fns = [t for t, _ in TEMPLATES]
+    weights = [w for _, w in TEMPLATES]
+    docs = []
+    for _ in range(count):
+        f = random.choice(fakers)
+        tpl = random.choices(fns, weights=weights, k=1)[0]
+        docs.append(tpl(f))
+    return docs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--count", type=int, default=20000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
-
-    random.seed(args.seed)
-    Faker.seed(args.seed)
-    fakers = [Faker(loc) for loc in LOCALES]
-
-    fns = [t for t, _ in TEMPLATES]
-    weights = [w for _, w in TEMPLATES]
-    docs = []
-    for _ in range(args.count):
-        f = random.choice(fakers)
-        tpl = random.choices(fns, weights=weights, k=1)[0]
-        docs.append(tpl(f))
+    docs = generate_docs(args.count, args.seed)
 
     n_ents = sum(len(d["entities"]) for d in docs)
     with open(args.output, "w", encoding="utf-8") as fh:

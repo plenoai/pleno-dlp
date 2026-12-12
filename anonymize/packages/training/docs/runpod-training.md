@@ -2,6 +2,44 @@
 
 spaCy CNN学習をRunPod CPUポッドで実行する手順。
 
+## 日英共通 CNN 候補 (本番モデルとは別)
+
+`anonymize/packages/training` で実行する。既存の JA 設定を再利用し、
+Sudachi、`HashEmbedCNN` (幅 96、深さ 3、埋め込み 1500)、NER 各 1 個を共有する。
+英語の静的ベクトルは使わない。SDK・サーバーの選択は変更しない。
+
+```bash
+make prepare-bilingual
+make runpod-train-bilingual DRY_RUN=1   # 計画だけ。認証・課金なし
+make runpod-train-bilingual             # RunPod でのみ実学習。RUNPOD_API_KEY が必要
+make evaluate-bilingual                 # 回収した model-best を 1 回ロード
+```
+
+- 標準入力は自前の `augment_ja_data` / `augment_en_data` の合成例のみ。日本語は姓名・住所を
+  一括、英語は姓名と住所の各要素を別スパンとする。既存の Faker 生成例も加える場合は
+  最初のコマンドを `uv run --frozen --with faker python -m pleno_ner_training.prepare_bilingual --faker-count 5000`
+  に替える。Faker の注釈 (`DATE` を含む) は変更しない。外部 JSON、ai4privacy とその派生物、
+  既存ベンチマークは読み込まない。
+- 正規化 (NFKC・大小文字・空白) した文書を全言語で重複除去し、元のエンティティを
+  `#` に置換したテンプレートの SHA-256 で分割する。固定接頭辞 `42:`、剰余 10 の
+  1 が test、5 が dev、残りが train。生成 seed を変えても同じ雛形は移動しない。
+  同じ分割の異言語ペアを順序交替で改行連結する (train は 4 ペアに 1 件)。
+  混在と単言語の評価例は相関し、単語・固有名詞の未知性までは保証しない。
+- `output/bilingual/corpus/report.json` に分割・言語別件数、境界不一致、除外、ラベル数を記録。
+  train/dev は 1 スパンでも境界が合わない文書を丸ごと除外する。RunPod 作成前に
+  `fit/*.spacy` の SHA-256 を照合し、設定と train/dev のみ転送する。
+  `test.json` には不一致例も残し、文字オフセットとラベルの完全一致で採点する。
+- `output/bilingual/scores.json` にモデルディレクトリのバイト数、各群の推論時間と指標を保存。
+  JA・EN は既存の全体 F1、ラベル別 F1・Recall 下限、混在は両言語の厳しい方を適用し、
+  一群でも不合格なら終了コード 1。合成例の判定はリリース判定の代替ではない。
+
+既定条件 (`--count 5000 --seed 42`、Faker なし、spaCy 3.8.16、SudachiPy 0.6.11、
+辞書 20260116) では、JA / EN / 混在の採用文書は train 3681 / 2355 / 589、
+dev 264 / 540 / 264、test 458 / 437 / 437。境界不一致は JA train の 9339 スパン中
+2 件 (1 文書除外) のみ。精度・速度・モデル容量は実学習後に測定する。
+
+## 単言語モデル
+
 `make runpod-train-ja` / `make runpod-train-en` (実体は
 `scripts/runpod_train.py`) が create-pod → データ転送 → 学習実行 → artifact
 回収 → delete-pod を1コマンドで実行する。ポッドのIP/PORTは実行の都度
