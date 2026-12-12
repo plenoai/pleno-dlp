@@ -19,12 +19,14 @@ sets the camera, composites the depth-sorted rays and applies lens bloom.
 ## Regenerate the looping GIF
 
 ```sh
-GOPROXY=off go run ./scripts/render-banner -gif docs/assets/banner.gif
+GOPROXY=off go run ./scripts/render-banner -gif
+cmp docs/assets/banner.gif website/banner.gif
 GOPROXY=off go test ./scripts/render-banner
 ```
 
 `-gif` reads the finished `docs/assets/banner.png` instead of tracing the
-scene again. It writes only the given GIF path. Run it after changing the PNG.
+scene again. Run it after changing the PNG to refresh the README and website
+in one pass. For a single preview, use `-gif -preview /tmp/pleno-proof.gif`.
 The 1440 × 480 loop has 76 frames at 20 fps (3.8 seconds). `animation.go`
 area-averages the still and dithers it once into a shared 128-entry palette.
 Light follows the projected filaments and wave crests. Inside the glass,

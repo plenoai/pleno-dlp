@@ -9,6 +9,22 @@ import (
 	"testing"
 )
 
+func TestSharedBanners(test *testing.T) {
+	for _, name := range []string{"banner.png", "banner.gif"} {
+		readme, err := os.ReadFile("../../docs/assets/" + name)
+		if err != nil {
+			test.Fatal(err)
+		}
+		website, err := os.ReadFile("../../website/" + name)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if !bytes.Equal(readme, website) {
+			test.Errorf("README and website differ: %s", name)
+		}
+	}
+}
+
 func TestBannerLoop(test *testing.T) {
 	data, err := os.ReadFile("../../docs/assets/banner.gif")
 	if err != nil {

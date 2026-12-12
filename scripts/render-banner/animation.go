@@ -219,7 +219,7 @@ func animate(base *image.Paletted) *gif.GIF {
 	return sequence
 }
 
-func writeGIF(path string) error {
+func writeGIF(preview string) error {
 	encoded, err := os.ReadFile("docs/assets/banner.png")
 	if err != nil {
 		return err
@@ -235,5 +235,5 @@ func writeGIF(path string) error {
 	if err := gif.EncodeAll(&output, animate(poster(source))); err != nil {
 		return err
 	}
-	return os.WriteFile(path, output.Bytes(), 0644)
+	return writeBanner("banner.gif", preview, output.Bytes())
 }

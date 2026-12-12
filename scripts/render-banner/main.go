@@ -245,20 +245,20 @@ func srgb(linear float64) uint8 {
 }
 
 func main() {
-	preview := flag.String("preview", "", "write a single proof PNG instead of updating the two banners")
-	animation := flag.String("gif", "", "animate docs/assets/banner.png and write only the supplied GIF path")
+	preview := flag.String("preview", "", "write a single proof file instead of updating both banners")
+	animation := flag.Bool("gif", false, "animate docs/assets/banner.png instead of tracing the scene")
 	samples := flag.Int("samples", 8, "supersampling per axis (1 to 8)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Offline from the repository root: GOPROXY=off go run ./scripts/render-banner")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if *samples < 1 || *samples > 8 || flag.NArg() != 0 || (*preview != "" && *animation != "") {
+	if *samples < 1 || *samples > 8 || flag.NArg() != 0 {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if *animation != "" {
-		if err := writeGIF(*animation); err != nil {
+	if *animation {
+		if err := writeGIF(*preview); err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -273,13 +273,19 @@ func main() {
 	if err := png.Encode(&encoded, output); err != nil {
 		log.Fatal(err)
 	}
-	targets := []string{"docs/assets/banner.png", "website/banner.png"}
-	if *preview != "" {
-		targets = []string{*preview}
+	if err := writeBanner("banner.png", *preview, encoded.Bytes()); err != nil {
+		log.Fatal(err)
 	}
-	for _, path := range targets {
-		if err := os.WriteFile(path, encoded.Bytes(), 0644); err != nil {
-			log.Fatal(err)
+}
+
+func writeBanner(name, preview string, data []byte) error {
+	if preview != "" {
+		return os.WriteFile(preview, data, 0644)
+	}
+	for _, directory := range []string{"docs/assets/", "website/"} {
+		if err := os.WriteFile(directory+name, data, 0644); err != nil {
+			return err
 		}
 	}
+	return nil
 }
