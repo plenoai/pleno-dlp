@@ -1,7 +1,12 @@
-# Audit trail schema (v1)
+# Revocation audit trail schema (v1)
 
-Every revoke attempt emits exactly one record to the audit trail,
-whichever of the three code paths described below it takes. The schema is
+Use the audit trail to correlate revocation attempts with scan findings
+by `secret_hash`. It records actions on credentials, not PII findings or
+scan coverage. For a record of a scan, use
+[`--format audit-html`](output-and-gating.md#output-formats).
+
+Each revocation attempt emits one record through one of the three paths
+described below. The schema is
 defined in Go at [`pkg/audit`](../pkg/audit/audit.go)
 (`audit.Record`, `audit.SchemaVersion`); this page is the published,
 human-readable mirror of that file.

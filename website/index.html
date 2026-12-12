@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pleno-dlp — find, verify, and revoke leaked secrets</title>
-<meta name="description" content="pleno-dlp detects 723 types of leaked credentials and PII, verifies them against the issuing provider, and can revoke the ones that are real. One Go binary.">
+<title>Pleno DLP — Risk-Based Detection of PII and Secrets for Continuous Forensics</title>
+<meta name="description" content="Trace exposures through Git history and prioritize findings by severity. Pleno DLP scans for secrets by default. Enable PII detection when you need it.">
 <link rel="canonical" href="https://plenoai.com/pleno-dlp/">
-<meta property="og:title" content="pleno-dlp — find, verify, and revoke leaked secrets">
-<meta property="og:description" content="723 detectors. Live verification by default. Revocation built in. One Go binary.">
+<meta property="og:title" content="Pleno DLP — Risk-Based Detection of PII and Secrets for Continuous Forensics">
+<meta property="og:description" content="Find where sensitive data first appeared, assess what exposed credentials can access, and track new findings across repeated scans. PII detection is opt-in.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://plenoai.com/pleno-dlp/">
 <meta property="og:image" content="https://plenoai.com/pleno-dlp/banner.png">
+<meta property="og:image:alt" content="Pleno DLP">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f1311'/%3E%3Ctext x='6' y='23' font-family='monospace' font-size='18' fill='%2349d17d'%3E%24_%3C/text%3E%3C/svg%3E">
 <style>
 :root {
@@ -22,8 +23,6 @@
   --text-dim: #84907f;
   --green: #4be08a;
   --green-dim: #2f9c5b;
-  --red: #e0705f;
-  --amber: #d9b455;
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
@@ -40,9 +39,10 @@ body {
 a { color: var(--green); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+code { overflow-wrap: anywhere; }
 
 nav { padding: 16px 0; position: absolute; width: 100%; z-index: 2; }
-nav .wrap { display: flex; align-items: baseline; gap: 24px; }
+nav .wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; }
 .wordmark { font-family: var(--mono); font-size: 16px; color: #fff; font-weight: 600; }
 .wordmark .prompt { color: var(--green); }
 nav .links { margin-left: auto; display: flex; gap: 20px; font-size: 14px; }
@@ -52,26 +52,27 @@ nav .links a:hover { color: #fff; text-decoration: none; }
 /* ---------- hero ---------- */
 header {
   position: relative;
-  padding: 130px 0 64px;
+  padding: 112px 0 48px;
   background:
     linear-gradient(180deg, rgba(10,13,11,.25) 0%, rgba(10,13,11,.45) 60%, var(--bg) 100%),
-    linear-gradient(90deg, var(--bg) 18%, rgba(10,13,11,.82) 46%, rgba(10,13,11,.25) 100%),
+    linear-gradient(90deg, var(--bg) 20%, rgba(10,13,11,.86) 48%, rgba(10,13,11,.25) 100%),
     url(banner.png) right 30% / cover no-repeat;
 }
 h1 {
-  font-size: clamp(34px, 6vw, 56px);
-  line-height: 1.08;
+  font-size: clamp(23px, 6.8vw, 54px);
+  line-height: 1.12;
   letter-spacing: -0.02em;
   font-weight: 750;
-  max-width: 720px;
+  text-wrap: balance;
   color: #fff;
 }
+h1 span { display: block; }
 h1 .v { color: var(--green); }
 .sub {
   margin-top: 18px;
   font-size: 19px;
   color: #b9c2b4;
-  max-width: 560px;
+  max-width: 540px;
 }
 .install {
   margin-top: 30px;
@@ -83,6 +84,7 @@ h1 .v { color: var(--green); }
   font-size: 14px;
 }
 .install code {
+  min-width: 0;
   background: rgba(10,13,11,.7);
   border: 1px solid #2a382c;
   border-radius: 6px;
@@ -92,6 +94,11 @@ h1 .v { color: var(--green); }
 }
 .install code .c { color: var(--text-dim); }
 .install a { font-family: var(--sans); font-size: 14px; }
+@media (max-width: 600px) {
+  header { padding: 92px 0 24px; }
+  .wrap { padding: 0 18px; }
+  .sub { font-size: 17px; }
+}
 
 /* ---------- sections ---------- */
 section { padding: 72px 0 0; }
@@ -108,6 +115,9 @@ h2 {
 /* ---------- loop diagram ---------- */
 .loop { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
 .loop-step {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-raise);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -119,9 +129,10 @@ h2 {
   color: var(--green);
   margin-bottom: 8px;
 }
-.loop-step p { font-size: 14px; color: var(--text-dim); margin-bottom: 14px; min-height: 3.4em; }
+.loop-step p { font-size: 14px; color: var(--text-dim); margin-bottom: 14px; }
 .loop-step code {
   display: block;
+  margin-top: auto;
   font-family: var(--mono);
   font-size: 12px;
   color: var(--text);
@@ -129,8 +140,6 @@ h2 {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 10px 12px;
-  overflow-x: auto;
-  white-space: pre;
 }
 .loop-arrow {
   align-self: center;
@@ -141,7 +150,7 @@ h2 {
 }
 @media (max-width: 760px) {
   .loop { grid-template-columns: 1fr; }
-  .loop-arrow { transform: rotate(90deg); padding: 6px 0; text-align: center; }
+  .loop-arrow { transform: rotate(90deg); justify-self: center; padding: 6px 0; }
 }
 
 /* ---------- terminal ---------- */
@@ -163,12 +172,11 @@ h2 {
   font-family: var(--mono);
   font-size: 13.5px;
   line-height: 1.65;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .term .p { color: var(--green); }
 .term .d { color: var(--text-dim); }
-.term .ok { color: var(--green); font-weight: 600; }
-.term .no { color: var(--red); }
 
 .fn { font-size: 13px; color: var(--text-dim); margin-top: 18px; max-width: 640px; }
 
@@ -216,7 +224,7 @@ footer .note { width: 100%; margin-top: 10px; font-size: 13px; }
 
 <nav>
   <div class="wrap">
-    <span class="wordmark"><span class="prompt">$_</span> pleno-dlp</span>
+    <span class="wordmark"><span class="prompt" aria-hidden="true">$_</span> Pleno DLP</span>
     <span class="links">
       <a href="https://github.com/plenoai/pleno-dlp/tree/main/docs">Docs</a>
       <a href="https://github.com/plenoai/pleno-dlp">GitHub</a>
@@ -226,75 +234,86 @@ footer .note { width: 100%; margin-top: 10px; font-size: 13px; }
 
 <header>
   <div class="wrap">
-    <h1>Find. <span class="v">Verify.</span> Revoke.</h1>
-    <p class="sub">Most scanners hand you a list of regex matches.
-    pleno-dlp confirms each leak with the issuing provider — and can kill it.
-    723 detector types, 32 sources, one static Go binary.</p>
+    <h1><span>Risk-Based Detection</span> <span class="v">of PII and Secrets</span> <span>for Continuous Forensics</span></h1>
+    <p class="sub">Trace an exposure back to a commit and check each new change in CI.
+    Pleno DLP scans for secrets by default. Enable a PII engine to find personally
+    identifiable information in the same scan.</p>
     <div class="install">
       <code><span class="c">$</span> go install github.com/plenoai/pleno-dlp/cmd/pleno-dlp@latest</code>
-      <a href="https://github.com/plenoai/pleno-dlp/releases/latest">signed binaries →</a>
+      <a href="https://github.com/plenoai/pleno-dlp/releases/latest">Signed binaries →</a>
     </div>
   </div>
 </header>
 
 <section>
   <div class="wrap">
-    <h2>Close the loop</h2>
-    <p class="lede">Verification runs by default. Revocation is gated behind
-    <code>--confirm</code> and only ever fires on provider-confirmed findings.</p>
+    <h2>What did the last commit leave behind?</h2>
+    <p class="lede">Deleting a customer export or an API key from the working tree
+    can leave a copy in Git history. Check earlier commits, then scan new changes
+    and keep a record of each run.</p>
     <div class="loop">
       <div class="loop-step">
-        <h3>01 detect</h3>
-        <p>Filesystem, git history, diffs on stdin, and seven SaaS sources.</p>
-        <code>pleno-dlp scan git --repo .</code>
+        <h3>01 Trace the exposure</h3>
+        <p>Find the commit and file where a key appeared, even if the current
+        version of the file no longer contains it.</p>
+        <code>pleno-dlp scan git --repo . --format json</code>
       </div>
-      <div class="loop-arrow">→</div>
+      <div class="loop-arrow" aria-hidden="true">→</div>
       <div class="loop-step">
-        <h3>02 verify</h3>
-        <p>643 of 723 detectors check the issuing provider's API. Confirmed = Critical.</p>
-        <code>pleno-dlp detectors list
-  --verify-status</code>
+        <h3>02 Assess the risk</h3>
+        <p>Check the severity and verification verdict. For supported, verified
+        credentials, map the permissions and resources they can access.</p>
+        <code>pleno-dlp scan git --repo . --blast-radius --format json</code>
       </div>
-      <div class="loop-arrow">→</div>
+      <div class="loop-arrow" aria-hidden="true">→</div>
       <div class="loop-step">
-        <h3>03 revoke</h3>
-        <p>Invalidate confirmed leaks: GitHub, GitLab, Slack, AWS, Stripe.</p>
-        <code>pleno-dlp revoke
-  --detector github --confirm</code>
+        <h3>03 Check new changes</h3>
+        <p>Scan added lines in each pull request. Use a scheduled history scan
+        to catch exposures that no longer appear in the diff.</p>
+        <code>git diff origin/main...HEAD | pleno-dlp scan stdin --diff</code>
       </div>
     </div>
+    <p class="fn">The CLI can send candidate credentials to providers by default.
+    Use <code>--no-verify</code> to skip those checks. Only verify credentials or
+    <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/blast-radius.md">map access</a>
+    for accounts you have permission to inspect.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <h2>Signal, not a triage queue</h2>
-    <p class="lede">Placeholders and doc keys are suppressed before you see them.
-    Raw secrets are never printed — findings carry a stable <code>secret_hash</code>.</p>
+    <h2>Decide what should block a merge</h2>
+    <p class="lede">The default threshold is High. An isolated email address starts
+    at Medium, but five PII findings in one CSV file raise the severity to Critical.
+    Set <code>--fail-on medium</code> to fail a CI check on a single Medium finding.</p>
+    <p class="lede">The example below requires the
+    <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/pii-detection.md#openai-pf-native">native PII build</a>.
+    The standard Go build does not include this engine.</p>
     <div class="term">
       <div class="term-bar"><i></i><i></i><i></i><span>zsh — pleno-dlp</span></div>
-      <pre><span class="p">$</span> pleno-dlp scan git --repo . --max-depth 200
-<span class="d">scanned 1378 chunk(s), 5285980 byte(s), 3 finding(s) in 362ms</span>
-<span class="d">placeholder: suppressed 47 finding(s)</span>
-DETECTOR  VERIFIED  LOCATION                       REDACTED
-AWS       <span class="ok">yes</span>       config/prod.env:14             AKIA...
-Stripe    <span class="ok">yes</span>       services/billing/client.go:88  sk_live_...
-GitHub    <span class="no">no</span>        scripts/old-deploy.sh:3        ghp_...
+      <pre><span class="d"># Save a redacted report for this commit.</span>
+<span class="p">$</span> pleno-dlp scan filesystem . --pii-engine=openai-pf-native \
+    --fail-on medium --format json &gt; "../$(git rev-parse HEAD).json"
 
-<span class="p">$</span> echo $? <span class="d"># exit 1 — gate your CI on it</span>
-1</pre>
+<span class="d"># Review the findings, including those below the threshold.</span>
+<span class="p">$</span> pleno-dlp view "../$(git rev-parse HEAD).json"</pre>
     </div>
+    <p class="fn">Exit code 1 means a finding met the threshold. Check stderr for
+    coverage gaps and PII engine startup warnings. Compare finding fingerprints
+    across runs, or use a reviewed <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/baseline.md">baseline</a>
+    to suppress accepted findings.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <h2>Every surface secrets leak to</h2>
-    <p class="lede">Code is half the problem. The other half lives in chat, wikis, and tickets.</p>
+    <h2>Follow the trail beyond the repository</h2>
+    <p class="lede">A key removed from code may still appear in a ticket or a chat
+    message. Choose the sources your team uses and scan them on a schedule.</p>
     <div class="chips">
-      <span class="chip">filesystem</span>
-      <span class="chip">git history</span>
-      <span class="chip">stdin / diffs</span>
+      <span class="chip">Files</span>
+      <span class="chip">Git history</span>
+      <span class="chip">Standard input and diffs</span>
       <span class="chip">GitHub</span>
       <span class="chip">GitLab</span>
       <span class="chip">Bitbucket</span>
@@ -303,30 +322,40 @@ GitHub    <span class="no">no</span>        scripts/old-deploy.sh:3        ghp_.
       <span class="chip">Confluence</span>
       <span class="chip">Jira</span>
     </div>
-    <p class="fn">Secrets are also only half of DLP — <code>--pii-engine</code> scans the
-    same sources for names, addresses, and national IDs in the same pass.</p>
+    <p class="fn"><a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/counts.md">723 detector types, 32 sources</a>.
+    The count includes the optional PII detectors. See the
+    <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/pii-detection.md">PII setup guide</a>
+    for model requirements and the alternative local server.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
-    <h2>Built like it handles secrets</h2>
+    <h2>From detection to response</h2>
     <div class="grid2">
       <div class="cell">
-        <h3>Pre-commit in one line</h3>
-        <p><code>pleno-dlp protect</code> scans only staged added lines — history noise can't fail your hook.</p>
+        <h3>Check staged changes</h3>
+        <p><code>pleno-dlp protect</code> checks only added lines. Install the
+        <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/hooks.md">Git hook</a>
+        for an offline secret scan before each commit.</p>
       </div>
       <div class="cell">
-        <h3>SARIF → Code Scanning</h3>
-        <p><code>--format sarif</code> plugs into GitHub Code Scanning. <code>--fail-on</code> turns severity into exit codes.</p>
+        <h3>Distinguish a match from proof</h3>
+        <p>643 of 723 detectors implement verification. Check the
+        <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/output-and-gating.md#verification-verdicts">assurance level</a>
+        to see whether the provider confirmed access. PII is never verified as a credential.</p>
       </div>
       <div class="cell">
-        <h3>Audited verify coverage</h3>
-        <p>CI rejects any detector that ships unverified without a <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/verify-coverage.md">documented reason</a>.</p>
+        <h3>Limit further exposure</h3>
+        <p>Restrict access to exposed personal data. Rotate compromised credentials
+        or <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/revoke-support.md">revoke supported credentials</a>
+        with explicit authorization.</p>
       </div>
       <div class="cell">
-        <h3>Open and attested</h3>
-        <p>AGPL-3.0. Tag-driven releases with SLSA provenance. Race-detector clean on every merge.</p>
+        <h3>Keep an audit record</h3>
+        <p>Publish SARIF to GitHub code scanning. Keep an
+        <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/output-and-gating.md">audit report</a>
+        for each run and a separate JSON Lines trail for revocation attempts.</p>
       </div>
     </div>
   </div>
@@ -334,21 +363,22 @@ GitHub    <span class="no">no</span>        scripts/old-deploy.sh:3        ghp_.
 
 <div class="cta">
   <div class="wrap">
-    <h2>Scan your repo in one command</h2>
+    <h2>Start with a local secret scan</h2>
     <div class="install">
-      <code><span class="c">$</span> go install github.com/plenoai/pleno-dlp/cmd/pleno-dlp@latest && pleno-dlp scan filesystem .</code>
+      <code><span class="c">$</span> pleno-dlp scan filesystem . --no-verify</code>
+      <a href="https://github.com/plenoai/pleno-dlp#quick-start">Quick start →</a>
     </div>
   </div>
 </div>
 
 <footer>
   <div class="wrap">
-    <span class="wordmark"><span class="prompt">$_</span> pleno-dlp</span>
+    <span class="wordmark"><span class="prompt" aria-hidden="true">$_</span> Pleno DLP</span>
     <a href="https://github.com/plenoai/pleno-dlp">GitHub</a>
     <a href="https://github.com/plenoai/pleno-dlp/releases">Releases</a>
     <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/recipes/README.md">CI recipes</a>
     <a href="https://github.com/plenoai/pleno-dlp/blob/main/LICENSE">AGPL-3.0</a>
-    <span class="note">Static HTML. No JavaScript, no cookies, no analytics — we make a DLP tool; collecting your data would be a strange way to start.</span>
+    <span class="note">This page uses no JavaScript, cookies, or analytics.</span>
   </div>
 </footer>
 

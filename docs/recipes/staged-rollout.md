@@ -1,17 +1,15 @@
 # Staged rollout
 
-pleno-dlp's default (`--fail-on high`, see
-[`docs/output-and-gating.md`](../output-and-gating.md)) already keeps
-Medium-and-below noise (generic high-entropy, JWTs, PEM blobs, PII)
-from failing a build. The recipe below is the next step: how to adopt
-pleno-dlp on an existing repo without either drowning in triage or
-quietly ignoring real findings forever.
+Start with a report, review the existing findings, and decide which new
+exposures should block a merge. The default threshold is High. Lowering
+the threshold makes the policy stricter, not more permissive. If you
+need PII coverage, [enable an engine](../pii-detection.md) from the first
+scan and keep the same settings as you change the threshold.
 
 ## Stage 1 — audit (report-only)
 
-Run the scan and upload the results without blocking anything. The
-goal is to know what's in the repo before anyone is on the hook to
-fix it.
+Scan the checkout and upload the results without blocking merges. Run a
+separate [history scan](github-history-scan.md) to find earlier exposures.
 
 ```yaml
 # .github/workflows/secret-scan.yml
@@ -28,30 +26,24 @@ fix it.
     sarif_file: findings.sarif
 ```
 
-Combined with `continue-on-error: true` the exit code is discarded,
-so this stage is purely about getting every finding, including the
-low/medium ones, into Code Scanning where a human can triage them.
+`continue-on-error: true` also lets the workflow continue after operational
+failures. Review the scan logs for coverage gaps and startup warnings.
+Changing `--fail-on` does not change which findings appear in the report.
 
-Triage each finding into one of three buckets:
-
-- A real credential that must be rotated. Rotate it, then remove it
-  from history if it's in git (`scan git`) or from the working tree
-  if it's filesystem-only.
-- A real credential accepted as a risk, which is rare (e.g. a scoped
-  read-only demo key that's meant to be public). Document why, then
-  allowlist it.
-- A false positive: add a narrow entry to `.pleno-allow.json` (see
-  [`allowlist-patterns.md`](allowlist-patterns.md)), scoped to
-  `detector` + `raw_regex` where possible instead of a broad path
-  glob.
-
-Stay in this stage until the audit run is quiet: every remaining
-finding is either fixed or allowlisted with a `reason`.
+- **Exposed credential:** check the verdict and assurance. Rotate the
+  credential and remove it from the working tree. Removing it from a file
+  does not invalidate it or erase earlier commits.
+- **Exposed personal data:** review the affected records and who could
+  access them. Restrict access and remove unnecessary copies.
+- **Accepted finding or false positive:** document the reason and use a
+  [narrow allowlist entry](allowlist-patterns.md) or a reviewed
+  [baseline](../baseline.md). Revisit these exceptions periodically.
 
 ## Stage 2 — gate on the default (critical + high)
 
-Once the repo has a clean audit baseline, start blocking merges,
-still gated on the built-in default rather than on everything:
+After reviewing the backlog, require the scan job to pass before merging.
+Remove `continue-on-error` and keep the report upload under `if: always()`.
+The example assumes you have created `.pleno-allow.json`.
 
 ```yaml
 - name: Scan filesystem (gated)
@@ -60,42 +52,39 @@ still gated on the built-in default rather than on everything:
       --format sarif \
       --allowlist .pleno-allow.json \
       > findings.sarif
-    # no --fail-on: the default (high) already gates on named-secret
-    # detector hits and verified/critical findings.
 ```
 
-Drop `continue-on-error`.
-
-If the team wants a stricter first gate than the built-in default,
-pin it explicitly:
+To start with a less restrictive gate, block only on Critical findings:
 
 ```yaml
 - run: pleno-dlp scan filesystem . --allowlist .pleno-allow.json --fail-on critical
 ```
 
-## Stage 3 — ratchet down to `--fail-on any`
+## Stage 3 — tighten the threshold
 
-With the allowlist mature and the team used to triaging pleno-dlp
-findings, tighten the gate to block on every finding, including
-Medium/low noise:
+Use `--fail-on medium` to include isolated PII findings when detection is
+enabled. Clusters of PII can already reach High or Critical. Use `any`
+when the team is ready to review every unsuppressed finding:
 
 ```yaml
 - run: pleno-dlp scan filesystem . --allowlist .pleno-allow.json --fail-on any
 ```
 
-## Combine with `--only-verified` for a zero-triage floor
+## Keep verification filters separate from severity
 
 ```sh
 pleno-dlp scan filesystem . --only-verified
 ```
 
-See the severity table in
-[`output-and-gating.md`](../output-and-gating.md).
+`--only-verified` changes which findings are reported. It omits PII and
+unverified secrets, but retains indeterminate checks by default. For an
+audit, keep the full report and review [verification assurance](../output-and-gating.md#verification-verdicts)
+separately.
 
 ## Summary
 
 | Stage | `--fail-on` | Blocks merges? | When to move on |
 |---|---|---|---|
-| 1. Audit | `any` + `continue-on-error: true` | No | Backlog triaged to zero (fixed or allowlisted) |
-| 2. Gate default | *(omit — defaults to `high`)* or `critical` | Yes, named/verified only | Allowlist stable, false-positive rate low |
-| 3. Ratchet | `any` | Yes, everything | Team is comfortable triaging Medium/low noise |
+| 1. Audit | `any` + `continue-on-error: true` | No | Existing findings reviewed |
+| 2. Default | `high` | High and Critical | Reviewers can handle additional findings |
+| 3. Stricter checks | `medium` or `any` | Medium and above, or all unsuppressed findings | Review exceptions and coverage regularly |

@@ -1,9 +1,10 @@
 # Project configuration (`pleno-dlp.yaml`)
 
-`pleno-dlp scan <kind> --config FILE` (or `PLENO_DLP_CONFIG=FILE`) loads scan
-flag defaults from a YAML file. There is no auto-discovery: results never
-depend on the directory the binary was launched from. A missing file, an
-unknown key, or a malformed value is a fatal error.
+Use the same configuration for repeated scans so differences in detector
+selection or severity thresholds do not obscure changes in the data.
+`pleno-dlp scan <kind> --config FILE` (or `PLENO_DLP_CONFIG=FILE`) loads
+defaults from a YAML file. Pleno DLP does not discover this file
+automatically. A missing file, unknown key, or malformed value stops the scan.
 
 ```yaml
 version: 1

@@ -1,40 +1,52 @@
 # PII detection
 
-PII scanning is opt-in. `pleno-dlp` can spawn a loopback-local engine for
-the duration of a scan and label the resulting findings as PII.
+Pleno DLP scans for secrets by default. To include personally identifiable
+information (PII), select one engine for the scan. The CLI does not verify
+PII with credential providers, and it does not modify the source data.
 
 ## Quick start
 
-Enable PII detection during a scan:
+For in-process detection, use the `pleno-dlp` executable from the
+`pleno-dlp-opf-native` release archive for Linux Arm64 or a
+[native build from source](#openai-pf-native). The standard Go build does
+not include this engine. The first run downloads model weights unless you
+provide a local model.
 
 ```sh
-pleno-dlp scan filesystem ./src --pii-engine=anonymize
+pleno-dlp scan filesystem ./src --pii-engine=openai-pf-native --format json
 ```
 
-PII findings are emitted alongside secret findings and use the same output
-formats (`table`, `json`, `sarif`) and
-[gating controls](output-and-gating.md).
+With the standard build, use the [separate local server](#anonymize)
+instead. Check stderr for startup warnings: if an engine fails to start,
+the CLI can continue scanning for secrets **without PII detection**.
+An empty report alone does not establish PII coverage.
+
+## Interpret PII findings
+
+JSON reports include both secrets and PII. Look for
+`extra_data.finding_class` set to `pii`. `extra_data.pii_kind` identifies
+the entity type, and `extra_data.score` records the engine's score. A
+score describes a match, not the impact of an exposure.
+
+The CLI starts PII findings at Medium severity. It looks for clusters in
+the same file, object, or parent location before applying `--fail-on`.
+For example, two PII findings in a CSV file raise severity to High and
+five raise it to Critical. A cluster suggests a dataset, not a confirmed
+breach. Check `extra_data.pii_db_reason` for the reason, then review who
+can access the data and whether it belongs there.
+
+Use `--fail-on medium` to include isolated PII findings in a CI gate.
+Do not use `--only-verified` or `--only-provider-confirmed` for a PII
+audit: both filters exclude PII. See [output and gating](output-and-gating.md).
 
 ## Engine choices
 
-### `anonymize`
-
-This is the recommended default.
-
-- Japanese-first NER plus regex-based detection
-- Faster cold start than the privacy-filter path
-
-```sh
-pleno-dlp scan filesystem ./src --pii-engine=anonymize
-pleno-dlp scan filesystem ./src --pii-engine=anonymize --pii-engine-language=ja
-```
-
 ### `openai-pf-native`
 
-The same privacy-filter model, run in-process through a statically linked
-GGML runtime. Only present in `opf_native` builds (release assets named
-`pleno-dlp-opf-native_<os>_<arch>`); selecting it in a default build exits
-with instructions for obtaining a native binary.
+This engine runs the privacy-filter model in process through a statically
+linked GGML runtime. It requires the `opf_native` build tag. Selecting it
+in a standard build stops the scan and prints instructions for obtaining
+a compatible binary.
 
 - Select with `--pii-engine=openai-pf-native`
 - No Python, `uv`, or subprocess involved
@@ -56,8 +68,21 @@ make opf-native-build
 ./bin/pleno-dlp-opf scan filesystem ./src --pii-engine=openai-pf-native
 ```
 
-For `openai-pf-native`, `extra_data.start`/`extra_data.end` are UTF-8 byte
-offsets relative to the scanned chunk. `anonymize` does not emit offsets.
+For `openai-pf-native`, `extra_data.start` and `extra_data.end` are UTF-8
+byte offsets relative to the scanned chunk. The `anonymize` engine does
+not set those two metadata fields.
+
+### `anonymize`
+
+The CLI starts the [pleno-anonymize server](anonymize-engine.md) as a
+separate process, sends text chunks to its local HTTP endpoint, and stops
+the server after the scan. The engine combines named entity recognition
+with pattern matching. It supports English and Japanese.
+
+```sh
+pleno-dlp scan filesystem ./src --pii-engine=anonymize
+pleno-dlp scan filesystem ./src --pii-engine=anonymize --pii-engine-language=ja
+```
 
 ## Runtime requirements
 
@@ -69,8 +94,9 @@ The `anonymize` engine requires:
 
 `openai-pf-native` requires none of these.
 
-The scan continues without PII detection if the engine fails to become ready
-within the configured timeout.
+`--no-verify` disables credential checks. It does not prevent model or
+dependency downloads, requests to remote sources, or calls to the local
+PII server.
 
 ## Shared scan flags
 
@@ -118,21 +144,20 @@ Useful flags:
 
 ## Safety model
 
-- Engine processes bind only to loopback / private-network addresses
-- Public bind targets such as `0.0.0.0` are refused
+The scan supervisor requires a loopback address. A standalone `pii-server`
+also accepts private or link-local addresses but rejects public addresses
+and `0.0.0.0`.
 
 ## Trust chain (server bootstrap)
 
-`pii-server` materializes a Python component on first use. Fetched artifacts
-are pinned and verified as follows:
+`pii-server` prepares the server environment on first use. The following
+checks apply to downloaded artifacts:
 
 | Artifact | Pin | Verification | Failure mode |
 |---|---|---|---|
 | `pleno-anonymize` checkout (`pii-server --source`, default `git+https://github.com/plenoai/pleno-anonymize.git`; the source now lives in this repository under `anonymize/` and is selectable with `git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize` plus a pleno-dlp tag) | `--git-ref` defaults to a release tag baked into the binary (`defaultPIIServerGitRef` in `cmd/pleno-dlp/cmd/pii_server.go`) | None beyond HTTPS transport integrity | Checking out the wrong ref surfaces as a `uv sync`/import failure |
 | NER model wheels (spaCy `en_core_web_sm`, `pleno_anonymize_ja`, `pleno_anonymize_en`) | URL is a specific, versioned filename per wheel (`nerWheels` in `cmd/pleno-dlp/cmd/pii_server.go`) | pleno-dlp downloads each wheel itself (uv never fetches it directly), computes its sha256, and compares against a hash baked into the binary | A hash mismatch aborts `pii-server` setup before installation |
 
-What this does **not** cover:
-
-- The pinned tags' *own* supply chain (their dependencies, their CI).
-The `pleno_anonymize_ja`/`pleno_anonymize_en` wheels are hosted on the
-org-controlled Hugging Face organization (`huggingface.co/plenoai/...`).
+These checks do not audit the dependencies or CI pipelines behind the
+pinned releases. Pleno hosts the `pleno_anonymize_ja` and `pleno_anonymize_en`
+wheels under `huggingface.co/plenoai`.

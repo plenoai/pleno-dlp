@@ -1,7 +1,10 @@
 # GitHub Actions integration
 
-Scan every push and PR with pleno-dlp and surface findings in GitHub
-Code Scanning.
+Scan pull requests and pushes to `main`, then upload SARIF to GitHub code
+scanning. This example checks files in the checkout, not earlier commits.
+Pair it with [scheduled history scans](github-history-scan.md#incremental-rescans)
+to investigate exposures that have since been removed. For a signed release
+with built-in checksum verification, see the [composite action](../output-and-gating.md#github-action).
 
 ```yaml
 # .github/workflows/secret-scan.yml
@@ -21,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # full history — only needed if you add a `scan git` step; the filesystem and diff scans below don't use it
+          fetch-depth: 0   # the diff example below needs the merge base
 
       - name: Install pleno-dlp
         run: |
@@ -33,54 +36,54 @@ jobs:
           pleno-dlp scan filesystem . \
             --format sarif \
             --fail-on critical \
-            --allowlist .pleno-allow.json \
             > findings.sarif
-        continue-on-error: true   # SARIF upload still runs on findings
 
       - name: Upload SARIF to Code Scanning
         uses: github/codeql-action/upload-sarif@v3
+        if: always()
         with:
           sarif_file: findings.sarif
 ```
 
-## Scan only the diff on PRs (faster)
+## Scan only added lines on pull requests
 
-Use the merge-base diff instead of the full filesystem:
+To check only new lines, run the filesystem step only on pushes and insert
+this step before the upload. The full checkout above supplies both revisions.
+`--diff` preserves file paths and line numbers and ignores removed lines.
 
 ```yaml
 - name: Scan diff
   if: github.event_name == 'pull_request'
+  env:
+    BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   run: |
-    git fetch origin ${{ github.base_ref }} --depth=1
-    BASE=$(git merge-base HEAD origin/${{ github.base_ref }})
-    git diff "$BASE"...HEAD | pleno-dlp scan stdin \
-      --label "diff:${{ github.head_ref }}" \
+    git diff "$BASE_SHA"..."$HEAD_SHA" | pleno-dlp scan stdin --diff \
       --format sarif > findings.sarif
 ```
 
 ## Gate merges with --fail-on
 
-`--fail-on` applies to every source kind (`filesystem`, `git`, SaaS
-connectors, and `stdin`). The diff recipe above exports findings to SARIF
-and exits 1 when a finding meets the default `high` threshold. Pass
-`--fail-on` to tune that threshold.
+`--fail-on` controls the exit code, not the contents of the report. The
+filesystem example fails on Critical findings. The diff example uses the
+default, High. Require the job to pass before merging if you want the
+threshold to block merges.
 
 | `--fail-on`  | Exit 1 when … |
 |--------------|---------------|
-| `any`        | any finding emitted (strictest — see `staged-rollout.md` before turning this on for a brand-new repo) |
+| `any`        | any unsuppressed finding |
 | `info`       | severity ≥ Info |
 | `low`        | severity ≥ Low |
-| `medium`     | severity ≥ Medium (PII trips) |
-| `high`       | severity ≥ High (unverified named-secret detectors trip) — **default** |
+| `medium`     | severity ≥ Medium, including isolated PII if enabled |
+| `high`       | severity ≥ High, including some clusters of PII — **default** |
 | `critical`   | severity ≥ Critical |
 
-The default (`high`) is an audit-first choice (#250).
-See [`../output-and-gating.md`](../output-and-gating.md)
-for the full severity table and
-[`staged-rollout.md`](staged-rollout.md) for ratcheting to `any` once
-the repo has an allowlist.
+Both examples check for secrets by default. For PII, choose a
+[compatible engine and build](../pii-detection.md) on the runner, then add
+`--pii-engine` with that engine's name. Review [severity defaults](../output-and-gating.md#severity-defaults)
+before [tightening the threshold](staged-rollout.md).
 
-## Verify rate limiting
+## Limit verification requests
 
 Verification against many candidate keys can trigger upstream rate limits.
 

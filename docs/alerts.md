@@ -1,13 +1,27 @@
 # Alert webhooks
 
-`pleno-dlp scan … --alert-webhook URL` POSTs a summary of findings to each
-webhook after the scan completes, when at least one finding meets
-`--alert-min-severity`.
+Use webhooks to notify the response team after a scheduled scan. The alert
+threshold is independent of `--fail-on`: by default, a Medium finding can
+trigger an alert without failing the build. For example, to alert on High
+or Critical findings and link to the full report:
+
+```sh
+pleno-dlp scan filesystem . --alert-webhook "$WEBHOOK_URL" \
+  --alert-min-severity high --alert-report-url "$REPORT_URL"
+```
+
+By default, the CLI posts only when findings pass the filters. Use
+`--alert-on always` for a notification even on a clean run. Keep the
+report behind access controls; redacted findings can still reveal paths
+and other sensitive metadata.
 
 | Flag | Default | Notes |
 |---|---|---|
 | `--alert-webhook URL` | none, repeatable | HTTPS only (plain HTTP is allowed for loopback). |
 | `--alert-min-severity` | `medium` | `info`, `low`, `medium`, `high`, `critical`. |
+| `--alert-on` | `findings` | `findings` or `always`. |
+| `--alert-report-url` | `PLENO_DLP_ALERT_REPORT_URL` | HTTP or HTTPS link to the scan report. |
+| `--alert-detail` | `auto` | `summary`, `detail`, or `auto` (summary above 25 findings). |
 | `--alert-dry-run` | off | Print each payload to stderr instead of POSTing it. |
 | `--alert-format` | `auto` | Force one shape for every webhook: `slack`, `teams`, `discord`, `mattermost`, `googlechat`, `generic`. Mattermost has no fixed host, so it needs this flag. |
 

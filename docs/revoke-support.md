@@ -1,10 +1,10 @@
-# Revoke support
+# Credential revocation
 
-Use `pleno-dlp detectors list --revoke-support` for the runtime answer.
-This page keeps the static contract.
-
-This page documents pleno-dlp's **headless revoke** path: a non-interactive,
-CLI-only route from a detected leak to an invalidated credential.
+Pleno DLP can revoke supported credentials, but a normal scan does not
+revoke anything. Check `pleno-dlp detectors list --revoke-support` for
+support in the installed build. Some providers require additional
+administrator credentials. For exposed PII, restrict access to the data
+instead: PII is neither a credential nor a revocation target.
 
 ## Audit trail
 
@@ -15,10 +15,11 @@ back to stderr if omitted).
 [`docs/audit-trail-schema.md`](audit-trail-schema.md) documents the
 schema and each field.
 
-## Severity recap
+## Verification requirements
 
-Scan-driven revoke (`--revoke-on-verified`, `--revoke-spool`) dispatches
-only detector-verified findings; scan-mode verification runs by default.
+Severity alone never triggers revocation. The scan options
+`--revoke-on-verified` and `--revoke-spool` act only on detector-verified
+findings. CLI scans attempt verification by default.
 For side effects that require an audited provider-confirmed result, combine
 revocation with `--only-provider-confirmed`.
 `pleno-dlp revoke --detector/--secret` acts on whatever secret the

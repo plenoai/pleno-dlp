@@ -1,9 +1,10 @@
-# Hooks (claude-code, cursor, git)
+# Offline secret checks for Git, Claude Code, and Cursor
 
-`pleno-dlp hooks install claude-code|cursor` wires up a secret scan
-directly into an AI coding agent's own hook mechanism, so a
-credential the agent is about to write (or commit) gets flagged before it
-lands.
+Use the [Git hook](#git-native-pre-commit) to check staged additions, the
+Claude Code hook to check proposed edits, or the Cursor hook to check
+staged changes before a commit. These local checks look for secrets, not
+PII. Pair them with [CI scans](recipes/README.md) for history, optional
+PII detection, and provider verification.
 
 ```sh
 pleno-dlp hooks install claude-code
@@ -24,15 +25,12 @@ hooks already configured for that tool are left alone.
 
 ## Why `--no-verify`
 
-Both hooks run the `scan stdin --no-verify` pipeline in-process (see
-[`--no-verify`](#the---no-verify-flag) below). Verification is never
-attempted: the scan runs fully offline, without the network round-trip
-that would put a hook in an agent's or developer's way, and every
-finding's verdict comes back **unverified**. The verified,
-git-staged-paths-only pre-commit recipe lives in
-[`docs/recipes/pre-commit.md`](recipes/pre-commit.md), and `--fail-on` /
-`--only-verified` CI gating in
-[`docs/output-and-gating.md`](output-and-gating.md).
+Both agent hooks run the `scan stdin --no-verify` pipeline in process.
+They do not send candidate credentials to providers. Every finding is
+**unverified**, which does not mean the credential is inactive. The
+[pre-commit framework](recipes/pre-commit.md) uses a different command and
+can contact providers. See [output and gating](output-and-gating.md) for
+verification policies in CI.
 
 ## What gets installed
 
@@ -88,18 +86,18 @@ kind.
 
 ## git (native pre-commit)
 
-`pleno-dlp hooks install git` replaces a gitleaks pre-commit hook without
-the `pre-commit` framework. `hooks run git` is
+`pleno-dlp hooks install git` installs a pre-commit hook without requiring
+the `pre-commit` framework. `hooks run git` and
 [`pleno-dlp protect`](recipes/pre-commit.md#without-the-pre-commit-framework)
-plus hook ergonomics. Both commands use the same diff collection,
-transform, and in-process scan. The hook adds the following:
+use the same diff processing. The hook adds the following:
 
 - a stderr list with masked values and `path:line` for each finding,
 - the blocked-commit message,
 - exit 0 with a warning when the hook itself fails.
 
-The hook always scans offline. `protect` verifies findings unless
-`--no-verify` is passed.
+The hook always scans offline. `protect` can verify supported credentials.
+For an offline diff scan in a script, use
+`git diff --cached | pleno-dlp scan stdin --diff --no-verify`.
 
 ```sh
 pleno-dlp hooks install git                 # blocks on high and critical

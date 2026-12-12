@@ -1,10 +1,13 @@
 # Baselines, inline pragmas, and skip rules
 
-pleno-dlp has one suppression policy (`engine.Allowlist`), applied after
-dedup and the placeholder filter. Four inputs feed it, and each
-suppressed finding is counted on stderr by reason
-(`allowlist`, `baseline`, `inline-allow`). `--show-suppressed` emits the
-suppressed findings with `suppressed_by` set instead of dropping them.
+Use a baseline to keep reviewed findings from blocking subsequent scans.
+It is not an [incremental scan checkpoint](output-and-gating.md#incremental-source-scans)
+or a record of remediation. Keep the original report for investigations.
+
+After deduplication and placeholder filtering, Pleno DLP applies one
+suppression policy. It counts suppressions by reason on stderr. Add
+`--show-suppressed` to inspect `suppressed_by` in JSON without changing
+which findings count toward `--fail-on`.
 
 | Input | Scope | Use it for |
 |---|---|---|
@@ -32,19 +35,28 @@ checkouts, run the scan from the repository root with a relative target
 
 ## Workflow
 
+Review a complete report before accepting it. Check the scan's exit code
+and stderr for coverage failures. Because a fingerprint ignores severity
+and verification changes, periodically rescan without a baseline to see
+whether previously accepted findings now pose a greater risk.
+
 ```sh
-# 1. Accept the current findings.
-pleno-dlp scan filesystem . --format json --fail-on any | pleno-dlp baseline create
+# 1. Review the report, then accept its findings.
+pleno-dlp scan filesystem . --format json > ../initial.json
+pleno-dlp baseline create --input ../initial.json
 
 # 2. Gate only on new findings.
 pleno-dlp scan filesystem . --baseline .pleno-baseline.json --fail-on any
 
-# 3. Refresh: add new findings and prune fixed ones (--no-prune keeps them).
-pleno-dlp scan filesystem . --format json --fail-on any | pleno-dlp baseline update
+# 3. Review a fresh, complete report before updating the baseline.
+pleno-dlp scan filesystem . --format json > ../current.json
+pleno-dlp baseline update --input ../current.json
 ```
 
 `baseline create` refuses to overwrite an existing file without
-`--force`. `baseline update` reads a report generated without
+`--force`. `baseline update` adds new entries and prunes absent ones by
+default (`--no-prune` keeps them). Do not prune from a partial or diff-only
+report. Use a report generated without
 `--baseline`, or with `--baseline --show-suppressed` (records suppressed
 by the baseline are kept; records suppressed by other mechanisms are
 ignored). Writes are atomic, so an interrupted update never leaves a

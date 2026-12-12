@@ -1,8 +1,10 @@
 # Pre-commit hook
 
-[`pre-commit`](https://pre-commit.com/) downloads pleno-dlp via `go
-install` so contributors don't need to vendor a binary. Add to
-`.pre-commit-config.yaml`:
+The [pre-commit framework](https://pre-commit.com/) installs Pleno DLP
+with `go install`. It scans staged files, not just the lines you changed.
+For an offline check of added lines only, use the
+[native Git hook](#without-the-pre-commit-framework) instead.
+Add the framework hook to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
@@ -12,11 +14,11 @@ repos:
       - id: pleno-dlp
 ```
 
-The hook runs `pleno-dlp scan filesystem` against the
-pre-commit-staged paths only with `--fail-on high`. Pass `--fail-on
-any` to also block on Medium-and-below noise
-once the repo has an allowlist tuned — see
-[`staged-rollout.md`](staged-rollout.md).
+The framework runs `pleno-dlp scan filesystem` with `--fail-on high` and
+`--no-default-excludes` on the selected text files. Supported detectors
+can contact providers by default. PII detection is off unless you configure
+an [engine](../pii-detection.md). See [staged rollout](staged-rollout.md)
+before changing the threshold.
 
 ## Without the pre-commit framework
 
@@ -25,21 +27,18 @@ pleno-dlp hooks install git            # writes <git-dir>/hooks/pre-commit
 pleno-dlp hooks print git > hook.sh    # for core.hooksPath, home-manager, lefthook
 ```
 
-The hook is `pleno-dlp protect` plus hook ergonomics: a masked
-`path:line` list, a blocked-commit message, and exit 0 when the hook
-itself fails. It scans only lines that the commit adds, runs offline, and
-blocks on `high` or above by default. For CI or a scripted check that
-needs `--format`, verification, or detector filters, run `protect`
-directly. [`docs/hooks.md`](../hooks.md#git-native-pre-commit)
-describes the diff transform, `--fail-on`, and the behaviour when the
-hook itself fails.
+The native Git hook checks staged additions for secrets offline. It
+reports masked values with file paths and line numbers. By default it
+blocks commits with High or Critical findings but allows commits if the
+hook itself fails. For formatted output or provider verification, run
+`pleno-dlp protect` directly. See [native Git hook behavior](../hooks.md#git-native-pre-commit).
 
 ### Migrating from gitleaks
 
 | gitleaks | pleno-dlp |
 |---|---|
 | `gitleaks git --staged --redact` (pre-commit) | `pleno-dlp hooks run git` (installed by `hooks install git`) |
-| `gitleaks git --staged` (scripted or CI) | `pleno-dlp protect` (`--format json\|sarif`, `--fail-on`, `--no-verify`) |
+| `gitleaks git --staged` (scripted or CI) | `pleno-dlp protect` (`--format json\|sarif`, `--fail-on`) |
 | `gitleaks git --pre-commit` (unstaged) | `pleno-dlp protect --no-staged` |
 | `.gitleaksignore` / `[allowlist]` | `.pleno-allow.json` (below) |
 | `--no-verify` bypass | `git commit --no-verify` (unchanged) |
@@ -66,8 +65,8 @@ it's a known-noise pattern.
 
 ## Deeper local scan
 
-The pre-commit hook scans only staged paths. Run a full repo scan
-periodically:
+Neither hook checks the entire repository history. Periodically scan the
+working tree and recent commits:
 
 ```sh
 pleno-dlp scan filesystem .
@@ -81,18 +80,14 @@ Place `.pleno-allow.json` at the repo root:
 ```json
 {
   "entries": [
-    {"detector": "AWS", "raw": "AKIAIOSFODNN7EXAMPLE",
-     "reason": "trufflehog dummy"},
-    {"path": "fixtures/**/*.env",
-     "reason": "local test fixtures"},
-    {"detector": "Stripe", "raw_regex": "^sk_test_",
-     "reason": "Stripe test-mode keys"}
+    {"path": "fixtures/sample.env", "detector": "AWS",
+     "raw": "AKIAIOSFODNN7EXAMPLE",
+     "reason": "AWS documentation example used in a test fixture"}
   ]
 }
 ```
 
-The hook auto-discovers this file from cwd up to 8 directories.
-
-`hooks install git` scans the staged diff as stdin, so `path` entries do
-not match its findings. Use `detector` + `raw` or `raw_regex` entries for
-fixtures that the git hook must allow.
+The native hook preserves the paths of staged additions. Combine `path`
+with a detector and a known fixture value to avoid suppressing unrelated
+findings. Review [allowlist patterns](allowlist-patterns.md) before adding
+exceptions.

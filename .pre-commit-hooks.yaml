@@ -7,13 +7,11 @@
 #       hooks:
 #         - id: pleno-dlp
 #
-# pre-commit downloads the binary from `go install` (system_language=golang)
-# so consumers don't need to vendor it. The default args scan the
-# pre-commit-staged paths only — safe for everyday `git commit`. Larger
-# scans (full git history, --verify against upstream) belong in CI.
+# The framework installs the Go CLI and passes the staged text files to
+# the filesystem scanner. Credential verification is on by default.
 - id: pleno-dlp
-  name: pleno-dlp (secrets + PII)
-  description: Scan staged files for leaked secrets and PII via pleno-dlp.
+  name: Pleno DLP
+  description: Scan staged text files for secrets. High and Critical findings block commits by default. PII detection is optional.
   entry: pleno-dlp scan filesystem
   args: ["--fail-on", "high", "--no-default-excludes"]
   language: golang
