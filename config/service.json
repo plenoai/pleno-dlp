@@ -1,0 +1,8 @@
+{
+  "$schema": "https://z4k4vysh5be2tps2kbiawavwh40tuyee.lambda-url.ap-northeast-1.on.aws/schema/cc978351821819140b299c81/service.schema.json",
+  "service": "plenoai/pleno-dlp",
+  "environment": "staging",
+  "telemetry": {
+    "enabled": true
+  }
+}
