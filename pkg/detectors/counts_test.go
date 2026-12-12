@@ -82,18 +82,14 @@ func TestPublishedCountsMatchSource(t *testing.T) {
 
 	// website/index.html
 	website := readFile(t, filepath.Join(root, "website", "index.html"))
-	checkInt(t, "website/index.html", `meta description "pleno-dlp detects N types"`, website,
-		regexp.MustCompile(`pleno-dlp detects (\d+) types of leaked credentials`), total)
-	checkInt(t, "website/index.html", `og:description "N detectors"`, website,
-		regexp.MustCompile(`content="(\d+) detectors\. Live verification`), total)
-	checkInt(t, "website/index.html", `hero "N detector types, M sources" — N`, website,
-		regexp.MustCompile(`(\d+) detector types, \d+ sources, one static Go binary`), total)
-	checkInt(t, "website/index.html", `hero "N detector types, M sources" — M`, website,
-		regexp.MustCompile(`\d+ detector types, (\d+) sources, one static Go binary`), sources)
-	checkInt(t, "website/index.html", `"N of M detectors check the issuing provider" — N (verified)`, website,
-		regexp.MustCompile(`(\d+) of \d+ detectors check the issuing provider`), verified)
-	checkInt(t, "website/index.html", `"N of M detectors check the issuing provider" — M (total)`, website,
-		regexp.MustCompile(`\d+ of (\d+) detectors check the issuing provider`), total)
+	checkInt(t, "website/index.html", `detector types`, website,
+		regexp.MustCompile(`(\d+) detector types, \d+ sources`), total)
+	checkInt(t, "website/index.html", `wired sources`, website,
+		regexp.MustCompile(`\d+ detector types, (\d+) sources`), sources)
+	checkInt(t, "website/index.html", `detectors implementing verification`, website,
+		regexp.MustCompile(`(\d+) of \d+ detectors implement verification`), verified)
+	checkInt(t, "website/index.html", `total detectors in verification split`, website,
+		regexp.MustCompile(`\d+ of (\d+) detectors implement verification`), total)
 }
 
 // repoRoot walks up from the working directory looking for go.mod. Tests

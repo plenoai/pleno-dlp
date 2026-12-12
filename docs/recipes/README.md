@@ -1,21 +1,26 @@
-# Recipes
+# Pleno DLP recipes
 
-Practical patterns for adopting pleno-dlp:
+Use short checks on each change and scheduled scans to investigate earlier
+exposures. The CLI scans for secrets by default. To check for personal data
+as well, [configure a PII engine](../pii-detection.md) on the runner.
 
-- [`github-actions.md`](github-actions.md) — workflow that uploads
-  SARIF to GitHub Code Scanning, gates merges with `--fail-on`, and
-  scans only the diff on PRs.
-- [`pre-commit.md`](pre-commit.md) — local-machine secret-and-PII
-  hook via [pre-commit](https://pre-commit.com/).
-- [`gitlab-ci.md`](gitlab-ci.md) — GitLab CI pipeline writing SAST
-  reports.
-- [`allowlist-patterns.md`](allowlist-patterns.md) — common false-
-  positive shapes and the matching allowlist entries.
-- [`github-history-scan.md`](github-history-scan.md) — full commit
-  history scanning (clone-based, zero per-repo REST cost), comments,
-  auth, GHE clone-URL derivation, and API-call accounting.
-- [`staged-rollout.md`](staged-rollout.md) — adopting pleno-dlp on an
-  existing repo: audit → gate the default → ratchet to
-  `--fail-on any`.
+## Check new changes
 
-Have a recipe to share? PRs welcome.
+- [Pre-commit hooks](pre-commit.md): compare a staged-file scan with an
+  offline scan of added lines.
+- [GitHub Actions](github-actions.md): scan a checkout or pull request diff,
+  set a severity threshold, and upload SARIF to GitHub code scanning.
+- [GitLab CI](gitlab-ci.md): check merge request changes and retain reports.
+
+## Investigate and monitor exposures
+
+- [GitHub history](github-history-scan.md): trace a finding to a commit,
+  include comments and issues, and resume from a checkpoint on later runs.
+- [Staged rollout](staged-rollout.md): review the first scan before deciding
+  which findings should block a merge.
+- [Allowlist patterns](allowlist-patterns.md): document narrow exceptions
+  and audit suppressed findings.
+
+Keep [scan reports](../output-and-gating.md) for each run. An incremental
+checkpoint tracks scan progress; a [baseline](../baseline.md) records
+accepted findings. Neither replaces the reports.

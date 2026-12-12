@@ -40,7 +40,7 @@ import (
 
 var Root = &cobra.Command{
 	Use:           "pleno-dlp",
-	Short:         "Scan sources for leaked secrets",
+	Short:         "Risk-Based Detection of PII and Secrets for Continuous Forensics",
 	SilenceUsage:  true,
 	SilenceErrors: true,
 }
@@ -124,8 +124,8 @@ var scanOpts scanFlags
 // scanCmd is the parent command for source-specific subcommands.
 var scanCmd = &cobra.Command{
 	Use:   "scan <kind> [args...]",
-	Short: "Scan a source for leaked secrets",
-	Long: "Scan a source for leaked secrets. Supported kinds:\n" +
+	Short: "Scan a source for secrets and, optionally, PII",
+	Long: "Scan a source for secrets. Set --pii-engine to include PII detection.\n\nSupported kinds:\n" +
 		"  filesystem  walk one or more local paths\n" +
 		"  git         walk the commit history of a local git repo\n" +
 		"  s3          walk objects in an S3 bucket (or S3-compatible store)\n" +

@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Pleno DLP banner">
+  <img src="docs/assets/banner.png" alt="Pleno DLP">
 </p>
 
 <h1 align="center">Pleno DLP</h1>
 
 <p align="center">
-  DLP scanner for secrets and PII. Single Go binary.
+  <strong>Risk-Based Detection of PII and Secrets for Continuous Forensics</strong>
 </p>
 
 <p align="center">
@@ -16,25 +16,67 @@
     <img alt="license" src="https://img.shields.io/github/license/plenoai/pleno-dlp">
   </a>
   <a href="https://github.com/plenoai/pleno-dlp/blob/main/go.mod">
-    <img alt="go version" src="https://img.shields.io/badge/go-1.25.8-00ADD8?logo=go&logoColor=white">
+    <img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/plenoai/pleno-dlp?logo=go&amp;logoColor=white">
+  </a>
+  <a href="https://speakerdeck.com/hikaruegashira/policy-driven-pii-control-for-your-company" title="View the OASec 2026 presentation slides on Speaker Deck">
+    <img alt="Presented at OASec 2026: Policy-Driven PII Control for Your Company (slides)" src="https://img.shields.io/badge/Presented%20at-OASec%202026-16845B">
   </a>
 </p>
 
-```sh
-aqua i                               # signed release binary (aqua, plenoai registry below)
-go install github.com/plenoai/pleno-dlp/cmd/pleno-dlp@latest
+Pleno DLP helps you trace an exposure back to a commit, assess its impact,
+and spot new findings on later scans. The CLI scans for secrets by default.
+Enable a [PII engine](#pii-detection) to look for personally identifiable
+information (PII) in the same scan.
 
-pleno-dlp protect
-pleno-dlp scan filesystem ./repo
-pleno-dlp scan git --repo ./repo --max-depth 200
-pleno-dlp scan filesystem ./repo --format sarif > findings.sarif
+## Quick start
+
+Install the CLI with Go, or use the [signed release](#install-with-aqua).
+Run these commands from a Git repository:
+
+```sh
+go install github.com/plenoai/pleno-dlp/cmd/pleno-dlp@latest
+pleno-dlp scan filesystem . --no-verify
+pleno-dlp scan git --repo . --max-depth 200 --no-verify
+git diff --cached | pleno-dlp scan stdin --diff --no-verify
 ```
 
-Release binaries ship through [aqua](https://aquaproj.github.io/), which
-verifies the cosign-signed `checksums.txt` and the GitHub artifact
-attestation; there is no Homebrew tap. The package is defined in the
-org-owned [plenoai/aqua-registry](https://github.com/plenoai/aqua-registry)
-(not the standard registry):
+These examples skip provider checks. Without `--no-verify`, supported
+detectors can send candidate credentials to their providers. Only run
+verification on credentials you have permission to check.
+
+## Investigate an exposure
+
+Suppose a pull request removes an API key. A scan of the current files may
+miss it, but the key can still be present in earlier commits. Scan Git
+history to trace the key, then check new changes in CI.
+
+```sh
+pleno-dlp scan git --repo . --format json > ../history.json
+git diff origin/main...HEAD | pleno-dlp scan stdin --diff --format sarif > ../changes.sarif
+```
+
+- **Trace the exposure.** Use the commit and file location in the history
+  report. The diff scan checks only added lines, not the lines being removed.
+- **Prioritize the response.** Check the key's verification verdict and
+  assurance level. For supported credentials, [map access](docs/blast-radius.md)
+  to identify affected resources. Rotate compromised credentials even if the
+  pull request has already removed them.
+- **Track changes.** Schedule [incremental rescans](docs/recipes/github-history-scan.md#incremental-rescans)
+  in CI. Keep reports for each run separately from the scan checkpoint.
+  Compare JSON fingerprints across scans of the same scope, or use a reviewed
+  [baseline](docs/baseline.md) to suppress accepted findings.
+
+By default, the CLI reports findings at all severities and exits with code
+`1` for High or Critical findings. Check stderr for coverage gaps and PII
+engine startup warnings before treating a clean report as evidence. See
+[output and gating](docs/output-and-gating.md) for exit codes and audit reports.
+
+## Install with aqua
+
+[aqua](https://aquaproj.github.io/) verifies the signature on `checksums.txt`
+and the GitHub artifact attestation. Use the
+[plenoai registry](https://github.com/plenoai/aqua-registry), not the
+standard registry:
 
 ```yaml
 # aqua.yaml
@@ -53,31 +95,32 @@ packages:
     registry: plenoai
 ```
 
-Allow the registry with the policy in
-[`aqua/aqua-policy.yaml`](aqua/aqua-policy.yaml)
-(`aqua policy allow aqua/aqua-policy.yaml`). Operator machines dogfood the
-pinned release in `aqua/aqua.yaml`; see
-[`docs/dogfooding.md`](docs/dogfooding.md).
+Replace the placeholders with a registry commit and a release tag. Approve
+the [registry policy](aqua/aqua-policy.yaml) with
+`aqua policy allow aqua/aqua-policy.yaml`, then run `aqua i`. This repository
+[pins its own release](docs/dogfooding.md) in [`aqua/aqua.yaml`](aqua/aqua.yaml).
 
 ## Sources
 
-`filesystem`, `git` history (branch, depth, time, and commit-range filters), `stdin`,
-and SaaS connectors: GitHub, GitLab, Bitbucket, Slack, Notion, Confluence,
-Jira, and more.
+Scan files, Git history, standard input, cloud storage, and services such
+as GitHub, GitLab, Bitbucket, Slack, Notion, Confluence, and Jira. Limit
+Git scans by branch, depth, date, or commit range.
 
 ```sh
 pleno-dlp scan git --repo ./repo --branch main --max-depth 500
 pleno-dlp scan git --repo . --branch HEAD --since-commit origin/main   # PR range only
 pleno-dlp scan git --repo . --branch HEAD --branch-root-commit "$FORK_POINT"  # inclusive
-git diff | pleno-dlp scan stdin --label git-diff
+git diff | pleno-dlp scan stdin --diff --label git-diff
 pleno-dlp scan github --org acme
 pleno-dlp sources list
 ```
 
 ## Detectors
 
-723 built-in detector types ([counting method](docs/counts.md)).
-Table, JSON, or SARIF output; allowlists, baselines (`pleno-dlp baseline`), inline `pleno-dlp:allow` pragmas, and org-specific rules via config (see docs/baseline.md).
+Pleno DLP registers [723 built-in detector types](docs/counts.md), including
+the optional PII detectors. Add [custom rules](docs/custom-rules.md),
+review [allowlists and inline exceptions](docs/baseline.md), and reuse
+[scan settings](docs/config.md) across runs.
 
 ```sh
 pleno-dlp detectors list
@@ -86,10 +129,12 @@ pleno-dlp scan filesystem ./repo --format sarif > findings.sarif
 
 ## Verification
 
-Findings are checked against the provider API by default where one
-exists. Verdicts are three-valued: verified (confirmed live at scan
-time), unverified, indeterminate. Detectors that cannot verify are
-classified in [`docs/verify-coverage.md`](docs/verify-coverage.md).
+The CLI attempts verification by default for [supported credentials](docs/verify-coverage.md).
+`verified` means the detector's check passed. `unverified` includes credentials
+that were never checked. `indeterminate` means the check could not finish.
+Use [verification assurance](docs/output-and-gating.md#verification-verdicts)
+to distinguish provider confirmation from weaker evidence. These checks do
+not verify identities in PII findings.
 
 ```sh
 pleno-dlp detectors list --verify-status
@@ -97,38 +142,44 @@ pleno-dlp detectors list --verify-status
 
 ## Revocation
 
-`pleno-dlp revoke` invalidates leaked GitHub, GitLab, Slack, Stripe
-restricted-key, Hugging Face, and Vercel credentials from the CLI; AWS,
-Anthropic, OpenAI, Resend, Notion OAuth, and GCP service-account keys
-additionally need operator-supplied admin context. Each attempt writes a
-schema-versioned [JSON Lines audit record](docs/audit-trail-schema.md)
-(`--audit-trail <path>`, default stderr). Gating rules:
-[`docs/revoke-support.md`](docs/revoke-support.md)
+Revocation is optional and irreversible. Check [provider support and
+authorization requirements](docs/revoke-support.md) before acting. The
+standalone command does not verify the supplied credential first. Preview
+the operation with `--dry-run` and keep the [JSON Lines audit trail](docs/audit-trail-schema.md)
+with `--audit-trail <path>` (default: stderr).
 
 ```sh
-echo "$LEAKED_TOKEN" | PLENO_DLP_ALLOW_REVOKE=1 pleno-dlp revoke --detector github --secret - --confirm
-pleno-dlp revoke --detector slack --secret xoxb-... --dry-run
 pleno-dlp detectors list --revoke-support
+printf '%s\n' "$LEAKED_TOKEN" | pleno-dlp revoke --detector github --secret - --dry-run
 ```
 
 ## PII detection
 
-Opt-in. Engines and setup in [`docs/pii-detection.md`](docs/pii-detection.md).
-The `anonymize` engine's Python server lives in [`anonymize/`](anonymize/), a uv
-workspace with the server, the `pleno-anonymize` SDK, `pleno-presidio-extras`,
-and the NER training pipeline.
+PII detection is off by default. To check for PII in process, use the
+`opf_native` build and select `openai-pf-native`. The standard `go install`
+and aqua builds do not include this engine. The [PII setup guide](docs/pii-detection.md)
+covers the dedicated Linux Arm64 release, model downloads, and the alternative
+`anonymize` engine, which runs as a [separate local server](anonymize/).
 
 ```sh
-pleno-dlp scan filesystem ./src --pii-engine=anonymize
+pleno-dlp scan filesystem ./src --pii-engine=openai-pf-native --format json
 ```
+
+An isolated email address starts at Medium severity. Five PII findings in
+one CSV file raise the severity to Critical. Check who can access the file
+and restrict access to exposed records.
 
 ## Library (Go, Python, Node.js)
 
-Embed the scanner with the stable `pkg/dlp` Go API or the
-`pleno-dlp` (PyPI) and `pleno-dlp` (npm) bindings. See
-[docs/library.md](docs/library.md).
+Embed the secret scanner with the [Go API or Python and Node.js bindings](docs/library.md).
+Library scans are offline by default and do not start a PII engine. To add
+secret detection to a Presidio pipeline, use the [Presidio integration](integrations/presidio/README.md).
 
 ## GitHub Action
+
+On an Arm64 runner, the [GitHub Action](docs/output-and-gating.md#github-action)
+verifies the release checksums and scans the checked-out files. Upload the
+SARIF report in a separate step, even if the scan fails the severity check.
 
 ```yaml
 - uses: actions/checkout@v7
@@ -141,37 +192,31 @@ Embed the scanner with the stable `pkg/dlp` Go API or the
     sarif_file: results.sarif
 ```
 
-The action [cosign-verifies the pinned release binary](docs/output-and-gating.md#github-action)
-before running it.
+See the [CI recipes](docs/recipes/README.md) for pull requests and scheduled scans.
 
-## Agent hooks
+## Git and agent hooks
 
-`pleno-dlp hooks install claude-code|cursor` runs an offline
-`scan stdin --no-verify` inside the agent's own hook, flagging a
-credential before it is written or committed. Setup and behavior are documented
-in [`docs/hooks.md`](docs/hooks.md).
+Use `pleno-dlp protect` to check staged additions, or install an
+[offline hook](docs/hooks.md) for Git, Claude Code, or Cursor. The hooks
+check for potential secrets without contacting providers.
 
 ```sh
+pleno-dlp hooks install git
 pleno-dlp hooks install claude-code
 pleno-dlp hooks install cursor
 ```
 
 ## Crash reports (opt-in)
 
-Crash reports are off by default. A crash is always spooled locally and
-redacted (paths, emails, IPs, URLs, tokens, and any secret a built-in
-detector matches); it is uploaded only after `pleno-dlp telemetry enable`.
-`pleno-dlp feedback "…"` sends a short redacted message and ignores the
-opt-in; both paths are locally rate-limited. See
-[docs/telemetry.md](docs/telemetry.md) for the exact fields and how to
-inspect, send, or point reports at your own relay.
+The CLI stores redacted crash reports locally. Uploads are off unless you
+run `pleno-dlp telemetry enable`. See [crash reports](docs/telemetry.md)
+to inspect a report or configure your own relay.
 
 ## Feedback
 
 `pleno-dlp feedback [message]` (or `--stdin`) sends a redacted message to the
-maintainers. Every sent report is spooled locally first, and the confirmation
-prompt reads `/dev/tty`, so a piped message can still be confirmed
-interactively. See [docs/feedback.md](docs/feedback.md).
+maintainers independently of crash reporting. The CLI saves a local copy
+and asks for confirmation unless you pass `--yes`. See [feedback](docs/feedback.md).
 
 ## License
 

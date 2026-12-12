@@ -1,7 +1,7 @@
 {
   "name": "pleno-dlp",
   "version": "0.0.0-dev",
-  "description": "Embeddable pleno-dlp secret scanner: scan, verify and revoke secrets from Node.js",
+  "description": "Scan files and buffers for secrets with Pleno DLP in Node.js. Prioritize findings by severity and verify or revoke supported credentials.",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/plenoai/pleno-dlp/blob/main/docs/library.md",
   "repository": { "type": "git", "url": "git+https://github.com/plenoai/pleno-dlp.git", "directory": "bindings/node" },

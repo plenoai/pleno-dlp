@@ -1,17 +1,21 @@
 # Blast-radius mapping
 
-Blast-radius mapping resolves a confirmed credential into the identity it
-authenticates as, the permissions it holds, and the resources it can reach.
-It answers three triage questions: who is this credential, what can it reach,
-and which permissions make it urgent.
+For a supported credential, an access map can identify the account,
+permissions, and resources exposed by a leak. For example, a GitHub token
+may grant write access to several repositories beyond the one where it
+appeared. The detail available depends on the provider and credential.
+An access map shows potential access, not whether anyone used it.
 
 Mapping performs additional authenticated requests against the provider. Run
 it only against accounts you are authorized to inspect.
 
 ## Usage
 
-During a scan, `--blast-radius` maps every verified finding from a supported
-detector. The result is attached to the finding:
+During a scan, `--blast-radius` requests a map only for verified credentials
+with a supported mapper. It does not apply to PII. To limit the report
+to credentials with audited provider confirmation, use
+[`--only-provider-confirmed`](output-and-gating.md#verification-verdicts).
+The scan attaches the result to the finding:
 
 | `extra_data` key | Meaning |
 |---|---|

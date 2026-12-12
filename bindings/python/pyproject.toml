@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pleno-dlp"
 dynamic = ["version"]
-description = "Embeddable pleno-dlp secret scanner: scan, verify and revoke secrets from Python"
+description = "Scan files and buffers for secrets with Pleno DLP in Python. Prioritize findings by severity and verify or revoke supported credentials."
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.9"

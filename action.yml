@@ -1,10 +1,8 @@
-name: pleno-dlp scan
+name: Pleno DLP scan
 description: >-
-  Scan a checked-out repo with pleno-dlp (600+ secret detectors + PII
-  detection) and emit a SARIF report for github/codeql-action/upload-sarif.
-  Downloads the pinned GoReleaser release binary for the runner's OS/arch
-  and cosign-verifies checksums.txt (Sigstore keyless) plus the archive
-  checksum before executing anything.
+  Scan checked-out files for secrets, set a severity threshold, and write
+  a SARIF report. To include PII, configure a compatible engine. The action
+  verifies the signed checksums and release archive on an Arm64 runner.
 author: plenoai
 branding:
   icon: shield
@@ -17,10 +15,8 @@ inputs:
     default: "."
   version:
     description: >-
-      pleno-dlp release tag to install, e.g. "v0.59.0". Defaults to this
-      action's own tag ref, so the action revision and the binary it runs
-      are always the same signed release. Required when invoked via a
-      local/branch ref (e.g. `uses: ./`) where no tag is resolvable.
+      Release tag to install. Defaults to the action's ref. Set this input
+      to a release tag when using a branch, commit SHA, or local checkout.
     required: false
     default: ""
   args:
@@ -33,8 +29,9 @@ inputs:
     default: pleno-dlp-results.sarif
   fail-on:
     description: >-
-      Minimum severity that fails the step: any|info|low|medium|high|critical
-      (default high: audit-first — see `pleno-dlp scan --help`).
+      Minimum severity that fails the step: any, info, low, medium, high,
+      or critical. The default is high. Lower-severity findings still
+      appear in the report.
     required: false
     default: high
 

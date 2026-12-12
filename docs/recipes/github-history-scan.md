@@ -1,24 +1,24 @@
 # GitHub full-history scanning
 
-The GitHub connector scans the **full commit history** of every enumerated
-repository. There is a single scan mode.
+Use the GitHub connector to investigate a key or customer record that no
+longer appears in the working tree. The first scan walks the reachable Git
+history of each selected repository. Schedule [incremental rescans](#incremental-rescans)
+to check later commits without repeating the entire walk. Enable a
+[PII engine](../pii-detection.md) to include personal data.
 
 ## How it works
 
-For each cold or changed repository the connector performs a single complete
-mirror clone over git smart-HTTP and then walks **every commit reachable from
-branches, tags, and GitHub pull-request head/merge refs** locally. Unchanged
-incremental repositories use the lightweight ref check described below.
+For each new or changed repository, the connector creates a complete mirror
+clone over Git smart HTTP. It walks commits reachable from branches, tags,
+and GitHub pull request head and merge refs locally. Incremental scans use
+a lightweight ref check for unchanged repositories.
 Pseudo refs such as replace, notes, stash, and bisect refs are not history
 roots. The mirror is self-contained: clone
 credentials are not persisted and the subsequent walk performs no lazy network
-fetch. The default text-history path streams one bounded, context-cancellable
-native `git log --patch` process, diffing each commit against its first parent
-and emitting added text per changed file and commit. This avoids decoding and
-diffing every tree in Go and keeps throughput stable as the history grows. A
-pure-Go path remains available when native Git is absent and for opt-in
-metadata or artifact modes. Text added to files over 1 MiB is split into
-bounded 1 MiB chunks with overlap.
+fetch. The text scan compares each commit with its first parent and scans
+added text by file and commit. It splits large additions into overlapping
+chunks of up to 1 MiB. A Go implementation is available when native Git is
+absent and for optional metadata or artifact scans.
 
 Complete clones preserve offline coverage. Large text blobs remain scannable;
 the binary artifact ceiling is not a text-size limit. Histories containing large
@@ -46,8 +46,9 @@ pleno-dlp scan github --repo acme/widget
 pleno-dlp scan github --org acme
 ```
 
-REST is
-used only for repository enumeration and, optionally, the comments surface.
+The connector uses REST to enumerate repositories and retrieve optional
+content such as comments and issues. It reads commit history from the clone,
+not through a REST request for each commit.
 
 Coverage: HEAD plus `refs/heads/`, `refs/remotes/`, commit-targeting
 `refs/tags/`, and numeric `refs/pull/<number>/{head,merge}` refs. Tags that peel
@@ -122,9 +123,9 @@ distinguishable through structured source degradation.
 
 ## Repository scope
 
-Organisation scans preserve the historical full scope by default: forks and
-archived repositories are included, member-owned repositories are not. Scope
-can be made explicit with repeatable owner/name globs:
+Organization scans include forks and archived repositories by default, but
+not repositories owned by individual members. Use repeatable owner/name
+globs to refine the scope:
 
 ```sh
 pleno-dlp scan github --org acme \
@@ -134,7 +135,7 @@ pleno-dlp scan github --org acme \
 ```
 
 Include globs form an allowlist (no include glob means all); exclude globs win.
-Member expansion enumerates each visible organisation member's owned
+Member expansion enumerates each visible organization member's owned
 repositories and deduplicates repositories already returned by the org. Fork,
 archived, glob, and duplicate exclusions are reported separately in completion
 statistics. Filtering happens before source units are scheduled, so excluded
@@ -179,7 +180,7 @@ residual bounds.
 history walk. `0` is unbounded. Clone time is excluded, so a slow network clone
 does not consume the walk budget. A timed-out repository is reported as
 degraded coverage, retains its previous checkpoint, and does not prevent the
-organisation scan from continuing with the next repository.
+organization scan from continuing with the next repository.
 
 ```sh
 pleno-dlp scan github --org acme \
@@ -246,14 +247,26 @@ as a local filesystem path, which the clone supports directly).
 
 ## Incremental rescans
 
-With `--incremental` (state file set via `--incremental-state`, default
-`.pleno-dlp-incremental.json`), the connector persists per-repo incremental
-state recording each ref's head
-sha. A rerun seeds the walk's stop-set from those heads so only commits added
-since the last scan are emitted (a commit reachable from a previously recorded
-head is never re-emitted, even across branches). Legacy tree-mode state written
-by pre-removal builds is ignored once (one full rescan), then replaced with
-history state.
+Run this command on a schedule with the same state file and a unique report
+path for each run. In CI, persist the state file between jobs and store the
+reports separately. Set `RUN_ID` to the job's unique identifier.
+
+```sh
+pleno-dlp scan github --repo acme/widget --include-comments \
+  --incremental --incremental-state widget-state.json \
+  --format json > "widget-$RUN_ID.json"
+```
+
+A key absent from a later incremental report may simply be in an unchanged
+commit. Check the original finding and the provider's response before
+closing an investigation. A [baseline](../baseline.md) suppresses accepted
+findings; it does not control which commits the connector reads.
+
+With `--incremental`, the connector stores the head SHA for each ref in
+`--incremental-state` (default `.pleno-dlp-incremental.json`). On the next
+run, the walk stops at those heads and skips previously reachable commits,
+even across branches. The first scan with legacy tree-mode state performs a
+full rescan and replaces the old state.
 
 The state also records the repo's `pushed_at` and the exact advertised
 `refs/pull/<number>/{head,merge}` snapshot observed by the completed clone.

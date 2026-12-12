@@ -1,8 +1,14 @@
-# Embeddable library API
+# Embed Pleno DLP in an application
 
-pleno-dlp is a CLI first, but its scanner is also available as a library for
-Go, Python, and Node.js. All three languages share one contract, defined by
-the Go package [`pkg/dlp`](../pkg/dlp/dlp.go).
+Use [`pkg/dlp`](../pkg/dlp/dlp.go) to scan buffers and files for secrets
+from Go. The Python and Node.js bindings share the same contract. Use a
+finding's severity to prioritize review and its verdict and assurance to
+assess the evidence. For repeated scans, record the source revision with
+the redacted findings so you can trace changes later.
+
+The library does not start a PII engine. Use the [CLI](pii-detection.md)
+to scan for PII alongside secrets, or add the [Pleno DLP recognizer](../integrations/presidio/README.md)
+to an existing Presidio pipeline.
 
 ## Stability
 
@@ -32,10 +38,12 @@ Its major component changes only on a breaking change to the surfaces above.
 
 ## Safety defaults
 
-The library keeps the CLI's safety rules:
+Library scans differ from CLI scans in one important respect: verification
+is **off** by default in the library.
 
-- **Scans are offline.** No candidate leaves the process unless the caller
-  sets `Verify`.
+- **Scans are offline by default.** Setting `Verify` allows supported
+  detectors to send candidate credentials to providers. This does not enable
+  raw output.
 - **Findings are redacted.** `Finding.Raw` and `Finding.RawV2` stay empty
   unless the caller sets `IncludeRaw`. `Finding.Redacted` never contains the
   complete secret.
@@ -43,8 +51,8 @@ The library keeps the CLI's safety rules:
   (`not_confirmed`) unless exactly one of `Confirm` or `DryRun` is set.
   `DryRun` checks the detector name and capability without a provider call.
   The library does not read `PLENO_DLP_ALLOW_REVOKE`; that gate belongs to
-  the CLI (see [revoke-support.md](revoke-support.md)). Embedding programs
-  own their own authorization policy.
+  the CLI (see [revocation requirements](revoke-support.md)). Applications
+  must enforce their own authorization policy and keep their own audit log.
 
 ## Go
 
@@ -57,7 +65,8 @@ for _, f := range findings {
 }
 ```
 
-Importing `pkg/dlp` registers the full built-in detector set.
+Importing `pkg/dlp` registers the built-in detectors. Use `dlp.Detectors()`
+to check `CanVerify` and `CanRevoke` before requesting those operations.
 
 ## Python
 

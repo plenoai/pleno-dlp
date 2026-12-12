@@ -1,8 +1,14 @@
 # Output and gating
 
-`pleno-dlp` can emit human-readable tables, JSON, JSON Lines, SARIF, or a
-self-contained HTML report, and can fail
-the process when findings reach a chosen severity threshold.
+Use severity to decide which findings should fail a build. Use the
+verification verdict and assurance level to understand the evidence for a
+credential finding. A scan can also fail because of a coverage gap, even
+if no finding reaches your threshold.
+
+For repeated scans, keep the report, revision, and scan scope for each run.
+Compare `fingerprint` values across equivalent scans. A missing fingerprint
+in a diff or incremental report does not mean that an earlier exposure was
+resolved: the affected file may not have been scanned again.
 
 ## Output formats
 
@@ -12,14 +18,15 @@ pleno-dlp scan filesystem ./repo --format json
 pleno-dlp scan filesystem ./repo --format sarif
 pleno-dlp scan filesystem ./repo --format jsonl   # one JSON object per line
 pleno-dlp scan filesystem ./repo --format html > report.html
+pleno-dlp scan filesystem ./repo --format audit-html > audit.html
 pleno-dlp scan filesystem ./repo --format bson > findings.bson
 pleno-dlp scan filesystem ./repo --format toon    # compact, for LLM agents
 ```
 
-JSON output includes a stable `secret_hash` field computed as
-SHA-256 over the matched raw secret bytes. Pair-style detectors that
-carry a second secret half also emit `secret_hash_v2`. The raw secret
-value is not printed.
+JSON output includes `secret_hash`, the SHA-256 digest of the matched
+bytes. For a credential with a second component, a detector can also
+provide `secret_hash_v2`. Reports use redacted values, but paths, hashes,
+and other metadata may still be sensitive. Restrict access to reports.
 
 Each JSON record also carries `fingerprint` and `path`. `fingerprint`
 is the stable, secret-free key used by `pleno-dlp baseline` and
@@ -31,12 +38,15 @@ truncated stream stays parseable. `html` buffers redacted findings and
 writes one page with inline CSS/JS and no network references (a
 restrictive CSP blocks any fetch); duplicate findings are merged.
 
-`bson` writes the `json` record as one BSON document per finding,
-concatenated, which `mongoimport`/`mongorestore` and `bsondump` read
-directly. `toon` writes a `pleno-dlp.toon.v1` header and one tabular
+`audit-html` records the run ID, timing, source, verification policy,
+coverage gaps, and flag names alongside redacted findings. It documents
+one scan. The [revocation audit trail](audit-trail-schema.md) is a separate
+JSON Lines record of actions taken on credentials.
+
+`bson` writes a sequence of BSON documents, one per finding, with the same
+fields as `json`. `toon` writes a `pleno-dlp.toon.v1` header and one tabular
 `findings[N]{detector,severity,verdict,redacted,location,fingerprint}`
-array, which costs agents far fewer tokens than JSON; cells that contain
-delimiters or look like literals are JSON-quoted.
+array. Cells that contain delimiters or resemble literals use JSON quoting.
 
 ### Local report viewer
 
@@ -50,7 +60,7 @@ pleno-dlp view findings.json gitleaks.json -o merged.html
 ```
 
 Inputs are auto-detected: pleno-dlp `json`/`jsonl`, SARIF 2.1.0 (any
-producer), gitleaks JSON, and trufflehog JSON/JSONL. Findings dedup by
+producer), gitleaks JSON, and trufflehog JSON/JSONL. The viewer groups findings by
 `secret_hash` (gitleaks `Secret` and trufflehog `Raw` are hashed the same
 way) plus repository, commit, file, and line; without a hash, detector and
 redacted display are used. Raw secrets from third-party reports are
@@ -76,9 +86,10 @@ SARIF output is GitHub Code Scanning compatible:
 
 ## GitHub Action
 
-The two steps above are also available as a single composite action,
-[`plenoai/pleno-dlp`](https://github.com/plenoai/pleno-dlp/blob/main/action.yml),
-usable via `uses: plenoai/pleno-dlp@vX.Y.Z`:
+The [Pleno DLP action](../action.yml) downloads a signed release for an
+Arm64 runner, scans the checked-out files, and writes SARIF. A separate
+step uploads the report. The action does not scan Git history or enable
+PII detection by default.
 
 ```yaml
 name: pleno-dlp
@@ -90,7 +101,7 @@ permissions:
 
 jobs:
   scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
 
@@ -113,9 +124,9 @@ What the action does before running a scan:
    otherwise the action's own tag ref (`github.action_ref`).
 2. Downloads that release's archive for the runner's OS/arch, plus
    `checksums.txt` and `checksums.txt.sigstore.json`.
-3. `cosign verify-blob`s `checksums.txt` against the release workflow's
-   Sigstore keyless (OIDC) identity, then checks the archive's SHA-256
-   against the now-verified `checksums.txt`.
+3. Uses `cosign verify-blob` to check the signature on `checksums.txt`
+   against the release workflow's identity, then checks the archive's
+   SHA-256 digest against that file.
 4. Extracts the verified binary and runs
    `pleno-dlp scan filesystem <target> --format sarif --fail-on <fail-on>`.
 
@@ -124,20 +135,21 @@ Inputs: `target` (default `.`), `version` (default: this action's tag),
 `pleno-dlp-results.sarif`), `fail-on` (default `high`). Output:
 `sarif-file`, the path written.
 
-Marketplace publishing is deferred (a release-time human step); until
-then, reference the action by tag as shown above.
+See the [GitHub Actions recipe](recipes/github-actions.md) for diff scans.
 
 ## Verification verdicts
 
-A detector's `Verify` call yields one of three verdicts. It can confirm
-the secret is live (`verified`), get a rejection from the provider
-(`unverified`), or fail to complete because of a network error, provider
-5xx, or rate limit (`indeterminate`). Note that `unverified` is also the verdict
-when no verification was attempted at all: detectors without a `Verify`
-implementation (see docs/verify-coverage.md) and every finding under
-`--no-verify`. `unverified` therefore means "liveness not confirmed", not
-"provider confirmed dead". Every output format carries a `verdict` field
-alongside the legacy `verified` boolean (kept for backward compatibility).
+The CLI attempts verification by default for [supported credentials](verify-coverage.md).
+This can send candidate credentials to a provider. Only check credentials
+you have permission to verify. Read `verdict` rather than the older
+`verified` boolean to distinguish three outcomes:
+
+- `verified`: the detector's check passed. Look at assurance before
+  concluding that the provider authenticated the credential.
+- `unverified`: the check did not confirm the credential, or no check ran.
+  This includes PII and scans with `--no-verify`.
+- `indeterminate`: the detector reported an error, such as a timeout or
+  rate limit. The credential could still be active.
 
 Verification assurance is a separate, ordered signal describing how
 strongly the provider response supports a `verified` verdict:
@@ -168,12 +180,13 @@ fail closed without changing default scan behavior.
 |---|---|
 | Verified secret | Critical |
 | Indeterminate secret (verification attempt failed) | Critical |
-| Unverified named secret detector | High |
-| Generic high entropy / JWT / PEM unverified | Medium |
-| PII | Medium |
+| Unverified credential from a named provider | High |
+| Unverified high-entropy string, JWT, or PEM key | Medium |
+| Isolated PII finding | Medium |
 
-Indeterminate findings sit in the same Critical tier as verified ones
-because a failed verification attempt does not disprove liveness.
+These are defaults, not a measure of confidence. Some detectors override
+them. The CLI can raise [clusters of PII findings](pii-detection.md#interpret-pii-findings)
+to High or Critical before it evaluates the exit threshold.
 
 ## Exit-code gating
 
@@ -188,28 +201,19 @@ pleno-dlp scan filesystem ./repo --fail-on any
 `--fail-on` applies to every source kind, including `scan stdin`:
 
 ```sh
-git diff | pleno-dlp scan stdin --fail-on high
+git diff | pleno-dlp scan stdin --diff --fail-on high
 ```
 
-Stdin scans now exit 1 when an emitted finding meets the threshold
-(default `high`), and exit 0 for clean scans or findings below it.
-Findings are still written in the requested output format before exiting.
-Previously stdin always exited 0 regardless of `--fail-on`; scripts that
-consume its output must now handle a findings exit status as well.
+`--diff` scans only added lines and preserves their file paths and line
+numbers. Without it, `scan stdin` treats the entire diff as text, including
+removed lines and context.
 
-The default is `high`, which suits an audit-first rollout. A first scan of an unfamiliar repo
-routinely turns up noise — generic high-entropy strings, JWTs, PEM
-blocks, PII — that the severity table above already classifies as
-Medium. `high` still fails the build on every verified/indeterminate
-(Critical) finding and on named-secret detectors at their default High
-severity. Note that a few named detectors deliberately self-downgrade to
-Medium to avoid overstating confidence (SMTP, BasicAuth,
-SalesforceRefresh, encrypted PuTTY keys) — those fall below the `high`
-gate together with the generic-entropy/JWT/PEM/PII tier; use
-`--fail-on any` (or `medium`) to gate on them. Tighten
-with `--fail-on any` once the repo has an allowlist and a clean
-baseline; see [`docs/recipes/staged-rollout.md`](recipes/staged-rollout.md)
-for the recommended ratchet sequence.
+On a completed scan, exit code `1` means at least one unsuppressed finding
+reached the threshold; `0` means none did. The default, `high`, includes
+High and Critical findings. Use `medium` to include isolated PII or `any`
+to fail on every unsuppressed finding. [Coverage failures](#coverage-gating)
+take precedence. See [staged rollout](recipes/staged-rollout.md) for an
+example policy.
 
 Findings below the gate still print and count; the summary notes them:
 
@@ -275,14 +279,13 @@ pleno-dlp scan github --org acme --include-comments \
 A non-`unknown` `--verify-min-assurance` is mutually exclusive with
 `--no-verify`.
 
-`--no-verify` skips every detector's `Verify()` network round-trip, so
-the scan runs fully offline: every finding's verdict is `unverified`.
-It is mutually exclusive with `--only-verified`. This is what the
-`pleno-dlp hooks install` agent hooks use (see
-[`docs/hooks.md`](hooks.md)), but it applies to any scan kind:
+`--no-verify` skips credential verification and marks findings `unverified`.
+It does not disable network access for remote sources, model downloads,
+or webhooks. This is the setting used by the [offline hooks](hooks.md).
+It is mutually exclusive with `--only-verified`.
 
 ```sh
-pleno-dlp scan stdin --no-verify --quiet --format json < diff.txt
+pleno-dlp scan stdin --diff --no-verify --quiet --format json < diff.txt
 ```
 
 GitHub scans accept either a PAT / installation token through `--token`
@@ -336,6 +339,10 @@ Each failure has a severity:
 Coverage failure takes precedence over the finding-severity exit gate.
 
 ## Incremental source scans
+
+Reuse the same state file across scheduled runs. It tracks what the source
+has already scanned, not which findings you have accepted. Use a
+[baseline](baseline.md) for accepted findings and keep reports separately.
 
 `scan github --incremental --incremental-state <file>` stores the overall
 resource fingerprint plus namespaced state for repository history, wikis,

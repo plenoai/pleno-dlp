@@ -1,8 +1,10 @@
-# Verify coverage audit
+# Credential verification coverage
 
-This page classifies each registered detector as verifier-backed or
-unverified-by-design. The machine block is parsed by
-`pkg/detectors/verifycoverage_test.go`.
+Run `pleno-dlp detectors list --verify-status` to see which detectors can
+check credentials. A detector's ability to verify a credential is distinct
+from the [verdict and assurance](output-and-gating.md#verification-verdicts)
+for a specific finding. PII detectors never verify credentials or identities.
+`pkg/detectors/verifycoverage_test.go` checks the machine-readable block below.
 
 Counts are pinned in the machine block. Total = 723: 721 secret
 detectors, `PIIAnonymize`, and `PIIOpenAIPF`. The retired regex PII
@@ -25,19 +27,16 @@ feeds (README and website) and the drift test that enforces it.
 | `JWT`, `PrivateKeyPEM`, `GenericHighEntropy`            | Critical  | Medium     |
 | `PIIAnonymize`, `PIIOpenAIPF`                           | (n/a)     | Medium     |
 
-A handful of providers (`Bitwarden`, `Helcim`, `AzureAD`, `CloudflareR2`,
-…) override their unverified severity to Critical at the detector level.
-Those are not enumerated here, since `DefaultSeverity` applies only
-when a detector leaves severity unset. Per-detector overrides usually
-raise it; the one lowering exception is `SalesforceRefresh` (see the
-class (b) table).
+An indeterminate verdict defaults to Critical because a failed check does
+not rule out a live credential. Individual detectors can override the
+default in either direction. The CLI can also raise the severity of
+[clusters of PII findings](pii-detection.md#interpret-pii-findings).
 
 ## (a) Verify implemented — 643 detectors
 
-Detector type satisfies `detectors.Verifier`. The detector calls the
-upstream provider and returns `(true, nil)` on success, `(false, nil)`
-when the credential is rejected, and `(false, err)` only for transport
-errors.
+These detectors implement `detectors.Verifier`. A successful check returns
+`(true, nil)`. A rejection or skipped check returns `(false, nil)`. A
+reported error returns `(false, err)` and yields an indeterminate verdict.
 
 Some entries in this column implement `Verify` but return
 `(false, nil)` until an `apiBase` override is supplied (per-tenant or

@@ -1,14 +1,14 @@
 # Published counts: definitions and single source of truth
 
-Two runtime counts get quoted repeatedly across README.md, website/index.html,
-and docs/verify-coverage.md: pleno-dlp's detector count and source count.
-This page defines exactly what each one counts and where it comes from.
+Pleno DLP publishes two counts: registered detector types and sources
+available through the CLI. Neither number measures how many credentials
+a scan can verify or how many distinct kinds of personal data it can find.
 `pkg/detectors/counts_test.go` and
 `cmd/pleno-dlp/cmd/sources_sync_test.go` enforce the claims below against
 the registries — including the "Current value" lines on this page itself.
 Both run under plain `go test ./...`, so CI fails on any drift automatically.
 
-## 1. pleno-dlp detector types — runtime-derived
+## 1. Registered detector types
 
 **What is counted:** the number of `detectors.Detector` values returned
 by `detectors.All()` once every provider package is blank-imported
@@ -21,9 +21,11 @@ It includes both secret detectors and the two PII detector types
 infrastructure packages under `pkg/detectors/` (`all`, `contextextract`,
 `custom`, `verifycoverage`), which are not registered detector types.
 
-Sub-split: of that total, the ones satisfying `detectors.Verifier`
-("verified" / live-verification-capable) vs. the rest
-("unverified-by-design", see docs/verify-coverage.md's class-b list).
+The label `verified` in the count below means that a detector implements
+`detectors.Verifier`. It does not imply a provider confirmed a particular
+finding. See [verification coverage](verify-coverage.md) for exceptions and
+[verification assurance](output-and-gating.md#verification-verdicts) for how
+to interpret individual results.
 
 Run `scripts/sync-detector-counts.sh` to rewrite every quoted count
 from the registry after adding, removing, or reclassifying a detector.
@@ -31,8 +33,8 @@ from the registry after adding, removing, or reclassifying a detector.
 **Current value:** 723 total (643 verified, 80 unverified-by-design).
 
 **Where it's quoted:** README.md ("N built-in detector types"),
-website/index.html (meta description, og:description, hero line, and the
-"02 verify" step), and docs/verify-coverage.md (the prose total, the
+website/index.html (source coverage and verification capability), and
+docs/verify-coverage.md (the prose total, the
 (a)/(b) section headings, and the machine block).
 
 **When this legitimately changes:** every time a detector is added or
@@ -40,7 +42,7 @@ removed. The test will fail on the very next `go test ./...` until every
 quoted location above is updated in the same PR — that's the intended
 gate, not a bug.
 
-## 2. pleno-dlp source count — runtime-derived
+## 2. Sources available through the CLI
 
 **What is counted:** entries in `pkg/sources/catalog.All()` — the union
 of the core-source registry (`sources.Register`) and the SaaS-connector
@@ -58,7 +60,7 @@ cross-checks the public website and README claims.
 
 **Current value:** 32 wired sources.
 
-**Where it's quoted:** website/index.html (hero line).
+**Where it's quoted:** website/index.html (source coverage).
 
 **When this legitimately changes:** when a source or connector
 subcommand ships or is removed; update `plannedSources` and this page in
