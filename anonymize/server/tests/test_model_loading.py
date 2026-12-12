@@ -6,6 +6,8 @@ Dockerfile switched from `COPY packages/models/` to HF wheel install (PR #23,
 4 weeks earlier). The bug stayed latent until cache eviction.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import call, patch
 
 import pytest
@@ -18,7 +20,9 @@ def uninitialized_app(monkeypatch):
 
     for name in ("_nlp_ja", "_nlp_en", "_analyzer", "_anonymizer"):
         monkeypatch.setattr(app, name, None)
-    return app
+    app._cached_analyze.cache_clear()
+    yield app
+    app._cached_analyze.cache_clear()
 
 
 def test_init_presidio_uses_shared_policy_and_allows_missing_en(uninitialized_app):
@@ -48,6 +52,35 @@ def test_init_presidio_requires_ja(uninitialized_app):
 
     load.assert_called_once_with("pleno_anonymize_ja")
     assert uninitialized_app._analyzer is None
+
+
+def test_parallel_cache_misses_match_serial_analysis(uninitialized_app, monkeypatch):
+    app = uninitialized_app
+    japanese = spacy.blank("ja")
+    with patch("spacy.load", side_effect=[japanese, OSError("missing en")]):
+        app._init_presidio()
+
+    def analyze(text):
+        return app._cached_analyze(text, "ja", ("PHONE_NUMBER",))
+
+    texts = [
+        "本日の連絡先。" * 100 + f"電話：090-1234-{index:04d}" for index in range(8)
+    ]
+    expected = [analyze(text) for text in texts]
+    assert all(expected)
+    app._cached_analyze.cache_clear()
+    make_doc = japanese.make_doc
+    concurrent = Barrier(4, timeout=5)
+
+    def concurrent_make_doc(text):
+        concurrent.wait()
+        doc = make_doc(text)
+        concurrent.wait()
+        return doc
+
+    monkeypatch.setattr(japanese, "make_doc", concurrent_make_doc)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(analyze, texts)) == expected
 
 
 def test_init_presidio_loads_real_ja_model(uninitialized_app):

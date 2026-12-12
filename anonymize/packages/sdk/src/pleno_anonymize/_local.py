@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from functools import lru_cache
+from threading import Lock
 from typing import TYPE_CHECKING
 
 from ._engine import Finding, RedactResult
@@ -15,6 +16,8 @@ logger = logging.getLogger("pleno_anonymize")
 if TYPE_CHECKING:
     import spacy
     from presidio_analyzer.context_aware_enhancers import ContextAwareEnhancer
+    from spacy.lang.ja import JapaneseTokenizer
+    from spacy.tokens import Doc
 
 # Labels emitted by the bundled NER wheels (pleno_anonymize_ja / _en).
 # Presidio's default SpacyRecognizer only surfaces OntoNotes-style entities
@@ -30,15 +33,47 @@ PLENO_NER_LABELS: tuple[str, ...] = (
 )
 
 
+class _LockedJapaneseTokenizer:
+    """SudachiPy cannot borrow one tokenizer concurrently. Keep inference outside the lock."""
+
+    def __init__(self, tokenizer: JapaneseTokenizer) -> None:
+        self._tokenizer = tokenizer
+        self._lock = Lock()
+
+    def __call__(self, text: str) -> Doc:
+        with self._lock:
+            return self._tokenizer(text)
+
+    def pipe(self, texts: Iterable[str], **kwargs) -> Iterator[Doc]:
+        for text in texts:
+            yield self(text)
+
+    def __getattr__(self, name: str):
+        return getattr(self._tokenizer, name)
+
+    def __reduce__(self):
+        return type(self), (self._tokenizer,)
+
+
+def _protect_tokenizer(nlp: spacy.Language) -> spacy.Language:
+    if nlp.lang == "ja":
+        from spacy.lang.ja import JapaneseTokenizer
+
+        if isinstance(nlp.tokenizer, JapaneseTokenizer):
+            nlp.tokenizer = _LockedJapaneseTokenizer(nlp.tokenizer)
+    return nlp
+
+
 def load_ner_model(model_name: str) -> spacy.Language:
     """Skip serialized vocab only for Japanese wheels verified without static vectors."""
     import spacy
 
+    options = {}
     if model_name == "pleno_anonymize_ja":
         version = spacy.util.get_package_version(model_name)
         if version in {"0.2.0", "0.3.0"}:
-            return spacy.load(model_name, exclude=["vocab"])
-    return spacy.load(model_name)
+            options["exclude"] = ["vocab"]
+    return _protect_tokenizer(spacy.load(model_name, **options))
 
 
 def pleno_ner_model_configuration():
@@ -115,6 +150,7 @@ class LocalEngine:
         self._languages = tuple(languages)
         self._auto_download = auto_download
         self._context_aware_enhancer = context_aware_enhancer
+        self._init_lock = Lock()
         self._analyzer = None
         self._anonymizer = None
 
@@ -184,14 +220,18 @@ class LocalEngine:
 
     def _get_analyzer(self):
         if self._analyzer is None:
-            self._analyzer = self._build_analyzer()
+            with self._init_lock:
+                if self._analyzer is None:
+                    self._analyzer = self._build_analyzer()
         return self._analyzer
 
     def _get_anonymizer(self):
         if self._anonymizer is None:
-            from presidio_anonymizer import AnonymizerEngine
+            with self._init_lock:
+                if self._anonymizer is None:
+                    from presidio_anonymizer import AnonymizerEngine
 
-            self._anonymizer = AnonymizerEngine()
+                    self._anonymizer = AnonymizerEngine()
         return self._anonymizer
 
     def _build_analyzer(self):
@@ -232,7 +272,7 @@ class LocalEngine:
                         model_name,
                         raw,
                     )
-                    models[raw] = spacy.blank(raw)
+                    models[raw] = _protect_tokenizer(spacy.blank(raw))
                     continue
             models[raw] = load_ner_model(model_name)
 
