@@ -11,12 +11,15 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/internal/negcache"
 )
 
 type Supervisor struct {
 	cfg Config
 
-	hc *http.Client
+	hc    *http.Client
+	cache *negcache.Cache
 
 	mu      sync.Mutex
 	cmd     *exec.Cmd
@@ -44,7 +47,8 @@ func New(cfg Config) (*Supervisor, error) {
 		cfg.RequestTimeout = 10 * time.Second
 	}
 	return &Supervisor{
-		cfg: cfg,
+		cfg:   cfg,
+		cache: negcache.New(cfg.CacheNegatives),
 		hc: &http.Client{
 			Timeout: cfg.RequestTimeout,
 		},
@@ -121,7 +125,9 @@ func (s *Supervisor) Analyze(ctx context.Context, text, language string) ([]Find
 	if language == "" {
 		language = s.cfg.Language
 	}
-	return analyzeOnce(ctx, hc, baseURL, text, language)
+	return negcache.Analyze(ctx, s.cache, text, language, func() ([]Finding, error) {
+		return analyzeOnce(ctx, hc, baseURL, text, language)
+	})
 }
 
 func (s *Supervisor) Stop() error {

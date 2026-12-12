@@ -37,8 +37,10 @@ Wired into `make runpod-train-ja` / `make runpod-train-en` (see Makefile).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -78,6 +80,13 @@ LANGUAGE_DEFAULTS: dict[str, dict[str, Any]] = {
         "remote_output_dir": "output/en",
         "local_output_dir": "output/en/model-best",
         "pip_packages": ["spacy"],
+    },
+    "bilingual": {
+        "train_config": "configs/train_cnn.cfg",
+        "data_dir": "output/bilingual/corpus/fit",
+        "remote_output_dir": "output/bilingual",
+        "local_output_dir": "output/bilingual/model-best",
+        "pip_packages": ["spacy[ja]==3.8.16", "sudachipy==0.6.11", "sudachidict-core==20260116"],
     },
 }
 
@@ -334,21 +343,31 @@ def build_plan(args: argparse.Namespace) -> TrainingPlan:
     )
 
     config_name = Path(train_config).name
-    data_name = Path(data_dir).name
+    uploads = [train_config, data_dir]
+    remote_data = Path(data_dir).name + "/"
+    if args.language == "bilingual":
+        uploads = [train_config, f"{data_dir}/train.spacy", f"{data_dir}/dev.spacy"]
+        remote_data = ""
+        setup_cmd = shlex.join([args.python_bin, "-m", "pip", "install", *pip_packages])
+    else:
+        setup_cmd = " && ".join(f"pip install {pkg}" for pkg in pip_packages) if pip_packages else None
     train_cmd = (
         f"cd {args.remote_workdir} && {args.python_bin} -m spacy train {config_name} "
         f"--output {remote_output_dir} "
-        f"--paths.train {data_name}/train.spacy "
-        f"--paths.dev {data_name}/dev.spacy"
+        f"--paths.train {remote_data}train.spacy "
+        f"--paths.dev {remote_data}dev.spacy"
     )
+    if args.language == "bilingual":
+        train_cmd += (
+            " --components.tok2vec.model.width 96 --components.tok2vec.model.depth 3"
+            " --components.tok2vec.model.embed_size 1500"
+        )
     if args.compute_type == "GPU" and args.gpu_id is not None:
         train_cmd += f" --gpu-id {args.gpu_id}"
 
-    setup_cmd = " && ".join(f"pip install {pkg}" for pkg in pip_packages) if pip_packages else None
-
     return TrainingPlan(
         pod_spec=pod_spec,
-        uploads=[train_config, data_dir],
+        uploads=uploads,
         remote_workdir=args.remote_workdir,
         remote_setup_command=setup_cmd,
         remote_train_command=train_cmd,
@@ -389,6 +408,17 @@ def run_training(plan: TrainingPlan, api_key: str, api_base_url: str) -> int:
         client.delete_pod(pod_id)
 
 
+def validate_bilingual_inputs(plan: TrainingPlan) -> None:
+    config, train, dev = map(Path, plan.uploads)
+    report = json.loads((train.parent.parent / "report.json").read_text(encoding="utf-8"))
+    if not config.is_file() or report.get("source") != "pleno-synthetic-bilingual-v1":
+        raise ValueError("missing config or unrecognized bilingual corpus")
+    for data in (train, dev):
+        digest = hashlib.sha256(data.read_bytes()).hexdigest()
+        if digest != report["sha256"].get(data.name):
+            raise ValueError(f"{data.name} does not match the synthetic corpus report")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
     plan = build_plan(args)
@@ -402,6 +432,12 @@ def main(argv: list[str] | None = None) -> int:
         print("error: RUNPOD_API_KEY is not set (env var or --api-key)", file=sys.stderr)
         return 1
 
+    if args.language == "bilingual":
+        try:
+            validate_bilingual_inputs(plan)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"error: {error}; run make prepare-bilingual", file=sys.stderr)
+            return 1
     return run_training(plan, api_key=api_key, api_base_url=args.api_base_url)
 
 

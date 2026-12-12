@@ -53,6 +53,29 @@ it retrieves the singleton Supervisor via the package-level handle
 (`SetDefault` / `Default`) wired by the engine entrypoint when
 `--pii-engine=anonymize`.
 
+### Language selection
+
+`--pii-engine-language=auto` (the default) selects a language for each
+chunk before calling `/api/analyze`. Omitting the language on the wire
+would select the server's Japanese default even for English text.
+
+- Han, hiragana, or katakana without Latin letters: one `ja` request.
+- Latin letters without Japanese script: one `en` request.
+- Neither script (for example, a phone number): one `ja` request.
+- Both scripts: two sequential requests, `ja` then `en`, each with the
+  **entire original chunk**. This preserves context and character offsets;
+  it is not a single multilingual model pass. Each request has its own
+  HTTP timeout and shares the scan's cancellation context.
+
+Explicit `ja` and `en` always select one request. For mixed text the
+client keeps the highest score for each `(entity_type, start, end)` and
+retains distinct labels, repeated occurrences, and overlapping spans.
+If one request fails but the other finds PII, the client returns those
+findings and logs `failed_language=ja` or `failed_language=en` without
+the input text. A successful request with no matches is not a failure;
+findings do not carry language metadata. If a request fails and no
+findings are available, the client returns an error, not a clean scan.
+
 ## Detector half (`pkg/detectors/anonymize`)
 
 Implements `detectors.Detector` — Keywords / FromData / Type — and is

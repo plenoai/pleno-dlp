@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/internal/negcache"
 )
 
 type observedContext struct {
@@ -87,6 +89,19 @@ func TestNew_EmptyModelPath(t *testing.T) {
 	}
 }
 
+func TestAnalyzeClosedBeforeCacheLookup(t *testing.T) {
+	engine := &Engine{cache: negcache.New(true)}
+	_, err := negcache.Analyze(t.Context(), engine.cache, "plain", "", func() ([]Finding, error) {
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Analyze(t.Context(), "plain"); !errors.Is(err, ErrClosed) {
+		t.Fatalf("cached text after close: %v, want ErrClosed", err)
+	}
+}
+
 func TestAnalyze_CancelledWhileWaitingForLock(t *testing.T) {
 	base, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -150,7 +165,7 @@ func TestEngine_Integration(t *testing.T) {
 	if path == "" {
 		t.Skip("set PLENO_OPF_GGUF to a privacy-filter GGUF to run the native inference integration test")
 	}
-	eng, err := New(Config{ModelPath: path, Device: os.Getenv("PLENO_OPF_DEVICE")})
+	eng, err := New(Config{ModelPath: path, Device: os.Getenv("PLENO_OPF_DEVICE"), CacheNegatives: true})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

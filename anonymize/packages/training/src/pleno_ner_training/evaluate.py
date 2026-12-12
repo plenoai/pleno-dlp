@@ -50,6 +50,13 @@ RECALL_MINIMUMS: dict[str, dict[str, float]] = {
     },
 }
 
+for thresholds in (ACCEPTANCE_CRITERIA, RECALL_MINIMUMS):
+    thresholds["mixed"] = {
+        label: max(thresholds["ja"].get(label, 0), thresholds["en"].get(label, 0))
+        for label in dict.fromkeys([*thresholds["ja"], *thresholds["en"]])
+    }
+OVERALL_F1_THRESHOLD["mixed"] = max(OVERALL_F1_THRESHOLD.values())
+
 
 def load_test_docs(nlp: spacy.Language, path: Path) -> list:
     """DocBin からテストドキュメントを読み込む."""

@@ -1,6 +1,6 @@
 .PHONY: generate convert train train-cnn evaluate benchmark-external benchmark-huggingface package clean \
        generate-en augment-en convert-en train-en train-en-cnn evaluate-en benchmark-external-en package-en all-en \
-       runpod-train-ja runpod-train-en \
+       runpod-train-ja runpod-train-en prepare-bilingual runpod-train-bilingual evaluate-bilingual \
        benchmark-v02-generate benchmark-v02-generate-en benchmark-v02-evaluate benchmark-v02-evaluate-en \
        benchmark-v03-generate benchmark-v03-generate-en benchmark-v03-evaluate benchmark-v03-evaluate-en \
        benchmark-v04-generate benchmark-v04-generate-en benchmark-v04-evaluate benchmark-v04-evaluate-en \
@@ -229,6 +229,15 @@ runpod-train-en:
 		--remote-output-dir $(OUTPUT_DIR)/en \
 		--local-output-dir $(OUTPUT_DIR)/en/model-best \
 		$(RUNPOD_DRY_RUN_FLAG)
+
+prepare-bilingual:
+	uv run --frozen python -m pleno_ner_training.prepare_bilingual
+
+runpod-train-bilingual:
+	uv run --frozen python scripts/runpod_train.py --language bilingual $(RUNPOD_DRY_RUN_FLAG)
+
+evaluate-bilingual:
+	uv run --frozen python -m pleno_ner_training.evaluate_bilingual
 
 evaluate-en:
 	uv run python -m pleno_ner_training.evaluate \

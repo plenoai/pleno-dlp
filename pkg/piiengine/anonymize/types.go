@@ -26,6 +26,8 @@ type Config struct {
 	// Language is the default language passed to /api/analyze.
 	Language string
 
+	CacheNegatives bool
+
 	// Stderr optionally receives child stderr.
 	Stderr io.Writer
 }

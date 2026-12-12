@@ -194,20 +194,23 @@ TEMPLATES = [
 ]
 
 
+def generate_docs(count: int, seed: int) -> list[dict]:
+    random.seed(seed)
+    Faker.seed(seed)
+    f = Faker("ja_JP")
+
+    fns = [t for t, _ in TEMPLATES]
+    weights = [w for _, w in TEMPLATES]
+    return [random.choices(fns, weights=weights, k=1)[0](f) for _ in range(count)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--count", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--output", required=True)
     args = ap.parse_args()
-
-    random.seed(args.seed)
-    Faker.seed(args.seed)
-    f = Faker("ja_JP")
-
-    fns = [t for t, _ in TEMPLATES]
-    weights = [w for _, w in TEMPLATES]
-    docs = [random.choices(fns, weights=weights, k=1)[0](f) for _ in range(args.count)]
+    docs = generate_docs(args.count, args.seed)
 
     n_ents = sum(len(d["entities"]) for d in docs)
     with open(args.output, "w", encoding="utf-8") as fh:
