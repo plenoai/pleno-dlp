@@ -185,6 +185,6 @@ func init() {
 	feedbackCmd.Flags().BoolVar(&feedbackOpts.stdin, "stdin", false, "read the feedback message from stdin instead of arguments")
 	feedbackCmd.Flags().BoolVarP(&feedbackOpts.yes, "yes", "y", false, "skip the interactive confirmation prompt and send immediately")
 	feedbackCmd.Flags().StringVar(&feedbackOpts.piiEngine, "pii-engine", "auto",
-		"PII engine for the extra redaction pass: 'auto' uses openai-pf-native in an opf_native build, else anonymize when uv is on PATH, else none; 'off', 'anonymize' or 'openai-pf-native' select one explicitly (a start failure is then fatal).")
+		"PII engine for the extra redaction pass: 'auto' uses openai-pf-native in an opf_native build, else anonymize when uv is on PATH, else none; 'off', 'builtin' (offline), 'anonymize' or 'openai-pf-native' select one explicitly (a start failure is then fatal).")
 	Root.AddCommand(feedbackCmd)
 }

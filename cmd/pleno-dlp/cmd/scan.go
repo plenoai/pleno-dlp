@@ -317,7 +317,7 @@ func init() {
 	scanCmd.PersistentFlags().StringVar(&scanOpts.cpuProfile, "cpu-profile", "", "write a Go CPU profile for the complete scan to this file (disabled by default)")
 
 	scanCmd.PersistentFlags().StringVar(&scanOpts.piiEngine, "pii-engine", "off",
-		"PII detection engine: 'off' disables PII detection; 'anonymize' spawns the pleno-anonymize HTTP server (requires uv + Python 3.12+); 'openai-pf-native' runs privacy-filter.cpp in-process and requires a binary built with the opf_native build tag. Mutually exclusive — choose one.")
+		"PII detection engine: 'off' disables PII detection; 'builtin' scans mixed Japanese and English offline in Go; 'anonymize' spawns the pleno-anonymize HTTP server (requires uv + Python 3.12+); 'openai-pf-native' runs privacy-filter.cpp in-process and requires a binary built with the opf_native build tag. Mutually exclusive — choose one.")
 	scanCmd.PersistentFlags().StringVar(&scanOpts.piiEngineCmd, "pii-engine-cmd",
 		"pleno-dlp pii-server --port {PORT}",
 		"argv to spawn the anonymize PII engine; the literal '{PORT}' is substituted with the chosen ephemeral loopback port. Defaults to 'pleno-dlp pii-server --port {PORT}'. 'pleno-dlp' as argv[0] is auto-resolved via os.Executable().")
@@ -581,7 +581,7 @@ func runScanCommon(cmd *cobra.Command, src sources.Source, cfg []byte, kind stri
 	// PII" downgrade below — otherwise a typo silently produces a
 	// secret-only scan the operator reads as a full DLP pass.
 	if !validPIIEngineMode(scanOpts.piiEngine) {
-		return fmt.Errorf("unknown --pii-engine %q (valid: off, anonymize, openai-pf-native)", scanOpts.piiEngine)
+		return unknownPIIEngine(scanOpts.piiEngine)
 	}
 	// openai-pf-native needs the opf_native build tag. Hard-fail as a config
 	// error here — a valid engine that this binary simply cannot provide —
@@ -758,7 +758,7 @@ func runScanCommon(cmd *cobra.Command, src sources.Source, cfg []byte, kind stri
 	// chunks against it. Spawn failure is downgraded to a single
 	// stderr warning + skip; we never abort the secret scan because
 	// the PII side-channel is unavailable.
-	if stopPII, err := startPIIEngine(ctx, cmd, cmd.ErrOrStderr()); err != nil {
+	if stopPII, err := startPIIEngine(ctx, cmd, cmd.ErrOrStderr(), dets); err != nil {
 		termsafe.Fprintf(cmd.ErrOrStderr(), "pii-engine: %v — continuing without PII detection\n", err)
 	} else if stopPII != nil {
 		defer stopPII()

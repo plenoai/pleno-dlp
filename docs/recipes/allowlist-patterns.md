@@ -36,8 +36,8 @@ tell if the entry is still valid; the loader accepts an empty
 
 Pleno DLP reports a suppression count on stderr. Audit exceptions with
 `--show-suppressed --format json` and inspect `suppressed_by`, `path`, and
-`detector`. The sample email rule matches only the `anonymize` engine.
-For the native PII engine, the detector name is `PIIOpenAIPF`.
+`detector`. The sample rule uses `PIIAnonymize`, the detector ID shared by
+`builtin` and `anonymize`. The `openai-pf-native` engine uses `PIIOpenAIPF`.
 
 Suppressed findings do not count toward `--fail-on`, even at Critical
 severity. Use a [fingerprint](../baseline.md#fingerprint) for a specific

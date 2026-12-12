@@ -71,6 +71,7 @@ engine pass that replaces each entity with `[PII:<type>]`:
 | `--pii-engine` | Behaviour |
 |---|---|
 | `auto` (default) | `openai-pf-native` in an `opf_native` build, else `anonymize` when `uv` is on `PATH`, else no engine pass; a start failure is a warning |
+| `builtin` | run the [built-in Japanese and English rules](pii-detection.md#builtin) locally, without a model download or server |
 | `anonymize`, `openai-pf-native` | that engine; a start failure aborts before anything is saved or sent |
 | `off` | patterns and detectors only |
 
