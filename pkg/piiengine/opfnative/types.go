@@ -18,6 +18,8 @@ type Config struct {
 	Device string
 	// Threshold is the per-entity score cutoff; <= 0 uses DefaultThreshold.
 	Threshold float64
+
+	CacheNegatives bool
 }
 
 // Finding is returned by the native classifier. BIOESTag is always "" — libpf resolves BIOES

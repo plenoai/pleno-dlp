@@ -28,8 +28,9 @@ func startOpenAIPFNative(ctx context.Context, _ *cobra.Command, stderr io.Writer
 		return nil, err
 	}
 	eng, err := opfnative.New(opfnative.Config{
-		ModelPath: path,
-		Device:    scanOpts.piiEngineDevice,
+		ModelPath:      path,
+		Device:         scanOpts.piiEngineDevice,
+		CacheNegatives: true,
 	})
 	if err != nil {
 		return nil, err

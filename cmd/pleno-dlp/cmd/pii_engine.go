@@ -91,6 +91,7 @@ func startAnonymize(ctx context.Context, cmd *cobra.Command, stderr io.Writer) (
 		ReadyTimeout:   scanOpts.piiEngineReady,
 		RequestTimeout: scanOpts.piiEngineRequest,
 		Language:       language,
+		CacheNegatives: true,
 		Stderr:         stderr,
 	})
 	if err != nil {

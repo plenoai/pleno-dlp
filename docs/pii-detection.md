@@ -59,6 +59,22 @@ make opf-native-build
 For `openai-pf-native`, `extra_data.start`/`extra_data.end` are UTF-8 byte
 offsets relative to the scanned chunk. `anonymize` does not emit offsets.
 
+## Repeated inputs
+
+Each CLI scan keeps up to 4,096 SHA-256 digests of inputs that returned no
+findings. A match on the exact text and effective language skips the HTTP
+request for `anonymize` or classification for `openai-pf-native`. A slot
+collision can cause another inference, never a match on a partial digest.
+The Go cache retains no text or findings and does not reuse errors or
+canceled calls. Positive inputs are analyzed at every location.
+
+Unique inputs pay the hashing cost. To measure the Go client with a mock
+HTTP transport (no network or model time), run:
+
+```sh
+go test ./pkg/piiengine/anonymize -run '^$' -bench '^BenchmarkAnalyzeNegativeCache$' -benchmem -cpu=1 -count=5
+```
+
 ## Runtime requirements
 
 The `anonymize` engine requires:

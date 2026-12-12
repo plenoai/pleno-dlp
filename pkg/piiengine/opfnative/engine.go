@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"unsafe"
+
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/internal/negcache"
 )
 
 // Engine holds a single pf_ctx. pf_classify's thread-safety on a shared
@@ -21,6 +23,7 @@ type Engine struct {
 	mu        sync.Mutex
 	ctx       *C.pf_ctx
 	threshold C.float
+	cache     *negcache.Cache
 }
 
 // New loads the GGUF at cfg.ModelPath via pf_load. The returned Engine owns
@@ -49,7 +52,11 @@ func New(cfg Config) (*Engine, error) {
 		// live ctx, so no message is retrievable here.
 		return nil, fmt.Errorf("%w: %s", ErrLoadFailed, cfg.ModelPath)
 	}
-	return &Engine{ctx: ctx, threshold: C.float(threshold)}, nil
+	return &Engine{
+		ctx:       ctx,
+		threshold: C.float(threshold),
+		cache:     negcache.New(cfg.CacheNegatives),
+	}, nil
 }
 
 // Analyze classifies text and returns one Finding per entity. Byte offsets
@@ -71,7 +78,12 @@ func (e *Engine) Analyze(ctx context.Context, text string) ([]Finding, error) {
 	if e.ctx == nil {
 		return nil, ErrClosed
 	}
+	return negcache.Analyze(ctx, e.cache, text, "", func() ([]Finding, error) {
+		return e.classify(text)
+	})
+}
 
+func (e *Engine) classify(text string) ([]Finding, error) {
 	ctext := C.CString(text)
 	defer C.free(unsafe.Pointer(ctext))
 
