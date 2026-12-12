@@ -14,8 +14,8 @@ compatibility, but are not listed because they are no longer
 registered. `AlibabaCloud` lost its China-hosted verifier and returns
 as a kingfisher catalog host verified through STS GetCallerIdentity
 (HMAC-SHA1 RPC signing, class a). See
-[`docs/counts.md`](counts.md) for the repo-wide definition this total
-feeds (README and website) and the drift test that enforces it.
+[`docs/counts.md`](counts.md) for the definition of the published total
+and the drift test that enforces it.
 
 ## Severity model recap
 
@@ -134,7 +134,7 @@ is one of:
 | NpmrcAuth               | secret   | registry host (npmjs.org, a private mirror, ...) is data-controlled and arbitrary |
 | OVHCloud                | secret   | HMAC signing required |
 | PHPConfigSecret         | secret   | offline config secret (PHP `define()`/variable-assignment), host not in chunk; no provider endpoint to verify against |
-| PIIAnonymize            | pii      | PII finding class — NER + regex via pleno-anonymize, no provider API to verify |
+| PIIAnonymize            | pii      | Local `builtin` rules or `anonymize` server findings; no provider API to verify |
 | PIIOpenAIPF             | pii      | PII finding class — MoE classifier (openai/privacy-filter), no provider-side verify path |
 | Pgpass                  | secret   | host is data-controlled and arbitrary (any Postgres instance a user configured); a live connection attempt would be a blind probe |
 | PingIdentity            | secret   | per-region host (`api.pingone.{com,eu,asia,ca}`) not in chunk |

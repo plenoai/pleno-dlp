@@ -6,19 +6,19 @@ PII with credential providers, and it does not modify the source data.
 
 ## Quick start
 
-For in-process detection, use the `pleno-dlp` executable from the
-`pleno-dlp-opf-native` release archive for Linux Arm64 or a
-[native build from source](#openai-pf-native). The standard Go build does
-not include this engine. The first run downloads model weights unless you
-provide a local model.
+The standard Go binary includes `builtin`. Use it to scan Japanese and
+English together without a model download, a server, or a separate runtime.
+These examples also disable online credential verification:
 
 ```sh
-pleno-dlp scan filesystem ./src --pii-engine=openai-pf-native --format json
+pleno-dlp scan filesystem ./src --no-verify --pii-engine=builtin
+printf '%s\n' '氏名: 山田 花子; Name: Alice Smith; alice@example.org' | \
+  pleno-dlp scan stdin --no-verify --pii-engine=builtin --format=json --fail-on critical
 ```
 
-With the standard build, use the [separate local server](#anonymize)
-instead. Check stderr for startup warnings: if an engine fails to start,
-the CLI can continue scanning for secrets **without PII detection**.
+The example finds two names and an email address. The rules rely on context
+for names and addresses. For open-ended prose, see the model-based
+[native build](#openai-pf-native) or the [local server](#anonymize).
 An empty report alone does not establish PII coverage.
 
 ## Interpret PII findings
@@ -41,10 +41,90 @@ audit: both filters exclude PII. See [output and gating](output-and-gating.md).
 
 ## Engine choices
 
+### `builtin`
+
+This engine processes mixed Japanese and English in one scan. It needs no
+separate runtime, downloads, subprocess, server, or network connection.
+The engine does not select a language or use `--pii-engine-language`.
+The rest of the CLI is unchanged: remote sources, credential verification,
+and configured alert destinations can still use the network.
+
+The built-in rules recognize:
+
+| `pii_kind` | Scope |
+|---|---|
+| `EMAIL_ADDRESS` | Common ASCII mailbox and dotted domain forms, including plus tags. |
+| `PHONE_NUMBER` | Common Japanese and North American formats, including `+81`, `+1`, and full-width digits. Compact numbers generally require a phone label, except for Japanese mobile/IP formats. |
+| `US_SSN` | Hyphenated SSNs or labeled compact/space-separated forms, excluding invalid area, group, and serial ranges. |
+| `JP_MY_NUMBER` | Twelve digits with a check digit, grouped in fours or introduced by a label such as `個人番号`. |
+| `CREDIT_CARD` | Common issuer prefixes and lengths, with a Luhn check. |
+| `PERSON`, `ADDRESS` | Contextual patterns such as `氏名:`, `住所は`, `Name:`, `My name is`, `Address:`, `I live at`, and a Japanese postal mark followed by an address. |
+
+These are heuristics. They can miss unlabelled prose, uncommon names or
+numbering formats, and address details such as building names. A valid check
+digit does not prove that a number was issued. The scores are rule weights,
+not measured probabilities. A clean scan does not prove that a file is free
+of personal information. Raw UTF-8 text is scanned directly. Encoded data
+is analyzed only when the scanner's existing decoders emit a variant; their
+printable-ASCII filter can skip encoded text with many Japanese characters.
+
+The scanner uses the existing `PIIAnonymize` detector ID. To scan only for
+these findings, combine `--pii-engine=builtin` with
+`--include-detectors=PIIAnonymize`. JSON `extra_data` and SARIF `properties`
+include `engine=builtin`, `finding_class=pii`, and `pii_kind`. The display
+value is fully masked. `extra_data.start` and `extra_data.end` are zero-based
+UTF-8 byte offsets in the analyzed variant, with an exclusive end. For a
+decoded variant, the top-level JSON offsets point to the **encoded** source
+bytes when available. Ordinary deduplication and suppression policies apply.
+
+Go callers can use `builtin.New().Analyze(ctx, text, "")` or
+`AnalyzeReader(ctx, readerAt, size)` from `pkg/piiengine/builtin`. Both
+return `[]piiengine.Finding` with the original matched `Text`; treat it as
+sensitive. The reader uses bounded overlapping windows, retaining the
+matches rather than the entire source. The result list grows with the
+number of matches.
+
+`pleno-dlp feedback --pii-engine=builtin` selects the same local analysis for
+its extra redaction pass. This does not change `feedback`'s `auto` selection
+or make the submission of a feedback report offline.
+
+#### Lower-impact scans on macOS
+
+For a scheduled scan where responsiveness matters more than completion
+time, run the same checks at background priority and collect garbage more
+frequently. This example is for a 30-core Mac Studio, not a universal default:
+
+```sh
+GOMAXPROCS=16 GOGC=35 taskpolicy -b pleno-dlp scan filesystem ./src \
+  --concurrency=16 --pii-engine=builtin --no-verify --format json \
+  --fail-on critical --fail-on-coverage any
+```
+
+To compare, omit `GOMAXPROCS=16 GOGC=35 taskpolicy -b` and `--concurrency=16`.
+Keep the input and exit thresholds identical. `--fail-on critical` changes
+the exit threshold, not which findings appear.
+
+| Input | Findings | Peak RSS (MiB) | Mean power (W) | Energy (mJ/file) | Elapsed (ms) |
+|---|---:|---:|---:|---:|---:|
+| 384 files, 32 MiB | 576 | 108.8 → 75.4 | 24.87 → 4.59 | 6.68 → 3.46 | 92 → 282 |
+| 1,536 files, 128 MiB | 2,304 | 265.0 → 110.8 | 30.38 → 7.63 | 6.44 → 3.18 | 314 → 648 |
+
+These are default → background results for the **same** Go binary on an
+M5 Ultra, not a comparison with an external model. Each workload contained
+equal numbers of Japanese, English and mixed-language synthetic files.
+Half contained a labeled name, a phone number and an email address. A
+separate audit matched the complete sets of JSON findings, positions and
+bytes scanned against the expected workload. After two warm-ups per profile,
+12 runs per profile alternated execution order. RSS and elapsed time are
+medians. Power is the macOS energy attributed to the scanner process
+(`ri_energy_nj`) divided by elapsed time, not whole-machine power. RSS
+comes from `wait4`. The smaller scan did **not** halve peak memory.
+
 ### `openai-pf-native`
 
 This engine runs the privacy-filter model in process through a statically
-linked GGML runtime. It requires the `opf_native` build tag. Selecting it
+linked GGML runtime. Use the `pleno-dlp-opf-native` Linux Arm64 release
+archive or build with the `opf_native` tag. Selecting it
 in a standard build stops the scan and prints instructions for obtaining
 a compatible binary.
 
@@ -92,7 +172,10 @@ The `anonymize` engine requires:
 - Python 3.12+
 - `git` when the engine source is a `git+...` checkout
 
-`openai-pf-native` requires none of these.
+Neither `builtin` nor `openai-pf-native` requires these tools. If the
+`anonymize` server does not become ready in time, the CLI warns on stderr
+and continues scanning for secrets **without PII detection**. It does not
+fall back to another engine.
 
 `--no-verify` disables credential checks. It does not prevent model or
 dependency downloads, requests to remote sources, or calls to the local
@@ -104,7 +187,7 @@ These flags live on `pleno-dlp scan`:
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--pii-engine` | `off` | `off`, `anonymize`, or `openai-pf-native` |
+| `--pii-engine` | `off` | `off`, `builtin`, `anonymize`, or `openai-pf-native` |
 | `--pii-engine-cmd` | engine-specific | command template used to spawn `anonymize` |
 | `--pii-engine-port` | `0` | auto-allocate a loopback port |
 | `--pii-engine-ready-timeout` | `0` | 60s for `anonymize` |

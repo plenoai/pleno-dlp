@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"time"
+
+	"github.com/plenoai/pleno-dlp/pkg/piiengine"
 )
 
 // Config tunes spawn and health behavior. Zero values are usable except Cmd.
@@ -30,16 +32,7 @@ type Config struct {
 	Stderr io.Writer
 }
 
-type Finding struct {
-	// EntityType is pleno-anonymize's entity label.
-	EntityType string `json:"entity_type"`
-	Start      int    `json:"start"`
-	End        int    `json:"end"`
-	// Score is the engine's confidence in [0, 1].
-	Score float64 `json:"score"`
-	// Text is the matched substring.
-	Text string `json:"text"`
-}
+type Finding = piiengine.Finding
 
 // analyzeRequest is the wire shape posted to /api/analyze.
 type analyzeRequest struct {

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -766,6 +767,7 @@ type streamFindingBatch struct {
 	variant        io.ReaderAt
 	variantSize    int64
 	findings       []Finding
+	hasBuiltinPII  bool
 	resolveFailed  bool
 	observationErr error
 }
@@ -773,6 +775,9 @@ type streamFindingBatch struct {
 func (b *streamFindingBatch) append(finding Finding) {
 	if b == nil {
 		return
+	}
+	if finding.Detector == detectors.PIIAnonymize && finding.Result.ExtraData["engine"] == "builtin" {
+		b.hasBuiltinPII = true
 	}
 	b.findings = append(b.findings, finding)
 }
@@ -831,6 +836,7 @@ func (b *streamFindingBatch) flush(ctx context.Context, e *Engine, c *sources.Ch
 	}
 	clear(b.findings)
 	b.findings = b.findings[:0]
+	b.hasBuiltinPII = false
 }
 
 func (c *streamMatchCache) match(ctx context.Context, raw []byte, hint streamRawHint) (streamMatch, error) {
@@ -2157,6 +2163,21 @@ func (e *Engine) runDetectorWindow(ctx context.Context, c *sources.Chunk, v deco
 				rb.decodedAt, rb.decodedOK = base.offset+int64(winStart+idx), true
 			}
 		}
+		if r.DetectorType == detectors.PIIAnonymize && !stream && c != nil && e.wantsFull[di] {
+			if start, end, ok := builtinPIISpan(r, int64(len(data))); ok && bytes.Equal(data[start:end], r.Raw) {
+				if v.Source == "" && len(data) == len(c.Data) && &data[0] == &c.Data[0] {
+					span = [2]int{start, end}
+				} else if v.Source != "" {
+					if lo, hi, mapped := decoder.SourceSpan(v.Source, c.Data, v.Offset+start, v.Offset+end); mapped && hi <= len(c.Data) {
+						span = [2]int{lo, hi}
+					}
+				}
+			}
+		}
+		if span[0] >= 0 {
+			e.emitDetectorResultAt(ctx, c, v, archivePath, di, stream, r, matchCache, rb, span)
+			continue
+		}
 		if ds, ok := decodedSourceSpan(ctx, d, c, v, stream, winStart, data, r.Raw); ok {
 			span = ds
 		} else if start := chunkMatchStart(ctx, d, c, v, stream, winStart, data, r.Raw); start >= 0 {
@@ -2164,6 +2185,15 @@ func (e *Engine) runDetectorWindow(ctx context.Context, c *sources.Chunk, v deco
 		}
 		e.emitDetectorResultAt(ctx, c, v, archivePath, di, stream, r, matchCache, rb, span)
 	}
+}
+
+func builtinPIISpan(result detectors.Result, size int64) (int, int, bool) {
+	if result.DetectorType != detectors.PIIAnonymize || result.ExtraData["engine"] != "builtin" || len(result.Raw) == 0 {
+		return 0, 0, false
+	}
+	start, startErr := strconv.Atoi(result.ExtraData["start"])
+	end, endErr := strconv.Atoi(result.ExtraData["end"])
+	return start, end, startErr == nil && endErr == nil && start >= 0 && end > start && int64(end) <= size && end-start == len(result.Raw)
 }
 
 // chunkMatchStart returns the absolute offset of raw in c.Data when the
@@ -2384,9 +2414,7 @@ func (e *Engine) emitDetectorResultAt(ctx context.Context, c *sources.Chunk, v d
 				InlineAllowed:  inlineAllowedAt(c.Data, o.start, o.start+len(r.Raw), e.inlineTokens...),
 			})
 		}
-		if decodedMatch {
-			// A decoded finding's Raw is absent from c.Data; attribute it to
-			// the diff line holding the encoded bytes.
+		if decodedMatch || matchStart >= 0 && d.Type() == detectors.PIIAnonymize && r.ExtraData["engine"] == "builtin" {
 			line := 1 + bytes.Count(c.Data[:matchStart], []byte{'\n'})
 			if loc, ok := c.SourceMetadata.Stdin.Locations[line]; ok && loc.Path != "" && loc.Line > 0 {
 				lc := *c

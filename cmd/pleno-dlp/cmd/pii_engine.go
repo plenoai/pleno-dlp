@@ -10,7 +10,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/plenoai/pleno-dlp/pkg/detectors"
+	piidetector "github.com/plenoai/pleno-dlp/pkg/detectors/anonymize"
+	"github.com/plenoai/pleno-dlp/pkg/piiengine"
 	"github.com/plenoai/pleno-dlp/pkg/piiengine/anonymize"
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/builtin"
 )
 
 // Per-engine defaults for --pii-engine-cmd.
@@ -33,27 +37,39 @@ var errNativeNotBuilt = errors.New("--pii-engine=openai-pf-native requires an op
 // scan while the operator believes PII detection is live.
 func validPIIEngineMode(mode string) bool {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
-	case "", "off", "anonymize", "openai-pf-native":
+	case "", "off", "builtin", "anonymize", "openai-pf-native":
 		return true
 	default:
 		return false
 	}
 }
 
-// startPIIEngine evaluates --pii-engine, starts the selected supervisor,
-// publishes it via SetDefault, and returns a stop function.
-func startPIIEngine(ctx context.Context, cmd *cobra.Command, stderr io.Writer) (stop func(), err error) {
+func unknownPIIEngine(mode string) error {
+	return fmt.Errorf("unknown --pii-engine %q (valid: off, builtin, anonymize, openai-pf-native)", mode)
+}
+
+func startPIIEngine(ctx context.Context, cmd *cobra.Command, stderr io.Writer, dets []detectors.Detector) (stop func(), err error) {
 	mode := strings.ToLower(strings.TrimSpace(scanOpts.piiEngine))
 	switch mode {
-	case "", "off":
-		anonymize.SetDefault(nil)
+	case "", "off", "builtin":
+		var analyzer piiengine.Analyzer
+		if mode == "builtin" {
+			analyzer = builtin.New()
+		} else {
+			mode = "off"
+		}
+		for index, detector := range dets {
+			if detector.Type() == detectors.PIIAnonymize {
+				dets[index] = piidetector.New(mode, analyzer)
+			}
+		}
 		return nil, nil
 	case "anonymize":
 		return startAnonymize(ctx, cmd, stderr)
 	case "openai-pf-native":
 		return startOpenAIPFNative(ctx, cmd, stderr)
 	default:
-		return nil, fmt.Errorf("unknown --pii-engine %q (valid: off, anonymize, openai-pf-native)", scanOpts.piiEngine)
+		return nil, unknownPIIEngine(scanOpts.piiEngine)
 	}
 }
 

@@ -23,15 +23,36 @@ const streamInlineRadius = 64 << 10
 // returns which findings were mapped; the rest keep the raw-lookup fallback.
 func (b *streamFindingBatch) resolveDecoded(ctx context.Context, e *Engine, c *sources.Chunk, cache *streamMatchCache) []bool {
 	mapped := make([]bool, len(b.findings))
-	if b.source == "" || b.variant == nil || cache == nil || cache.reader == nil {
+	if b.source == "" && !b.hasBuiltinPII || b.variant == nil || cache == nil || cache.reader == nil {
 		return mapped
 	}
-	idx := make([]int, 0, len(b.findings))
-	spans := make([][2]int64, 0, len(b.findings))
+	var idx []int
+	var spans [][2]int64
+	var check []byte
 	for i := range b.findings {
 		f := &b.findings[i]
 		raw := f.Result.Raw
 		if len(raw) == 0 {
+			continue
+		}
+		if start, end, ok := builtinPIISpan(f.Result, b.variantSize); ok {
+			if ctx.Err() != nil {
+				return mapped
+			}
+			if cap(check) < len(raw) {
+				check = make([]byte, len(raw))
+			}
+			if _, err := io.ReadFull(io.NewSectionReader(b.variant, int64(start), int64(len(raw))), check[:len(raw)]); err != nil {
+				e.recordStreamDecodedErr(ctx, c, err)
+				return mapped
+			}
+			if bytes.Equal(check[:len(raw)], raw) {
+				idx = append(idx, i)
+				spans = append(spans, [2]int64{int64(start), int64(end)})
+				continue
+			}
+		}
+		if b.source == "" {
 			continue
 		}
 		if !f.decodedOK {
@@ -53,14 +74,19 @@ func (b *streamFindingBatch) resolveDecoded(ctx context.Context, e *Engine, c *s
 	if len(idx) == 0 {
 		return mapped
 	}
-	src, ok, err := decoder.StreamSourceSpans(ctx, cache.reader, cache.size, b.source, spans)
-	if err != nil {
-		e.recordStreamDecodedErr(ctx, c, err)
-		return mapped
+	src := spans
+	var ok []bool
+	if b.source != "" {
+		var err error
+		src, ok, err = decoder.StreamSourceSpans(ctx, cache.reader, cache.size, b.source, spans)
+		if err != nil {
+			e.recordStreamDecodedErr(ctx, c, err)
+			return mapped
+		}
 	}
 	order := make([]int, 0, len(idx))
 	for j := range idx {
-		if ok[j] && src[j][1] <= cache.size {
+		if (b.source == "" || ok[j]) && src[j][1] <= cache.size {
 			order = append(order, j)
 		}
 	}

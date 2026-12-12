@@ -9,7 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/plenoai/pleno-dlp/pkg/piiengine"
 	"github.com/plenoai/pleno-dlp/pkg/piiengine/anonymize"
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/builtin"
 	"github.com/plenoai/pleno-dlp/pkg/telemetry/crash"
 )
 
@@ -35,10 +37,10 @@ func feedbackPIIEngineMode(flag string) (mode string, explicit bool, err error) 
 			return "anonymize", false, nil
 		}
 		return "off", false, nil
-	case "off", "anonymize", "openai-pf-native":
+	case "off", "builtin", "anonymize", "openai-pf-native":
 		return mode, true, nil
 	default:
-		return "", false, fmt.Errorf("unknown --pii-engine %q (valid: auto, off, anonymize, openai-pf-native)", flag)
+		return "", false, fmt.Errorf("unknown --pii-engine %q (valid: auto, off, builtin, anonymize, openai-pf-native)", flag)
 	}
 }
 
@@ -51,6 +53,11 @@ func startFeedbackPII(ctx context.Context, cmd *cobra.Command, stderr io.Writer,
 		return nil, nil, err
 	}
 	switch mode {
+	case "builtin":
+		engine := builtin.New()
+		return func(ctx context.Context, text string) ([]crash.PIIMatch, error) {
+			return analyzeFeedback(ctx, engine, text)
+		}, nil, nil
 	case "anonymize":
 		stop, err = startAnonymize(ctx, cmd, stderr)
 	case "openai-pf-native":
@@ -72,12 +79,16 @@ func defaultPIIPass(ctx context.Context, text string) ([]crash.PIIMatch, error) 
 		return out, err
 	}
 	if sup := anonymize.Default(); sup != nil {
-		fs, err := sup.Analyze(ctx, text, "")
-		out := make([]crash.PIIMatch, 0, len(fs))
-		for _, f := range fs {
-			out = append(out, crash.PIIMatch{Type: f.EntityType, Text: f.Text})
-		}
-		return out, err
+		return analyzeFeedback(ctx, sup, text)
 	}
 	return nil, nil
+}
+
+func analyzeFeedback(ctx context.Context, analyzer piiengine.Analyzer, text string) ([]crash.PIIMatch, error) {
+	findings, err := analyzer.Analyze(ctx, text, "")
+	out := make([]crash.PIIMatch, 0, len(findings))
+	for _, finding := range findings {
+		out = append(out, crash.PIIMatch{Type: finding.EntityType, Text: finding.Text})
+	}
+	return out, err
 }

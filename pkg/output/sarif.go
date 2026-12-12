@@ -178,6 +178,10 @@ func ruleDescriptor(id string) sarifRule {
 	if d, ok := ruleDescriptions[id]; ok {
 		r.ShortDescription = sarifMessage{Text: d}
 	}
+	if id == detectors.PIIAnonymize.String() || id == detectors.PIIOpenAIPF.String() {
+		r.DefaultConfiguration.Level = "warning"
+		r.Properties = &sarifRuleProperties{Tags: []string{"security", "pii"}}
+	}
 	return r
 }
 
@@ -261,7 +265,7 @@ var ruleDescriptions = map[string]string{
 	// no SARIF rule description is required. Decoders reading historical
 	// outputs that reference those names should fall back to a generic
 	// "deprecated PII detector" label.
-	detectors.PIIAnonymize.String():              "PII detected by the pleno-anonymize NER+regex engine (PERSON, EMAIL_ADDRESS, ADDRESS, PHONE_NUMBER, JP_MY_NUMBER, CREDIT_CARD, IBAN, US_SSN, …) — finding_class=pii, see properties.pii_kind for entity type",
+	detectors.PIIAnonymize.String():              "PII detected by the selected engine (builtin or anonymize) — finding_class=pii, see properties.engine and properties.pii_kind for engine and entity type",
 	detectors.PIIOpenAIPF.String():               "PII detected by the native openai/privacy-filter engine (PERSON, EMAIL_ADDRESS, PHONE_NUMBER, ADDRESS, URL, DATE, ACCOUNT_NUMBER, OPF_SECRET) — finding_class=pii, engine=openai-pf-native, see properties.pii_kind for entity type",
 	detectors.AWSSession.String():                "AWS temporary session credential triple (ASIA…) — unverified by design (region/audit unknown)",
 	detectors.AzureSAS.String():                  "Azure Storage SAS URL with embedded sig= signature",
