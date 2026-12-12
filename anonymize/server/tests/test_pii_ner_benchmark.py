@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tomllib
 from collections import defaultdict
+from itertools import permutations
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -21,6 +22,7 @@ from time import perf_counter_ns
 ROOT = Path(__file__).resolve().parents[3]
 CASES = {"short": (128, 1), "long": (16, 32)}
 LANGUAGES = ("ja", "en")
+MODES = ("default", "one", "pipe8")
 
 
 def install_models(directory):
@@ -73,7 +75,13 @@ def sample(lang, start, lines):
     return "\n".join(sentence(lang, start + line) for line in range(lines))
 
 
-def measure(directory, trial):
+def infer(pipeline, texts, mode):
+    if mode == "pipe8":
+        return list(pipeline.pipe(texts, batch_size=8))
+    return [pipeline(text) for text in texts]
+
+
+def measure(directory, trial, mode):
     sys.path.insert(0, directory)
     import spacy
     from threadpoolctl import threadpool_info
@@ -83,23 +91,22 @@ def measure(directory, trial):
         pipeline = spacy.load(f"pleno_anonymize_{lang}")
         for length, (count, lines) in CASES.items():
             base = (trial + 1) * 10000 + lines * 1000
-            for warmup in range(4):
-                pipeline(sample(lang, warmup * lines, lines))
-            elapsed = 0
-            spans = []
-            for index in range(count):
-                text = sample(lang, base + index * lines, lines)
-                start = perf_counter_ns()
-                document = pipeline(text)
-                elapsed += perf_counter_ns() - start
-                spans.append(
-                    [
-                        (ent.start_char, ent.end_char, ent.label_)
-                        for ent in document.ents
-                    ]
-                )
+            warmup = [sample(lang, index * lines, lines) for index in range(8)]
+            texts = [
+                sample(lang, base + index * lines, lines) for index in range(count)
+            ]
+            infer(pipeline, warmup, mode)
+            start = perf_counter_ns()
+            documents = infer(pipeline, texts, mode)
+            elapsed = perf_counter_ns() - start
+            spans = [
+                [(ent.start_char, ent.end_char, ent.label_) for ent in doc.ents]
+                for doc in documents
+            ]
+            del documents
             results[f"{lang}/{length}"] = (elapsed / count / 1e6, spans)
-    print(f"spaCy {spacy.__version__}, {threadpool_info()}", file=sys.stderr)
+    pools = [(pool["internal_api"], pool["num_threads"]) for pool in threadpool_info()]
+    print(f"spaCy {spacy.__version__} {mode}: {pools}", file=sys.stderr)
     print(json.dumps(results))
 
 
@@ -109,31 +116,31 @@ def compare(directory):
     env = os.environ.copy()
     for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "GOTO_NUM_THREADS"):
         env.pop(variable, None)
-    modes = {"default": env, "one": env | {"OPENBLAS_NUM_THREADS": "1"}}
-    for trial in range(4):
+    for trial, order in enumerate(permutations(MODES)):
         samples = {}
-        for mode in reversed(modes) if trial % 2 else modes:
+        for mode in order:
+            worker = env | {"OPENBLAS_NUM_THREADS": "1"} if mode == "one" else env
             output = subprocess.check_output(
-                [sys.executable, __file__, directory, str(trial)], env=modes[mode]
+                [sys.executable, __file__, directory, str(trial), mode], env=worker
             )
             samples[mode] = json.loads(output)
-        for case, (baseline, spans) in samples["default"].items():
-            tuned, candidate = samples["one"][case]
-            if not any(spans) or spans != candidate:
-                raise RuntimeError(
-                    f"{case}: empty or mismatched spans in trial {trial}"
-                )
-            timings[case].append((baseline, tuned))
+        for case, (_, spans) in samples["default"].items():
+            if not any(spans):
+                raise RuntimeError(f"{case}: no detections in trial {trial}")
+            for mode in MODES:
+                elapsed, candidate = samples[mode][case]
+                if spans != candidate:
+                    raise RuntimeError(f"{case} trial {trial}: {mode} span mismatch")
+                timings[case, mode].append(elapsed)
             totals[case] += sum(map(len, spans))
-            print(
-                f"{case} trial {trial}: {baseline:.3f} -> {tuned:.3f} ms/doc",
-                flush=True,
-            )
-    for case, pairs in timings.items():
-        baseline, tuned = map(median, zip(*pairs, strict=True))
+            values = [f"{mode}={samples[mode][case][0]:.3f}" for mode in MODES]
+            print(f"{case} trial {trial}: {' '.join(values)} ms/doc", flush=True)
+    for case, total in totals.items():
+        baseline, one, batch = (median(timings[case, mode]) for mode in MODES)
         print(
-            f"{case} median: {baseline:.3f} -> {tuned:.3f} ms/doc, "
-            f"{baseline / tuned:.3f}x, {totals[case]} identical spans"
+            f"{case} median ms/doc: default={baseline:.3f}, "
+            f"one={one:.3f} ({baseline / one:.3f}x), "
+            f"pipe8={batch:.3f} ({baseline / batch:.3f}x), {total} identical spans"
         )
 
 
@@ -161,4 +168,4 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         benchmark()
     else:
-        measure(sys.argv[1], int(sys.argv[2]))
+        measure(sys.argv[1], int(sys.argv[2]), sys.argv[3])
