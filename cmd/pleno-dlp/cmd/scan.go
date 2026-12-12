@@ -324,7 +324,7 @@ func init() {
 	scanCmd.PersistentFlags().IntVar(&scanOpts.piiEnginePort, "pii-engine-port", 0,
 		"loopback port for the anonymize PII engine (0 = auto-allocate).")
 	scanCmd.PersistentFlags().StringVar(&scanOpts.piiEngineLanguage, "pii-engine-language", "auto",
-		"language hint passed to the anonymize PII engine: 'ja', 'en', or 'auto'.")
+		"anonymize language: 'ja', 'en', or 'auto' (detect by script; mixed Japanese and Latin text runs twice, once per language).")
 	scanCmd.PersistentFlags().DurationVar(&scanOpts.piiEngineReady, "pii-engine-ready-timeout", 0,
 		"how long to wait for the anonymize engine's /ready endpoint before giving up and continuing without PII detection. 0 defaults to 60s.")
 	scanCmd.PersistentFlags().DurationVar(&scanOpts.piiEngineRequest, "pii-engine-request-timeout", 10*time.Second,
