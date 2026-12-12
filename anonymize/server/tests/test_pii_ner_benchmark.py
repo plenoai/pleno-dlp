@@ -1,8 +1,11 @@
 """Compare fresh spaCy processes on unique inputs using pii-server's wheel pins.
 
-From anonymize/: uv run --locked --no-dev --package pleno-anonymize-server \
-    python server/tests/test_pii_ner_benchmark.py
-Opt into the network benchmark in anonymize CI with [ner-bench] in the PR title.
+From anonymize/: PLENO_DLP_BENCH_NER=1 uv run --locked --package \
+    pleno-anonymize-server pytest -s server/tests/test_pii_ner_benchmark.py
+
+Compare default single-document inference, OPENBLAS_NUM_THREADS=1 and default
+threading with nlp.pipe(batch_size=8). Each trial uses new documents in all
+three modes. Timings are per-document costs, not HTTP or batch latencies.
 """
 
 import json
@@ -144,28 +147,18 @@ def compare(directory):
         )
 
 
-def benchmark():
-    print(platform.platform(), os.cpu_count(), "CPUs", flush=True)
-    with TemporaryDirectory() as directory:
+def test_pii_ner_benchmark(capsys):
+    import pytest
+
+    if os.getenv("PLENO_DLP_BENCH_NER") != "1":
+        pytest.skip("Opt-in benchmark downloads the CLI's pinned NER models")
+    with capsys.disabled(), TemporaryDirectory() as directory:
+        print(platform.platform(), os.cpu_count(), "CPUs", flush=True)
         install_models(directory)
         compare(directory)
 
 
-def test_pii_ner_benchmark(capsys):
-    import pytest
-
-    event = os.getenv("GITHUB_EVENT_PATH")
-    request = (
-        json.loads(Path(event).read_text()).get("pull_request", {}) if event else {}
-    )
-    if "[ner-bench]" not in request.get("title", ""):
-        pytest.skip("Opt-in benchmark downloads the CLI's pinned NER models")
-    with capsys.disabled():
-        benchmark()
-
-
 if __name__ == "__main__":
-    if len(sys.argv) == 1:
-        benchmark()
-    else:
-        measure(sys.argv[1], int(sys.argv[2]), sys.argv[3])
+    if len(sys.argv) != 4 or sys.argv[3] not in MODES:
+        raise SystemExit(__doc__)
+    measure(sys.argv[1], int(sys.argv[2]), sys.argv[3])
