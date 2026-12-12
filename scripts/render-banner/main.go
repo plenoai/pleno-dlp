@@ -246,15 +246,22 @@ func srgb(linear float64) uint8 {
 
 func main() {
 	preview := flag.String("preview", "", "write a single proof PNG instead of updating the two banners")
+	animation := flag.String("gif", "", "animate docs/assets/banner.png and write only the supplied GIF path")
 	samples := flag.Int("samples", 8, "supersampling per axis (1 to 8)")
 	flag.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Offline from the repository root: GOPROXY=off go run ./scripts/render-banner")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
-	if *samples < 1 || *samples > 8 || flag.NArg() != 0 {
+	if *samples < 1 || *samples > 8 || flag.NArg() != 0 || (*preview != "" && *animation != "") {
 		flag.Usage()
 		os.Exit(2)
+	}
+	if *animation != "" {
+		if err := writeGIF(*animation); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	frame := render(buildScene(), *samples)
 	bloom(frame)
