@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pleno DLP — 継続的なフォレンジックを支える、リスクに基づく個人情報とシークレットの検出</title>
-  <meta name="description" content="Pleno DLP は、個人情報やシークレットが含まれたコミットを Git の履歴から特定します。重大度をもとに対処の優先順位を決め、CI で新たな露出を検出できます。">
+  <title>Pleno DLP — 個人情報とシークレットの検出</title>
+  <meta name="description" content="個人情報や API キーの混入を Git 履歴から追跡します。リスクに応じて修正の優先順位を決められます。新しい変更は CI で検査できます。">
   <link rel="canonical" href="https://plenoai.com/pleno-dlp/ja/">
   <link rel="alternate" hreflang="en" href="https://plenoai.com/pleno-dlp/">
   <link rel="alternate" hreflang="ja" href="https://plenoai.com/pleno-dlp/ja/">
   <link rel="alternate" hreflang="x-default" href="https://plenoai.com/pleno-dlp/">
-  <meta property="og:title" content="Pleno DLP — 継続的なフォレンジックを支える、リスクに基づく個人情報とシークレットの検出">
-  <meta property="og:description" content="Pleno DLP は、個人情報やシークレットが含まれたコミットを Git の履歴から特定します。重大度をもとに対処の優先順位を決め、CI で新たな露出を検出できます。">
+  <meta property="og:title" content="Pleno DLP — 個人情報とシークレットの検出">
+  <meta property="og:description" content="個人情報や API キーの混入を Git 履歴から追跡します。リスクに応じて修正の優先順位を決められます。新しい変更は CI で検査できます。">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ja_JP">
   <meta property="og:locale:alternate" content="en_US">
@@ -36,11 +36,12 @@
   <a class="skip" href="#main">本文に移動</a>
   <header>
     <nav class="wrap" aria-label="メインメニュー">
-      <a class="brand" href="../"><svg aria-hidden="true"><use href="#layers"/></svg>Pleno DLP</a>
+      <a class="brand" href="./"><svg aria-hidden="true"><use href="#layers"/></svg>Pleno DLP</a>
       <div class="links">
-        <a href="#quick-start">使い方</a>
-        <a href="https://github.com/plenoai/pleno-dlp/blob/main/README.ja.md">ドキュメント</a>
-        <a href="https://github.com/plenoai/pleno-dlp" aria-label="GitHub">
+        <a class="nav-extra" href="#benchmarks">ベンチマーク</a>
+        <a class="nav-extra" href="https://github.com/plenoai/pleno-dlp/blob/main/README.ja.md">使い方</a>
+        <a class="conference" href="https://speakerdeck.com/hikaruegashira/policy-driven-pii-control-for-your-company" aria-label="OASec 2026 の発表資料">OASec 2026 <span aria-hidden="true">↗</span></a>
+        <a class="nav-extra" href="https://github.com/plenoai/pleno-dlp" aria-label="GitHub">
           <svg class="github" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.15c-3.22.7-3.9-1.36-3.9-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.11-.75.41-1.26.74-1.55-2.57-.3-5.27-1.29-5.27-5.72 0-1.27.45-2.3 1.19-3.11-.12-.3-.52-1.48.11-3.07 0 0 .97-.32 3.18 1.18a11.07 11.07 0 0 1 5.8 0c2.21-1.5 3.18-1.18 3.18-1.18.63 1.59.23 2.77.11 3.07.74.81 1.19 1.84 1.19 3.11 0 4.44-2.71 5.42-5.29 5.71.42.36.78 1.06.78 2.14v3.19c0 .31.21.67.8.55A11.5 11.5 0 0 0 12 .8Z"/></svg>
           <span>GitHub</span><svg class="icon external" aria-hidden="true"><use href="#external"/></svg>
         </a>
@@ -54,15 +55,11 @@
     <div class="stage">
       <div class="hero wrap">
         <div class="intro">
-          <a class="slides" href="https://speakerdeck.com/hikaruegashira/policy-driven-pii-control-for-your-company">
-            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 3h16M3.5 3v10h13V3M10 13v4m-3 0h6M7 9l2-2 2 2 2-2"/></svg>
-            OASec 2026 <span>発表資料</span><svg class="icon external" aria-hidden="true"><use href="#external"/></svg>
-          </a>
-          <h1><span><em>個人情報とシークレット</em>の</span><span>露出をたどり、</span><span>リスクを見極める。</span></h1>
-          <p>Git の履歴に残る API キーや個人情報を、コミット単位で特定。重大度で優先順位を決め、次の変更も CI で検査できます。</p>
+          <h1><span><em>個人情報とシークレット</em>の</span><span>混入を追跡</span></h1>
+          <p>Git 履歴から混入したコミットを特定し、リスクに応じて修正の優先順位を決められます。新しい変更は CI で検査できます。</p>
           <div class="actions">
-            <a class="primary" href="#quick-start">スキャンを試す <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-            <a href="https://github.com/plenoai/pleno-dlp/blob/main/README.ja.md">ドキュメント <svg class="icon external" aria-hidden="true"><use href="#external"/></svg></a>
+            <a class="primary" href="#benchmarks">ベンチマークを見る <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+            <a href="#quick-start">スキャンを試す</a>
           </div>
         </div>
         <div class="optics">
@@ -74,82 +71,134 @@
               <img src="../banner.gif" width="1440" height="480" alt="" fetchpriority="high">
             </picture>
           </div>
-          <span class="mark input" aria-hidden="true">01 / 検出</span>
-          <span class="mark output" aria-hidden="true">02 / リスク評価</span>
         </div>
       </div>
     </div>
-    <section class="wrap" id="quick-start" aria-labelledby="start-title">
-      <div>
-        <p class="eyebrow">クイックスタート</p>
-        <h2 id="start-title">手元でスキャンを試す</h2>
-        <p>Go で CLI をインストールするか、<a href="https://github.com/plenoai/pleno-dlp/releases/latest">署名付きバイナリ</a>をダウンロードします。サンプルの文章はそのまま、Git のコマンドはリポジトリ内で実行できます。</p>
-        <p>初期設定ではシークレットのみを検出します。<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/pii-detection.md">個人情報の検出</a>を有効にすると、内蔵ルールで日英混在の文章をローカル解析し、メールアドレスは書式から、氏名や住所は文脈から判別します。</p>
-      </div>
-      <fieldset class="console">
-        <legend class="visually-hidden">スキャン例を選択</legend>
-        <input class="visually-hidden" id="pii" type="radio" name="sample" aria-controls="pii-sample" checked>
-        <label for="pii">個人情報</label>
-        <input class="visually-hidden" id="history" type="radio" name="sample" aria-controls="history-sample">
-        <label for="history">Git 履歴</label>
-        <input class="visually-hidden" id="diff" type="radio" name="sample" aria-controls="diff-sample">
-        <label for="diff">ステージした差分</label>
-        <div class="install">
-          <p>Go でインストール</p>
-          <pre><code><b>go install</b> github.com/plenoai/pleno-dlp/cmd/pleno-dlp@latest</code></pre>
+    <section class="benchmarks wrap" id="benchmarks" aria-labelledby="benchmark-title">
+      <div class="benchmark-intro">
+        <div>
+          <h2 id="benchmark-title">ベンチマーク</h2>
+          <p>棒の長さは合成データでの F1 スコアです。文書ごとに検出の有無だけを採点します。種類や位置は問いません。</p>
         </div>
-        <div id="pii-sample" class="sample">
-          <p>日英混在の文章をスキャン</p>
-          <pre><code><b>printf</b> '%s\n' '氏名: 佐藤愛 / mo@pleno.test' |
-  <b>pleno-dlp</b> scan stdin --pii-engine builtin --no-verify --format json</code></pre>
-          <table>
-            <caption>検出結果の例（抜粋）</caption>
-            <thead><tr><th scope="col">pii_kind</th><th scope="col">redacted</th><th scope="col">severity</th></tr></thead>
+        <a href="benchmark/">測定方法と集計 <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+      </div>
+      <div class="charts">
+        <div class="chart">
+          <h3 id="secret-title">シークレットの検出</h3>
+          <p class="sample">120ファイル · 6形式 · オンライン検証なし</p>
+          <table aria-labelledby="secret-title">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">ツール</span></th>
+                <th scope="col" class="f1-score">F1
+                  <div class="chart-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+                </th>
+                <th scope="col">適合率</th>
+                <th scope="col">再現率</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><td>PERSON</td><td>***</td><td>medium</td></tr>
-              <tr><td>EMAIL_ADDRESS</td><td>***</td><td>medium</td></tr>
+              <tr data-result="kingfisher">
+                <th scope="row">Kingfisher</th>
+                <td class="f1-score">83.33%<meter min="0" max="100" value="83.33" aria-hidden="true"></meter></td>
+                <td>83.33%</td>
+                <td>83.33%</td>
+              </tr>
+              <tr data-result="pleno" class="pleno-result">
+                <th scope="row">Pleno DLP</th>
+                <td class="f1-score">80.82%<meter min="0" max="100" value="80.82" aria-hidden="true"></meter></td>
+                <td>68.60%</td>
+                <td>98.33%</td>
+              </tr>
+              <tr data-result="betterleaks">
+                <th scope="row">Betterleaks</th>
+                <td class="f1-score">78.43%<meter min="0" max="100" value="78.43" aria-hidden="true"></meter></td>
+                <td>64.52%</td>
+                <td>100.00%</td>
+              </tr>
+              <tr data-result="gitleaks">
+                <th scope="row">Gitleaks</th>
+                <td class="f1-score">68.49%<meter min="0" max="100" value="68.49" aria-hidden="true"></meter></td>
+                <td>58.14%</td>
+                <td>83.33%</td>
+              </tr>
+              <tr data-result="trufflehog">
+                <th scope="row">TruffleHog</th>
+                <td class="f1-score">66.67%<meter min="0" max="100" value="66.67" aria-hidden="true"></meter></td>
+                <td>100.00%</td>
+                <td>50.00%</td>
+              </tr>
             </tbody>
           </table>
         </div>
-        <div id="history-sample" class="sample">
-          <p>最大 200 件のコミットからシークレットを検出</p>
-          <pre><code><b>pleno-dlp</b> scan git --repo . --max-depth 200 --no-verify --format json</code></pre>
-          <p class="hint">ファイルから削除したキーも、過去のコミットには残っていることがあります。JSON レポートでコミットとファイルを確認できます。<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/recipes/github-history-scan.md">履歴のスキャン方法</a></p>
+        <div class="chart">
+          <h3 id="pii-title">個人情報の検出</h3>
+          <p class="sample">1,152文書 · 日本語・英語・日英混在</p>
+          <table aria-labelledby="pii-title">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">ツール</span></th>
+                <th scope="col" class="f1-score">F1
+                  <div class="chart-axis" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+                </th>
+                <th scope="col">適合率</th>
+                <th scope="col">再現率</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-result="opf">
+                <th scope="row">OpenAI Privacy Filter <small>GGUF Q8</small></th>
+                <td class="f1-score">88.45%<meter min="0" max="100" value="88.45" aria-hidden="true"></meter></td>
+                <td>96.32%</td>
+                <td>81.77%</td>
+              </tr>
+              <tr data-result="builtin" class="pleno-result">
+                <th scope="row">Pleno DLP <small>builtin</small></th>
+                <td class="f1-score">71.34%<meter min="0" max="100" value="71.34" aria-hidden="true"></meter></td>
+                <td>91.80%</td>
+                <td>58.33%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="takeaway">今回の文書では Privacy Filter のほうが見逃しも誤検出も少ない結果でした。Pleno DLP の内蔵ルールはモデルのダウンロードなしで使えます。</p>
         </div>
-        <div id="diff-sample" class="sample">
-          <p>ステージした変更の追加行からシークレットを検出</p>
-          <pre><code><b>git diff</b> --cached | <b>pleno-dlp</b> scan stdin --diff --no-verify</code></pre>
-          <p class="hint">追加行のみを検査し、変更後のファイル名と行番号を表示します。コミット前に毎回検査するには、<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/hooks.md">Git フックを設定</a>します。</p>
-        </div>
-      </fieldset>
-      <p class="notice">各例では <code>--no-verify</code> で認証情報のオンライン検証を無効にしています。指定しない場合は、検出した値をサービス提供元に送信することがあります。検証は許可を得た認証情報に限ってください。</p>
+      </div>
+    </section>
+    <section class="quick-start wrap" id="quick-start" aria-labelledby="start-title">
+      <div>
+        <h2 id="start-title">手元でスキャンを試す</h2>
+        <p>手元のファイルや Git の履歴を検査できます。</p>
+      </div>
+      <div class="quick-links">
+        <a href="https://github.com/plenoai/pleno-dlp/blob/main/README.ja.md#クイックスタート">インストールと実行手順 <svg class="icon external" aria-hidden="true"><use href="#external"/></svg></a>
+        <a href="https://github.com/plenoai/pleno-dlp/releases/latest">CLI をダウンロード <svg class="icon external" aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
     </section>
     <section class="wrap" aria-labelledby="report-title">
       <div>
-        <p class="eyebrow">継続的なフォレンジック</p>
         <h2 id="report-title">検出結果の読み方</h2>
-        <p>リビジョンごとにレポートを保存します。検査範囲をそろえて検出結果のフィンガープリントを比較すると、新たな露出を見分けられます。</p>
+        <p>同じ範囲をスキャンして結果を保存します。フィンガープリントを比較すると新たな露出が分かります。</p>
         <a class="guide" href="https://github.com/plenoai/pleno-dlp/blob/main/docs/output-and-gating.md">出力形式と CI の設定 <svg class="icon external" aria-hidden="true"><use href="#external"/></svg></a>
       </div>
       <dl>
         <div>
           <dt>検査範囲</dt>
-          <dd><a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/counts.md">検出対象と対応ソース</a>を確認します。検出結果がなくても、読み飛ばしたファイルや検査漏れを示す警告がないか確認してください。</dd>
+          <dd><a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/counts.md">検出対象と対応ソース</a>を確認できます。未検査のファイルや範囲は警告に表示されます。</dd>
         </div>
         <div>
           <dt>検証状況</dt>
-          <dd><a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/verify-coverage.md">検証に対応する検出器</a>でも、サービス提供元がアクセスを認めたかどうかは<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/output-and-gating.md#verification-verdicts">検証の確度</a>で判断します。個人情報を認証情報として検証することはありません。</dd>
+          <dd><a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/verify-coverage.md">検証に対応する検出器</a>を確認できます。サービス提供元がアクセスを認めたかは<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/output-and-gating.md#verification-verdicts">検証の確度</a>で分かります。個人情報は認証情報として検証しません。</dd>
         </div>
         <div>
           <dt>重大度</dt>
-          <dd>初期設定では、重大度が High または Critical の場合に終了コード <code>1</code> を返します。<code>--fail-on medium</code> を指定すると、Medium も対象になります。</dd>
+          <dd>初期設定では High か Critical を検出すると終了コード <code>1</code> を返します。<code>--fail-on medium</code> で Medium も対象にできます。</dd>
         </div>
       </dl>
     </section>
   </main>
   <footer>
     <div class="wrap">
-      <a class="brand" href="../"><svg aria-hidden="true"><use href="#layers"/></svg>Pleno DLP</a>
+      <a class="brand" href="./"><svg aria-hidden="true"><use href="#layers"/></svg>Pleno DLP</a>
       <a href="https://github.com/plenoai/pleno-dlp">GitHub</a>
       <a href="https://github.com/plenoai/pleno-dlp/releases">リリース</a>
       <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/recipes/README.md">CI 設定例</a>
