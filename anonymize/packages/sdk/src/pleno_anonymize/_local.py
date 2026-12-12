@@ -13,6 +13,7 @@ from ._models import Language, ensure, is_installed, model_for
 logger = logging.getLogger("pleno_anonymize")
 
 if TYPE_CHECKING:
+    import spacy
     from presidio_analyzer.context_aware_enhancers import ContextAwareEnhancer
 
 # Labels emitted by the bundled NER wheels (pleno_anonymize_ja / _en).
@@ -27,6 +28,17 @@ PLENO_NER_LABELS: tuple[str, ...] = (
     "DATE_OF_BIRTH",
     "BANK_ACCOUNT",
 )
+
+
+def load_ner_model(model_name: str) -> spacy.Language:
+    """Skip serialized vocab only for Japanese wheels verified without static vectors."""
+    import spacy
+
+    if model_name == "pleno_anonymize_ja":
+        version = spacy.util.get_package_version(model_name)
+        if version in {"0.2.0", "0.3.0"}:
+            return spacy.load(model_name, exclude=["vocab"])
+    return spacy.load(model_name)
 
 
 def pleno_ner_model_configuration():
@@ -222,7 +234,7 @@ class LocalEngine:
                     )
                     models[raw] = spacy.blank(raw)
                     continue
-            models[raw] = spacy.load(model_name)
+            models[raw] = load_ner_model(model_name)
 
         engine = _MultiLangSpacyNlpEngine(models)
         analyzer = AnalyzerEngine(

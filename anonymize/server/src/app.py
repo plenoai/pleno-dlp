@@ -67,8 +67,8 @@ def _init_presidio():
         ):  # double-checked: another thread may have won the race
             return
 
-        import spacy
         from pleno_anonymize._local import (
+            load_ner_model,
             pleno_ner_model_configuration,
             pleno_ner_recognizers,
         )
@@ -86,10 +86,10 @@ def _init_presidio():
 
         # Models are installed as Python packages from HF wheels (see Dockerfile);
         # resolve via spaCy entry_point lookup, not filesystem path.
-        nlp_ja = spacy.load("pleno_anonymize_ja")
+        nlp_ja = load_ner_model("pleno_anonymize_ja")
 
         try:
-            nlp_en = spacy.load("pleno_anonymize_en")
+            nlp_en = load_ner_model("pleno_anonymize_en")
         except OSError:
             nlp_en = None
 

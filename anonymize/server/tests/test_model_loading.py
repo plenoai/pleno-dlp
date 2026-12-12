@@ -6,25 +6,67 @@ Dockerfile switched from `COPY packages/models/` to HF wheel install (PR #23,
 4 weeks earlier). The bug stayed latent until cache eviction.
 """
 
+from unittest.mock import call, patch
+
 import pytest
+import spacy
 
 
-def test_init_presidio_loads_real_ja_model():
+@pytest.fixture
+def uninitialized_app(monkeypatch):
+    import src.app as app
+
+    for name in ("_nlp_ja", "_nlp_en", "_analyzer", "_anonymizer"):
+        monkeypatch.setattr(app, name, None)
+    return app
+
+
+def test_init_presidio_uses_shared_policy_and_allows_missing_en(uninitialized_app):
+    app = uninitialized_app
+    japanese = spacy.blank("ja")
+    with (
+        patch("spacy.util.get_package_version", return_value="0.2.0"),
+        patch("spacy.load", side_effect=[japanese, OSError("missing en")]) as load,
+    ):
+        app._init_presidio()
+
+    assert load.call_args_list == [
+        call("pleno_anonymize_ja", exclude=["vocab"]),
+        call("pleno_anonymize_en"),
+    ]
+    assert app._nlp_ja is japanese
+    assert app._nlp_en is None
+
+
+def test_init_presidio_requires_ja(uninitialized_app):
+    with (
+        patch("spacy.util.get_package_version", return_value=None),
+        patch("spacy.load", side_effect=OSError("missing ja")) as load,
+        pytest.raises(OSError, match="missing ja"),
+    ):
+        uninitialized_app._init_presidio()
+
+    load.assert_called_once_with("pleno_anonymize_ja")
+    assert uninitialized_app._analyzer is None
+
+
+def test_init_presidio_loads_real_ja_model(uninitialized_app):
     """`_init_presidio()` must succeed when pleno_anonymize_ja wheel is installed."""
     pytest.importorskip("pleno_anonymize_ja")
 
-    import src.app as app
-
-    # Reset module-level singletons so this test sees a clean init.
-    app._nlp_ja = None
-    app._nlp_en = None
-    app._analyzer = None
-    app._anonymizer = None
-
+    app = uninitialized_app
     app._init_presidio()
 
     assert app._analyzer is not None
     assert app._nlp_ja is not None
+
+    def spans(nlp):
+        doc = nlp("田中太郎さんの住所は東京都新宿区西新宿1丁目2番3号です。")
+        return [(ent.start_char, ent.end_char, ent.label_) for ent in doc.ents]
+
+    expected = spans(spacy.load("pleno_anonymize_ja"))
+    assert expected
+    assert spans(app._nlp_ja) == expected
 
 
 def test_app_does_not_resolve_models_by_filesystem_path():
