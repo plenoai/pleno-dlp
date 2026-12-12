@@ -467,8 +467,8 @@ func TestScan_StopsDispatchingAfterCancel(t *testing.T) {
 	src := &stubSource{chunks: []*sources.Chunk{
 		{Data: buf, SourceType: sources.SourceFilesystem},
 	}}
-	if _, err := eng.RunWithStats(ctx, src); err != nil {
-		t.Fatalf("run: %v", err)
+	if _, err := eng.RunWithStats(ctx, src); !errors.Is(err, context.Canceled) {
+		t.Fatalf("run: %v, want context cancellation", err)
 	}
 
 	after := det.afterFirst.Load()

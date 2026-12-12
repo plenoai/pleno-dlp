@@ -1,47 +1,27 @@
 # Placeholder filter (`IsPlaceholder`)
 
-Design rationale for `pkg/engine/placeholder.go`, which recognises well-known
-documentation / template literals so they don't get reported as leaked
-secrets.
+The placeholder filter suppresses documented example credentials and template
+values in secret findings. Findings classified as PII by the detector pass
+through to the configured suppression policy, including explicit inline
+pragmas and allowlist entries.
 
-Two independent matching strategies are combined, chosen per-marker by how
-safe a bare substring match is for that marker:
+Template markers must match the complete value after trimming surrounding
+whitespace. The filter recognizes these forms.
 
-1. **Template-scaffolding markers** (`templateSubstrings` —
-   `"your_token"`, `"your_key"`, `"your_secret"`, `"<token>"`, `"<secret>"`,
-   `"<key>"`) match anywhere in the value via `bytes.Contains`. These only
-   ever occur as deliberate scaffolding a human copy-pastes over
-   (`"Bearer <TOKEN>"`, `"sk_live_YOUR_SECRET_HERE"`) — a real secret
-   would never legitimately contain `"<token>"` or `"your_secret"` as a
-   substring, so `Contains` carries no over-suppression risk.
+- Bare credential markers such as `<TOKEN>` or `YOUR_KEY_HERE`, including
+  when preceded by `Bearer `. Variable substitutions such as `${YOUR_KEY}`
+  and `{{ YOUR_TOKEN }}` are also recognized.
+- The words `example`, `placeholder`, and `redacted` on their own, enclosed
+  in angle or square brackets, or followed by a credential label as in
+  `EXAMPLE_KEY` or `PLACEHOLDER_TOKEN`.
+- An uppercase `YOUR_…_HERE` marker preceded by lowercase letter groups
+  separated by underscores, as in `sk_live_YOUR_SECRET_HERE`.
 
-2. **Word markers** (`wordMarkers` — `"example"`, `"placeholder"`,
-   `"redacted"`) do NOT use `Contains`. A real credential can legitimately
-   contain `"example"` as a substring (a key scoped to example.com
-   infra, a generated password that happens to embed `"Example"`) — see
-   issue #290, where FileZillaXML's correctly-extracted
-   `"ExamplePas123"` was silently dropped by the old `Contains` check.
-   Instead a word marker only trips `IsPlaceholder` when it dominates
-   the value's shape: split the (lower-cased) value into runs of
-   alphanumeric characters ("words", delimited by any non-alnum byte
-   or the string boundary) and require the marker words to account
-   for a strict majority — more than half — of the total alnum byte
-   count. `"PLACEHOLDER"` (100% marker) and `"EXAMPLE_KEY"` (70% marker)
-   trip it; `"ExamplePas123"` (no word boundary around `"example"` at
-   all — it's a fragment of one continuous run) and `"Bearer REDACTED
-   here"` (marker is 44% of the alnum content) do not.
+The first two forms are case-insensitive. A value such as `Ferry<token>!42`
+or `PLACEHOLDER!7` remains reportable because its complete shape falls
+outside these forms.
 
-A small number of specific, publicly-documented literals (the AWS SDK
-docs' `AKIAIOSFODNN7EXAMPLE` access key id and its paired secret key) are
-exact-matched instead of relying on either heuristic above: `"EXAMPLE"`
-is a trailing fragment of one continuous alnum run there
-(`AKIAIOSFODNN7EXAMPLE`), so it does not qualify as a standalone word
-under rule 2, yet the literal is safe to always drop because it is a
-fixed, universally-repeated docs placeholder that cannot correspond to
-any real account.
-
-Runs of a single repeated character (`X{8,}`, `0{10,}`) and a short list of
-exact single-token placeholders (`dummy`, `test`, `foo`, `bar`, `password`,
-`changeme`) are unaffected by any of the above — they were already
-exact/structural matches, not substring matches, so they carried no
-over-suppression risk to begin with.
+The filter also matches exact literals case-insensitively, including `dummy`,
+`test`, `foo`, `bar`, `password`, `changeme`, and the canonical AWS SDK
+example credential pair. It recognizes runs of eight or more `X` characters
+(case-insensitive) or ten or more zeroes within secret values.

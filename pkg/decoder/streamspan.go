@@ -34,7 +34,8 @@ func StreamSourceSpans(ctx context.Context, input io.ReaderAt, size int64, sourc
 	switch source {
 	case "base64", "hex":
 		var scan [64 * 1024]byte
-		err = decodeStreamRuns(ctx, input, size, source == "base64", nil, scan[:], m.feed)
+		m.base64 = source == "base64"
+		err = decodeStreamRuns(ctx, input, size, m.base64, nil, scan[:], m.feed)
 		if errors.Is(err, errStopWalk) {
 			err = nil
 		}
@@ -70,6 +71,7 @@ type spanMapper struct {
 	next   int
 	active []int
 	open   int
+	base64 bool
 }
 
 func newSpanMapper(spans [][2]int64) *spanMapper {
@@ -101,7 +103,11 @@ func (m *spanMapper) feed(s segment64) bool {
 	decLen, srcLen := s.decEnd-s.dec, s.srcEnd-s.src
 	for m.next < len(m.q) && m.q[m.next].start < s.decEnd {
 		q := &m.q[m.next]
-		q.srcStart = s.src + max(q.start-s.dec, 0)*srcLen/decLen
+		if m.base64 {
+			q.srcStart = s.base64Start(q.start)
+		} else {
+			q.srcStart = s.src + max(q.start-s.dec, 0)*srcLen/decLen
+		}
 		q.started = true
 		m.active = append(m.active, m.next)
 		m.next++
@@ -110,8 +116,12 @@ func (m *spanMapper) feed(s segment64) bool {
 	for _, i := range m.active {
 		q := &m.q[i]
 		if s.dec < q.end {
-			off := min(q.end, s.decEnd) - s.dec
-			q.srcEnd = s.src + (off*srcLen+decLen-1)/decLen
+			if m.base64 {
+				q.srcEnd = s.base64End(q.end)
+			} else {
+				offset := min(q.end, s.decEnd) - s.dec
+				q.srcEnd = s.src + (offset*srcLen+decLen-1)/decLen
+			}
 			if q.end <= s.decEnd {
 				q.done = true
 				m.open--

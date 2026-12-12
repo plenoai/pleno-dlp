@@ -25,22 +25,16 @@
 package jwt
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/plenoai/pleno-dlp/pkg/detectors"
 )
-
-// Header always begins with "eyJ" because every JWT header JSON starts with
-// `{"` which base64url-encodes to "eyJ". Payload likewise.
-var jwtRe = sync.OnceValue(func() *detectors.Regexp {
-	return detectors.MustCompile(`\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b`)
-})
 
 // nowFunc is the time source for expiration checks. Overridable from tests
 // so we can pin "now" without leaking time mocks across the codebase.
@@ -50,22 +44,59 @@ type Scanner struct{}
 
 func (Scanner) Type() detectors.DetectorType { return detectors.JWT }
 
-func (Scanner) Keywords() []string { return []string{"eyJ"} }
-
-func (s Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.Result, error) {
-	matches := jwtRe().FindAll(data, -1)
-	if len(matches) == 0 {
-		return nil, nil
+func (Scanner) Keywords() []string {
+	return []string{
+		"eyJ", ".e3", ".ew", ".ey",
+		".CQ", ".CSA", ".CSB", ".CX", ".Cg", ".CiA", ".CiB", ".Cn",
+		".DQ", ".DSA", ".DSB", ".DX",
+		".IA", ".ICA", ".ICB", ".IH",
 	}
-	out := make([]detectors.Result, 0, len(matches))
+}
+
+func (Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.Result, error) {
+	input := string(data)
+	var out []detectors.Result
 	seen := map[string]struct{}{}
-	for _, m := range matches {
-		token := string(m)
+	for start := 0; start < len(input); {
+		headerStart := start
+		headerEnd := objectSegmentEnd(input, headerStart)
+		if headerEnd == headerStart {
+			start++
+			continue
+		}
+		start = headerEnd
+		if headerEnd == len(input) || input[headerEnd] != '.' {
+			continue
+		}
+		payloadStart := headerEnd + 1
+		payloadEnd := objectSegmentEnd(input, payloadStart)
+		if payloadEnd == len(input) || input[payloadEnd] != '.' {
+			continue
+		}
+		header, alg, headerOffset := decodeHeader(input[headerStart:headerEnd])
+		if header == nil {
+			continue
+		}
+		payload := decodeJSON(input[payloadStart:payloadEnd])
+		if payload == nil {
+			continue
+		}
+		signatureStart := payloadEnd + 1
+		signatureEnd := base64URLSegmentEnd(input, signatureStart)
+		signatureLen := signatureEnd - signatureStart
+		if signatureLen == 0 && !strings.EqualFold(alg, "none") {
+			continue
+		}
+		if signatureLen > 0 && signatureLen < base64.RawURLEncoding.EncodedLen(1) {
+			continue
+		}
+		start = signatureEnd
+		token := input[headerStart+headerOffset : signatureEnd]
 		if _, dup := seen[token]; dup {
 			continue
 		}
 		seen[token] = struct{}{}
-		extra, severity := analyseToken(token)
+		extra, severity := analyseToken(header, payload, alg)
 		// Verify is intentionally not implemented — without the signing
 		// secret/public key we can't check authenticity. Surface the JWT
 		// and the decoded claims so reviewers can triage.
@@ -81,36 +112,26 @@ func (s Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.R
 	return detectors.SafeResults(out), nil
 }
 
-// analyseToken decodes header+payload and returns the ExtraData map plus a
+// analyseToken returns the ExtraData map and a
 // severity override. Severity zero ("Unknown") means "let the engine apply
 // DefaultSeverity"; non-zero pins this finding's class explicitly.
 //
 // The override exists because severity for a JWT depends on contents the
 // engine cannot see: alg=none and expiry status are claim-derived signals
 // that the generic Medium default ignores.
-func analyseToken(token string) (map[string]string, detectors.Severity) {
-	out := map[string]string{}
-	parts := splitJWT(token)
-	if len(parts) != 3 {
-		return out, detectors.SeverityUnknown
-	}
-
+func analyseToken(header, payload map[string]any, alg string) (map[string]string, detectors.Severity) {
+	out := map[string]string{"alg": alg}
 	severity := detectors.SeverityUnknown
-	header := decodeJSON(parts[0])
-	payload := decodeJSON(parts[1])
 
 	// --- header --------------------------------------------------------
-	if alg, ok := stringClaim(header, "alg"); ok {
-		out["alg"] = alg
-		// alg=none means "no signature" — the verification routine on the
-		// receiving side accepts any payload. This is the canonical "JWT
-		// security" footgun (CVE-2015-9235 et al). Severity Critical
-		// regardless of expiry: even an expired alg=none token may be
-		// usable as proof-of-knowledge somewhere downstream.
-		if strings.EqualFold(alg, "none") {
-			out["jwt_alg_none"] = "true"
-			severity = detectors.SeverityCritical
-		}
+	// alg=none means "no signature" — the verification routine on the
+	// receiving side accepts any payload. This is the canonical "JWT
+	// security" footgun (CVE-2015-9235 et al). Severity Critical
+	// regardless of expiry: even an expired alg=none token may be
+	// usable as proof-of-knowledge somewhere downstream.
+	if strings.EqualFold(alg, "none") {
+		out["jwt_alg_none"] = "true"
+		severity = detectors.SeverityCritical
 	}
 	if typ, ok := stringClaim(header, "typ"); ok {
 		out["typ"] = typ
@@ -201,20 +222,136 @@ func classifyIssuer(iss string) string {
 // object. Returns nil on any failure — a malformed JWT segment must not
 // crash the scan.
 func decodeJSON(seg string) map[string]any {
-	raw, err := base64.RawURLEncoding.DecodeString(seg)
-	if err != nil {
-		// Tolerate padded variants — some encoders pad even though
-		// JWT spec forbids it.
-		raw, err = base64.URLEncoding.DecodeString(seg)
-		if err != nil {
-			return nil
-		}
-	}
-	var m map[string]any
-	if json.Unmarshal(raw, &m) != nil {
+	if !hasObjectPrefix(seg, true) {
 		return nil
 	}
-	return m
+	decoded := decodeSegment(seg)
+	if decoded == nil {
+		return nil
+	}
+	return unmarshalObject(decoded)
+}
+
+func decodeSegment(segment string) []byte {
+	encoding := base64.RawURLEncoding
+	remainder := len(segment) % 4
+	padded := strings.HasSuffix(segment, "=")
+	if padded && remainder != 0 || !padded && remainder == 1 {
+		return nil
+	}
+	if padded {
+		// Tolerate padded variants — some encoders pad even though
+		// JWT spec forbids it.
+		encoding = base64.URLEncoding
+	}
+	decoded, err := encoding.DecodeString(segment)
+	if err != nil {
+		return nil
+	}
+	return decoded
+}
+
+func unmarshalObject(decoded []byte) map[string]any {
+	var object map[string]any
+	if json.Unmarshal(decoded, &object) != nil {
+		return nil
+	}
+	return object
+}
+
+func decodeHeader(segment string) (map[string]any, string, int) {
+	var frames [4]struct {
+		start            int
+		decoded          []byte
+		lastAlgorithmKey int
+		checked          bool
+	}
+	for offset := 0; offset < len(segment); {
+		if hasObjectPrefix(segment[offset:], false) {
+			frame := &frames[offset%4]
+			if !frame.checked {
+				frame.checked = true
+				frame.start = offset
+				decoded := bytes.TrimRight(decodeSegment(segment[offset:]), " \t\r\n")
+				if len(decoded) > 0 && decoded[len(decoded)-1] == '}' {
+					frame.decoded = decoded
+					frame.lastAlgorithmKey = max(bytes.LastIndex(decoded, []byte(`"alg"`)), bytes.LastIndex(decoded, []byte(`\u006`)))
+				}
+			}
+			decodedOffset := (offset - frame.start) / 4 * 3
+			if decodedOffset < len(frame.decoded) && decodedOffset <= frame.lastAlgorithmKey {
+				decoded := frame.decoded[decodedOffset:]
+				if json.Valid(decoded) {
+					header := unmarshalObject(decoded)
+					alg, _ := stringClaim(header, "alg")
+					if strings.TrimSpace(alg) != "" {
+						return header, alg, offset
+					}
+				}
+			}
+		}
+		separator := strings.IndexByte(segment[offset:], '-')
+		if separator < 0 {
+			break
+		}
+		offset += separator + 1
+	}
+	return nil, "", 0
+}
+
+func hasObjectPrefix(segment string, allowEmpty bool) bool {
+	if len(segment) < 3 || strings.IndexByte("eCDI", segment[0]) < 0 {
+		return false
+	}
+	remaining := strings.TrimRight(segment, "=")
+	var decoded [3]byte
+	opened := false
+	for len(remaining) > 0 {
+		groupSize := min(4, len(remaining))
+		count, err := base64.RawURLEncoding.Decode(decoded[:], []byte(remaining[:groupSize]))
+		if err != nil {
+			return false
+		}
+		for _, char := range decoded[:count] {
+			switch char {
+			case ' ', '\t', '\r', '\n':
+				continue
+			}
+			if opened {
+				return char == '"' || allowEmpty && char == '}'
+			}
+			if char != '{' {
+				return false
+			}
+			opened = true
+		}
+		remaining = remaining[groupSize:]
+	}
+	return false
+}
+
+func objectSegmentEnd(input string, start int) int {
+	end := base64URLSegmentEnd(input, start)
+	if end == start {
+		return start
+	}
+	for padding := 0; padding < 2 && end < len(input) && input[end] == '='; padding++ {
+		end++
+	}
+	return end
+}
+
+func base64URLSegmentEnd(input string, start int) int {
+	end := start
+	for end < len(input) {
+		char := input[end]
+		if !(char >= 'A' && char <= 'Z' || char >= 'a' && char <= 'z' ||
+			char >= '0' && char <= '9' || char == '_' || char == '-') {
+			break
+		}
+		end++
+	}
+	return end
 }
 
 // stringClaim returns m[key] as a string when present and string-typed.
@@ -319,24 +456,11 @@ func scopeClaim(m map[string]any) (string, bool) {
 	return "", false
 }
 
-func splitJWT(s string) []string {
-	parts := []string{}
-	last := 0
-	for i := 0; i < len(s); i++ {
-		if s[i] == '.' {
-			parts = append(parts, s[last:i])
-			last = i + 1
-		}
+func redact(token string) string {
+	if len(token) <= 12 {
+		return "..."
 	}
-	parts = append(parts, s[last:])
-	return parts
-}
-
-func redact(t string) string {
-	if len(t) <= 12 {
-		return t
-	}
-	return t[:12] + "..."
+	return token[:12] + "..."
 }
 
 func init() {

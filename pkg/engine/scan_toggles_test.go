@@ -53,6 +53,9 @@ func TestInlineAllowTokensOption(t *testing.T) {
 	if inlineAllowedIn([]byte("// NOSONAR\nkey=AKIASECRETVALUE\n"), []byte(secret), tokens...) {
 		t.Fatal("custom tokens are same-line only")
 	}
+	if !inlineAllowedIn([]byte("key=AKIASECRETVALUE // xNOSONAR_suffix\n"), []byte(secret), tokens...) {
+		t.Fatal("custom tokens retain literal substring matching")
+	}
 
 	sink := &recordingSink{}
 	eng := NewWithDetectors([]detectors.Detector{fakeDetector{needle: secret}}, Options{Concurrency: 1, InlineAllowTokens: []string{"NOSONAR"}}, sink)

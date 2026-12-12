@@ -122,7 +122,16 @@ func (Scanner) Type() detectors.DetectorType { return detectors.GitHub }
 
 func (Scanner) Keywords() []string { return []string{"ghp_", "gho_", "ghu_", "github_pat_", "github"} }
 
-func (s Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]detectors.Result, error) {
+func (scanner Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]detectors.Result, error) {
+	results, _, err := scanner.fromData(ctx, verify, data, false)
+	return results, err
+}
+
+func (scanner Scanner) FromDataWithPositions(ctx context.Context, verify bool, data []byte) ([]detectors.Result, []detectors.ResultPosition, error) {
+	return scanner.fromData(ctx, verify, data, true)
+}
+
+func (Scanner) fromData(ctx context.Context, verify bool, data []byte, withPositions bool) ([]detectors.Result, []detectors.ResultPosition, error) {
 	var matches [][]int
 	if detectors.HasWordRunCandidate(data, "ghp_", classicTokenLen) {
 		matches = append(matches, detectors.FindAllLeftWordBoundary(classicRe(), data)...)
@@ -139,10 +148,14 @@ func (s Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]dete
 		}
 	}
 	if len(matches) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	out := make([]detectors.Result, 0, len(matches))
+	var positions []detectors.ResultPosition
+	if withPositions {
+		positions = make([]detectors.ResultPosition, 0, len(matches))
+	}
 	for _, m := range matches {
 		token := string(data[m[0]:m[1]])
 		extra := map[string]string{
@@ -172,8 +185,11 @@ func (s Scanner) FromData(ctx context.Context, verify bool, data []byte) ([]dete
 			}
 		}
 		out = append(out, res)
+		if withPositions {
+			positions = append(positions, detectors.ResultPosition{Start: int64(m[0]), End: int64(m[1])})
+		}
 	}
-	return detectors.SafeResults(out), nil
+	return detectors.SafeResults(out), positions, nil
 }
 
 func (Scanner) Verify(ctx context.Context, secret string) (bool, error) {

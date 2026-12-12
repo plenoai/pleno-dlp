@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/plenoai/pleno-dlp/pkg/detectors"
@@ -49,14 +50,15 @@ func handleCrash(panicValue any) error {
 	if crashReportPath == "" {
 		panic(panicValue)
 	}
+	const panicPrefix = "panic: "
 	command, flags := DescribeInvocation(os.Args[1:])
 	meta := crash.Meta{Version: toolVersion, Commit: toolCommit, Command: command, Flags: flags}
-	report := crash.Build(crash.KindCrash, fmt.Sprintf("panic: %v", panicValue), string(debug.Stack()),
+	report := crash.Build(crash.KindCrash, panicPrefix+fmt.Sprint(panicValue), string(debug.Stack()),
 		meta, crash.NewRedactor(os.Getenv, detectors.All), time.Now())
 	if err := crash.WriteFile(crashReportPath, report); err != nil {
 		termsafe.Fprintf(os.Stderr, "pleno-dlp: %v\n", err)
 	} else {
 		termsafe.Fprintf(os.Stderr, "pleno-dlp: crash report written to %s\n", crashReportPath)
 	}
-	return fmt.Errorf("internal error: %v", panicValue)
+	return fmt.Errorf("internal error: %s", strings.TrimPrefix(report.Message, panicPrefix))
 }

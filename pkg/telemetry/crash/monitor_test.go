@@ -20,7 +20,8 @@ func TestMonitorSpoolsRedactedReport(t *testing.T) {
 	defer srv.Close()
 	rt, env, _ := newTestRuntime(t, true, srv.URL)
 	rt.HTTPClient = srv.Client()
-	dump := "scanning...\npanic: leaked " + fakeToken + " for " + fakeEmail + "\n\n" + sampleStack
+	dump := "scanning...\npanic: leaked " + fakeToken + " for " + fakeEmail + "; owner: " + crashNameEN + "\n\n" +
+		sampleStack + "氏名：" + crashNameJA + "\n"
 	out, ok := rt.Monitor(strings.NewReader(dump), []string{"scan", "filesystem", "--json"})
 	if !ok || out.Path == "" || !out.Sent {
 		t.Fatalf("monitor outcome %+v ok=%v", out, ok)
@@ -38,7 +39,7 @@ func TestMonitorSpoolsRedactedReport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, bad := range []string{fakeToken, fakeEmail} {
+		for _, bad := range []string{fakeToken, fakeEmail, crashNameEN, crashNameJA} {
 			if strings.Contains(string(b), bad) {
 				t.Fatalf("%s contains %q", e.Name(), bad)
 			}
@@ -51,7 +52,9 @@ func TestMonitorSpoolsRedactedReport(t *testing.T) {
 	}
 	b := rl.bodies[0]
 	if b.Version != "9.9.9" || b.Command != "scan filesystem" ||
-		strings.Contains(b.Message+b.Stack, fakeToken) || strings.Contains(b.Message+b.Stack, fakeEmail) {
+		strings.Contains(b.Message+b.Stack, fakeToken) || strings.Contains(b.Message+b.Stack, fakeEmail) ||
+		b.Message != r.Message || b.Stack != r.Stack ||
+		!strings.HasSuffix(b.Message, "owner: [PII:PERSON]") || !strings.HasSuffix(b.Stack, "氏名：[PII:PERSON]\n") {
 		t.Fatalf("uploaded %+v", b)
 	}
 }

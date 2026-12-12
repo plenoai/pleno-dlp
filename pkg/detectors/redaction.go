@@ -14,6 +14,21 @@ func SafeRedacted(candidate string, raw, rawV2 []byte) string {
 	return Redact(raw, rawV2)
 }
 
+func (result Result) SafeExtraData() map[string]string {
+	if len(result.ExtraData) == 0 {
+		return nil
+	}
+	public := make(map[string]string, len(result.ExtraData))
+	for key, value := range result.ExtraData {
+		if containsSecret(key, result.Raw) || containsSecret(key, result.RawV2) ||
+			containsSecret(value, result.Raw) || containsSecret(value, result.RawV2) {
+			continue
+		}
+		public[key] = value
+	}
+	return public
+}
+
 // Redact returns a bounded display for a secret pair. Values up to six runes
 // are fully hidden; longer values retain six leading runes and an ellipsis.
 // The final containment checks also protect short RawV2 values that happen to

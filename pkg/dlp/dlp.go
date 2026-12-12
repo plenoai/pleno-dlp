@@ -73,7 +73,7 @@ type ScanOptions struct {
 }
 
 // Finding is one detected secret. Its JSON shape is part of the stable
-// contract.
+// contract. ExtraData omits metadata entries that contain a complete secret.
 type Finding struct {
 	Detector    string            `json:"detector"`
 	Verified    bool              `json:"verified"`
@@ -195,7 +195,7 @@ func (c *collector) Emit(f engine.Finding) {
 		Verdict:   r.Verdict().String(),
 		Severity:  r.Severity.String(),
 		Redacted:  r.SafeRedacted(),
-		ExtraData: r.ExtraData,
+		ExtraData: r.SafeExtraData(),
 	}
 	if r.VerificationAssurance != 0 {
 		fd.Assurance = r.VerificationAssurance.String()

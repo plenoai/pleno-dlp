@@ -45,14 +45,31 @@ func New(version, commit string, describe func([]string) (string, []string)) *Ru
 	}
 }
 
-// NewRedactor returns a Redactor wired to getenv and the registered secret
-// detectors. It is the single redaction path shared by the telemetry spool
-// and local --crash-report files.
-func NewRedactor(getenv func(string) string, detectors func() []detectors.Detector) *Redactor {
+// NewRedactor returns the offline redactor shared by the telemetry spool
+// and local --crash-report files. It uses the registered secret detectors
+// and the local builtin PII engine.
+func NewRedactor(getenv func(string) string, registered func() []detectors.Detector) *Redactor {
+	return NewRedactorWithContext(context.Background(), getenv, registered)
+}
+
+func NewRedactorWithContext(ctx context.Context, getenv func(string) string, registered func() []detectors.Detector) *Redactor {
 	home, _ := os.UserHomeDir()
-	red := &Redactor{Prefixes: EnvPrefixes(getenv, home)}
-	if detectors != nil {
-		red.Detectors = detectors()
+	red := &Redactor{
+		Prefixes: EnvPrefixes(getenv, home),
+		builtinPII: func(field redactionText) string {
+			return scrubBuiltinPII(ctx, field)
+		},
+	}
+	if registered != nil {
+		all := registered()
+		red.Detectors = make([]detectors.Detector, 0, len(all))
+		for _, detector := range all {
+			switch detector.Type() {
+			case detectors.PIIAnonymize, detectors.PIIOpenAIPF:
+				continue
+			}
+			red.Detectors = append(red.Detectors, detector)
+		}
 	}
 	return red
 }

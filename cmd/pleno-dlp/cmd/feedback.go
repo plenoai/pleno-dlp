@@ -70,16 +70,21 @@ func runFeedback(c *cobra.Command, args []string) error {
 		return errors.New("feedback: empty message (pass text or use --stdin)")
 	}
 
-	pii, stopPII, err := feedbackStartPII(c.Context(), c, c.ErrOrStderr(), feedbackOpts.piiEngine)
-	if err != nil {
-		return err
-	}
-	if stopPII != nil {
-		defer stopPII()
-	}
-	red := &crash.Redactor{Detectors: detectors.All(), PII: pii}
-	if home, err := os.UserHomeDir(); err == nil {
-		red.Prefixes = crash.EnvPrefixes(feedbackGetenv, home)
+	var red *crash.Redactor
+	if normalizeFeedbackPIIEngine(feedbackOpts.piiEngine) == "builtin" {
+		red = crash.NewRedactorWithContext(c.Context(), feedbackGetenv, detectors.All)
+	} else {
+		pii, stopPII, err := feedbackStartPII(c.Context(), c, c.ErrOrStderr(), feedbackOpts.piiEngine)
+		if err != nil {
+			return err
+		}
+		if stopPII != nil {
+			defer stopPII()
+		}
+		red = &crash.Redactor{Detectors: detectors.All(), PII: pii}
+		if home, err := os.UserHomeDir(); err == nil {
+			red.Prefixes = crash.EnvPrefixes(feedbackGetenv, home)
+		}
 	}
 	var flags []string
 	c.Flags().Visit(func(f *pflag.Flag) { flags = append(flags, f.Name) })

@@ -1,6 +1,10 @@
 package engine
 
-import "bytes"
+import (
+	"bytes"
+	"unicode"
+	"unicode/utf8"
+)
 
 // Inline pragmas. A finding is inline-allowed when the line that holds the
 // start or the end of the secret contains a same-line token, or the line
@@ -13,9 +17,7 @@ var (
 		[]byte("kingfisher:ignore"),
 		[]byte("gitleaks:allow"),
 	}
-	inlineNextLineTokens = [][]byte{
-		[]byte("pleno-dlp:allow-next-line"),
-	}
+	inlineNextLineToken = []byte("pleno-dlp:allow-next-line")
 )
 
 // inlineAllowedIn reports whether the first occurrence of raw in data is
@@ -50,9 +52,7 @@ func inlineAllowedAt(data []byte, start, end int, extra ...[]byte) bool {
 	}
 	if firstStart > 0 {
 		prevEnd := firstStart - 1 // the '\n' terminating the previous line
-		if containsAny(data[lineStart(data, prevEnd):prevEnd], inlineNextLineTokens) {
-			return true
-		}
+		return containsPragma(data[lineStart(data, prevEnd):prevEnd], inlineNextLineToken)
 	}
 	return false
 }
@@ -74,17 +74,42 @@ func lineEnd(data []byte, i int) int {
 	return len(data)
 }
 
-func containsAny(line []byte, tokens [][]byte) bool {
-	for _, t := range tokens {
-		if bytes.Contains(line, t) {
+// containsPragma matches a built-in token without extending it into a
+// neighboring word or accepting one directive as the prefix of another.
+func containsPragma(line, token []byte) bool {
+	for offset := 0; offset < len(line); {
+		i := bytes.Index(line[offset:], token)
+		if i < 0 {
+			return false
+		}
+		start := offset + i
+		end := start + len(token)
+		before, _ := utf8.DecodeLastRune(line[:start])
+		after, _ := utf8.DecodeRune(line[end:])
+		if !isPragmaWordRune(before) && !isPragmaWordRune(after) {
 			return true
 		}
+		offset = end
 	}
 	return false
 }
 
+func isPragmaWordRune(r rune) bool {
+	return r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r)
+}
+
 func sameLine(line []byte, extra [][]byte) bool {
-	return containsAny(line, inlineSameLineTokens) || containsAny(line, extra)
+	for _, token := range inlineSameLineTokens {
+		if containsPragma(line, token) {
+			return true
+		}
+	}
+	for _, token := range extra {
+		if bytes.Contains(line, token) {
+			return true
+		}
+	}
+	return false
 }
 
 // compileInlineTokens drops empty tokens so a blank --inline-allow-token

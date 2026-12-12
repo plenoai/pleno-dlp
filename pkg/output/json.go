@@ -129,7 +129,7 @@ func toJSONRecord(f engine.Finding) jsonRecord {
 		Severity:     f.Result.Severity.String(),
 		Redacted:     f.Result.SafeRedacted(),
 		SecretHash:   hashSecret(f.Result.Raw),
-		ExtraData:    f.Result.ExtraData,
+		ExtraData:    f.Result.SafeExtraData(),
 		SuppressedBy: f.SuppressedBy,
 	}
 	rec.Fingerprint, rec.Path = engine.FingerprintAndPath(f)
@@ -145,9 +145,6 @@ func toJSONRecord(f engine.Finding) jsonRecord {
 // rawSpan uses the engine's replayable-input span or locates Result.Raw in
 // the chunk data, returning [start, end) byte offsets. The fields are omitted
 // when Raw is empty or absent from the chunk.
-// First-occurrence semantics: a secret repeated in one chunk reports
-// the first copy's offsets; engine dedup keys on Raw so consumers
-// treat all copies as one finding anyway.
 func rawSpan(f engine.Finding) (*int, *int) {
 	raw := f.Result.Raw
 	if len(raw) == 0 || f.Chunk == nil {

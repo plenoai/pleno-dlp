@@ -13,7 +13,7 @@ which findings count toward `--fail-on`.
 |---|---|---|
 | `.pleno-allow.json` / `--allowlist` | detector, raw, `raw_regex`, `raw_contains`, path glob, `fingerprint` | Curated, reviewed exceptions |
 | `--baseline <file>` | exact fingerprint | Adopting the scanner on a repository with existing findings |
-| inline pragma | one line of content | Annotating a known test fixture next to the value |
+| inline pragma | the finding's start or end line, or the line above its start | Annotating a known test fixture next to the value |
 | `--skip-regex`, `--skip-word` | raw secret | Ad-hoc runs; prefer the allowlist for anything permanent |
 
 ## Fingerprint
@@ -92,7 +92,14 @@ API_KEY = "<fixture value>"
 start or the end of the secret (so a multi-line PEM block can be
 annotated on its closing line). `pleno-dlp:allow-next-line` applies to
 the next line only. `kingfisher:ignore` and `gitleaks:allow` are
-accepted on the same line for migration. Secrets found only after
+accepted on the same line for migration.
+
+Built-in pragmas are case-sensitive. A line boundary, whitespace, or
+punctuation can delimit them. A directly adjacent letter, number, combining
+mark, underscore, or hyphen makes the spelling part of a larger word.
+For example, `pleno-dlp:allowed` and `not-pleno-dlp:allow` have no effect.
+Each `--inline-allow-token` value is a case-sensitive literal substring
+that applies on the finding's start or end line. Secrets found only after
 decoding (for example base64) are not matched against pragmas.
 
 A pragma is controlled by whoever can edit the scanned content. For

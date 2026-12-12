@@ -82,9 +82,10 @@ func (r *runSourceReader) Read(p []byte) (int, error) {
 
 // variantFile opens only after a decoder has useful output to write.
 type variantFile struct {
-	file *os.File
-	n    int64
-	bad  int64
+	file    *os.File
+	n       int64
+	bad     int64
+	percent *percentText
 }
 
 func (v *variantFile) Write(p []byte) (int, error) {
@@ -97,7 +98,11 @@ func (v *variantFile) Write(p []byte) (int, error) {
 	}
 	n, err := v.file.Write(p)
 	v.n += int64(n)
-	v.bad += countNonPrintable(p[:n])
+	if v.percent != nil {
+		v.bad += v.percent.scan(p[:n])
+	} else {
+		v.bad += countNonPrintable(p[:n])
+	}
 	return n, err
 }
 
@@ -133,6 +138,9 @@ func walkDecoded(ctx context.Context, input io.ReaderAt, size int64, source stri
 		if err != nil || !eligible {
 			return err
 		}
+		if source == "percent" {
+			v.percent = &percentText{}
+		}
 		writer := bufio.NewWriterSize(v, 32*1024)
 		err = transformStream(input, size, source, writer, nil)
 		if err == nil {
@@ -142,7 +150,7 @@ func walkDecoded(ctx context.Context, input io.ReaderAt, size int64, source stri
 	if err != nil {
 		return err
 	}
-	if v.n > 0 && ((source == "base64" || source == "hex") || printableCounts(v.n, v.bad)) {
+	if v.n > 0 && (source == "base64" || source == "hex" || printableCounts(v.n, v.bad) || v.percent != nil && v.percent.complete()) {
 		return visit(source, v.file, v.n)
 	}
 	return nil
