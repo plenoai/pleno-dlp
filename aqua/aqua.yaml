@@ -13,8 +13,8 @@ registries:
     type: github_content
     repo_owner: plenoai
     repo_name: aqua-registry
-    ref: a365b2edd4922a9109acc4ad74859e579b40ac28
+    ref: c21d90a7ecdb0031990c659be6b1f7ddbe649aba
     path: registry.yaml
 packages:
-  - name: plenoai/pleno-dlp@v0.74.0
+  - name: plenoai/pleno-dlp@v0.75.0
     registry: plenoai
