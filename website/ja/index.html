@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pleno DLP — 個人情報とシークレットの検出</title>
   <meta name="description" content="個人情報や API キーの混入を Git 履歴から追跡します。リスクに応じて修正の優先順位を決められます。新しい変更は CI で検査できます。">
@@ -20,7 +20,6 @@
   <meta property="og:image:alt" content="Pleno DLP">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23040807'/%3E%3Cg transform='skewY(-11)' stroke='%233ff2be' stroke-width='1.8' fill='%23053d30'%3E%3Crect x='17' y='13' width='13' height='20' rx='3'/%3E%3Crect x='11' y='11' width='13' height='20' rx='3'/%3E%3Crect x='5' y='9' width='13' height='20' rx='3' fill='%232ddca8'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="../style.css">
-  <script type="module" src="../boot.js"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -64,11 +63,15 @@
           </div>
         </div>
         <div class="optics">
+          <input class="visually-hidden" type="checkbox" id="still">
+          <label for="still"><span class="visually-hidden">静止画で表示</span></label>
           <div class="beam">
-            <picture><img src="../banner.png" width="1440" height="480" alt="" fetchpriority="high"></picture>
+            <picture>
+              <source media="(prefers-reduced-motion: reduce)" srcset="../banner.png">
+              <img src="../banner.gif" width="1440" height="480" alt="" fetchpriority="high">
+            </picture>
           </div>
         </div>
-        <button class="pause" type="button" aria-pressed="false"><span class="visually-hidden">アニメーションを一時停止</span></button>
       </div>
     </div>
     <section class="benchmarks wrap" id="benchmarks" aria-labelledby="benchmark-title">
