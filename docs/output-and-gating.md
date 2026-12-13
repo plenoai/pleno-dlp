@@ -28,6 +28,11 @@ bytes. For a credential with a second component, a detector can also
 provide `secret_hash_v2`. Reports use redacted values, but paths, hashes,
 and other metadata may still be sensitive. Restrict access to reports.
 
+JSON, JSONL, SARIF, and Go SDK findings omit a detector `ExtraData` entry
+if its key or value contains the complete, nonempty `Raw` or `RawV2` value.
+This filter does not cover partial matches or source metadata such as paths.
+The SDK's `IncludeRaw` option applies only to the dedicated raw fields.
+
 Each JSON record also carries `fingerprint` and `path`. `fingerprint`
 is the stable, secret-free key used by `pleno-dlp baseline` and
 `--baseline`; SARIF exposes the same value as
@@ -137,6 +142,19 @@ Inputs: `target` (default `.`), `version` (default: this action's tag),
 
 See the [GitHub Actions recipe](recipes/github-actions.md) for diff scans.
 
+## Detection and suppression
+
+The native JWT detector checks offline that the decoded header and payload
+are JSON objects. This syntax check does not authenticate the signature or
+establish that the token is active.
+
+Built-in inline allowances require a distinct marker, not a substring of a
+longer word. Custom `--inline-allow-token` values still match substrings.
+The native GitHub detector tracks each occurrence separately, so allowing
+one occurrence does not automatically allow another on a different line.
+Placeholder checks also distinguish placeholder text from similar text
+embedded in a credential.
+
 ## Verification verdicts
 
 The CLI attempts verification by default for [supported credentials](verify-coverage.md).
@@ -211,7 +229,7 @@ removed lines and context.
 On a completed scan, exit code `1` means at least one unsuppressed finding
 reached the threshold; `0` means none did. The default, `high`, includes
 High and Critical findings. Use `medium` to include isolated PII or `any`
-to fail on every unsuppressed finding. [Coverage failures](#coverage-gating)
+to fail on every unsuppressed finding. [Engine coverage failures](#coverage-gating)
 take precedence. See [staged rollout](recipes/staged-rollout.md) for an
 example policy.
 
@@ -306,7 +324,7 @@ multi-line PEM secrets.
 
 ## Coverage gating
 
-When a scan cannot cover every requested byte or detector, stderr carries a
+When the scan engine reports incomplete coverage, stderr carries a
 machine-readable status line followed by one `coverage: entry` line per
 retained failure (at most 10 per severity; the remainder is reported as
 `coverage: entries-omitted=<n> severity=<severity>`):
@@ -336,7 +354,14 @@ Each failure has a severity:
 | `gap` (default) | at least one coverage gap occurred |
 | `any` | any coverage failure occurred, including policy skips |
 
-Coverage failure takes precedence over the finding-severity exit gate.
+Engine coverage failures that trigger exit 2 take precedence over the
+finding-severity exit gate.
+
+`scan stdin` scans the prefix up to `--max-bytes` (64 MiB by default).
+If the input exceeds that limit, it reports findings from the prefix and
+warns on stderr even with `--quiet`. Truncation changes an otherwise
+successful exit to `2`. If a finding reaches `--fail-on` and truncation is
+the only coverage issue, the exit code remains `1`.
 
 ## Incremental source scans
 

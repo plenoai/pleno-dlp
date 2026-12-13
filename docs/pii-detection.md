@@ -53,20 +53,28 @@ The built-in rules recognize:
 
 | `pii_kind` | Scope |
 |---|---|
-| `EMAIL_ADDRESS` | Common ASCII mailbox and dotted domain forms, including plus tags. |
-| `PHONE_NUMBER` | Common Japanese and North American formats, including `+81`, `+1`, and full-width digits. Compact numbers generally require a phone label, except for Japanese mobile/IP formats. |
+| `EMAIL_ADDRESS` | ASCII local parts and dotted domains, including plus tags and some quoted local parts. |
+| `PHONE_NUMBER` | Common Japanese and North American formats, including `+81`, `+1`, and full-width digits. Compact numbers generally require a phone label, except for some Japanese mobile, IP, and service numbers. |
 | `US_SSN` | Hyphenated SSNs or labeled compact/space-separated forms, excluding invalid area, group, and serial ranges. |
 | `JP_MY_NUMBER` | Twelve digits with a check digit, grouped in fours or introduced by a label such as `個人番号`. |
 | `CREDIT_CARD` | Common issuer prefixes and lengths, with a Luhn check. |
-| `PERSON`, `ADDRESS` | Contextual patterns such as `氏名:`, `住所は`, `Name:`, `My name is`, `Address:`, `I live at`, and a Japanese postal mark followed by an address. |
+| `PERSON` | Japanese and capitalized Latin-script names with cues such as `氏名:`, `Name:`, `My name is`, honorifics, or recognized actions in prose. |
+| `ADDRESS` | Contextual patterns such as `住所は`, `Address:`, `I live at`, and a Japanese postal mark followed by an address. |
+
+The Japanese and English name rules distinguish personal names from
+recognized company, department, and shared contact labels. An organization
+name can still resemble a person's name, and the rules can miss a name
+that resembles an excluded term.
 
 These are heuristics. They can miss unlabelled prose, uncommon names or
 numbering formats, and address details such as building names. A valid check
 digit does not prove that a number was issued. The scores are rule weights,
 not measured probabilities. A clean scan does not prove that a file is free
 of personal information. Raw UTF-8 text is scanned directly. Encoded data
-is analyzed only when the scanner's existing decoders emit a variant; their
-printable-ASCII filter can skip encoded text with many Japanese characters.
+is analyzed only when a decoder emits a variant. The percent decoder keeps
+its readability threshold. Its separate Unicode text check requires the
+entire decoded value to be valid UTF-8 and every character to belong to
+Unicode category `L`, `M`, `N`, `P`, `S`, or `Zs`, or to be HT, CR, or LF.
 
 The scanner uses the existing `PIIAnonymize` detector ID. To scan only for
 these findings, combine `--pii-engine=builtin` with
@@ -84,9 +92,12 @@ sensitive. The reader uses bounded overlapping windows, retaining the
 matches rather than the entire source. The result list grows with the
 number of matches.
 
-`pleno-dlp feedback --pii-engine=builtin` selects the same local analysis for
-its extra redaction pass. This does not change `feedback`'s `auto` selection
-or make the submission of a feedback report offline.
+Crash reports and explicit `pleno-dlp feedback --pii-engine=builtin` use
+stricter rules for [diagnostic redaction](telemetry.md#redaction-pipeline).
+An order or account ID label alone does not prevent masking a card number,
+a hyphenated US SSN, or a grouped Japanese individual number. Format and
+checksum checks still apply. This does not change `feedback`'s `auto`
+selection or make the submission of a feedback report offline.
 
 #### Lower-impact scans on macOS
 

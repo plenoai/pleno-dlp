@@ -2,8 +2,8 @@
 
 pleno-dlp can send an anonymized report when it crashes. Sending is
 **disabled by default** and is never enabled implicitly: no prompt, no CI
-detection, no first-run banner. Whether or not sending is enabled, every
-crash is written to a local spool so you can read it first.
+detection, no first-run banner. Captured reports are redacted before they
+are written to the local spool, even when sending is disabled.
 
 ## Enable, disable, inspect
 
@@ -24,9 +24,8 @@ per-file action. It accepts only files that match the report schema exactly
 
 ## Feedback
 
-`pleno-dlp feedback` sends a short message to its dedicated feedback relay. It **ignores
-the crash opt-in**: running the command is the consent, so it sends even when
-crash reports are disabled.
+`pleno-dlp feedback` sends a short message to its dedicated feedback relay.
+Confirmation is independent of the crash opt-in.
 
 ```sh
 pleno-dlp feedback "the --format sarif flag saved my afternoon"
@@ -34,16 +33,16 @@ echo "please add a Jira label filter" | pleno-dlp feedback --stdin --yes
 ```
 
 The message is read from the arguments, or from stdin with `--stdin`.
-Before sending, the same redaction pipeline as crash reports runs over the
-message (URLs, emails, IPs, absolute paths, tokens, and any built-in secret
-detector match). Without `--yes`, an interactive prompt confirms the send; a
-non-interactive invocation must pass `--yes`. Feedback is also subject to the
-local throttle below.
+Feedback applies the crash report patterns and secret detectors. The
+[feedback engine](feedback.md#what-is-sent) controls the additional PII
+pass. The redacted message is saved locally before confirmation, even if
+you decline. A non-interactive invocation must pass `--yes` to send.
+Feedback is also subject to the local throttle below.
 
 ## Local-only reports (`--crash-report`)
 
 For an offline or scripted run, `--crash-report <path>` writes a local,
-secret-free report to the path you name when a command panics, without
+redacted report to the path you name when a command panics, without
 sending anything:
 
 ```sh
@@ -127,8 +126,9 @@ relay's public source.
 
 ### Redaction pipeline
 
-Applied to `message`, `stack`, and `command` before the report is written
-(spooled by telemetry, or written to the `--crash-report` path):
+Crash reports apply these steps to `message`, `stack`, and `command` by
+default before writing to the spool or `--crash-report` path. Explicit
+`feedback --pii-engine=builtin` applies them to the message before saving it:
 
 1. Drop `+0x…` PC offsets, replace hex addresses and arguments with `0x?`,
    rewrite `goroutine 17 [running]:` to `goroutine [running]:`.
@@ -141,6 +141,10 @@ Applied to `message`, `stack`, and `command` before the report is written
    runs of 20+ characters (`[TOKEN]`).
 5. Run every built-in secret detector offline (never verified) over the
    result and replace each match with `[REDACTED:<Detector>]`.
+6. Apply the [built-in PII rules](pii-detection.md#builtin) locally to
+   mask detected PII as `[PII:<TYPE>]`, including supported numbers in
+   identifier fields. If this pass fails, is cancelled, or times out,
+   replace the entire affected field with `[PII:UNAVAILABLE]`.
 
 The marshalled report is capped at 32 KiB; the stack tail is truncated with
 a `...[truncated]` marker.

@@ -150,6 +150,8 @@ type streamWindowBase struct {
 	offset   int64
 	newlines int
 	ok       bool
+	overlap  *rangeOverlap
+	explicit *explicitRange
 	// decodedAt/decodedOK carry a decoded window finding's variant offset
 	// to the stream batch (#977).
 	decodedAt int64
@@ -767,6 +769,8 @@ type streamFindingBatch struct {
 	variant        io.ReaderAt
 	variantSize    int64
 	findings       []Finding
+	explicit       map[int]explicitRange
+	inlineRegion   rangeRegion
 	hasBuiltinPII  bool
 	resolveFailed  bool
 	observationErr error
@@ -835,6 +839,7 @@ func (b *streamFindingBatch) flush(ctx context.Context, e *Engine, c *sources.Ch
 		e.sink.Emit(*pending)
 	}
 	clear(b.findings)
+	clear(b.explicit)
 	b.findings = b.findings[:0]
 	b.hasBuiltinPII = false
 }
@@ -1294,7 +1299,7 @@ func (e *Engine) RunWithStats(ctx context.Context, src sources.Source) (Stats, e
 	case e.runGate <- struct{}{}:
 		defer func() { <-e.runGate }()
 	case <-ctx.Done():
-		return Stats{}, ctx.Err()
+		return Stats{}, scanRunError(ctx, nil, nil)
 	}
 	e.verificationCache.clear()
 	defer e.verificationCache.clear()
@@ -1342,7 +1347,18 @@ func (e *Engine) RunWithStats(ctx context.Context, src sources.Source) (Stats, e
 		VerifiedDetectorCalls:        after.VerifiedDetectorCalls - before.VerifiedDetectorCalls,
 		VerifiedDetectorCallDuration: after.VerifiedDetectorCallDuration - before.VerifiedDetectorCallDuration,
 	}
-	return stats, errors.Join(srcErr, degradedErr)
+	return stats, scanRunError(ctx, srcErr, degradedErr)
+}
+
+func scanRunError(ctx context.Context, sourceErr, degradedErr error) error {
+	err := errors.Join(sourceErr, degradedErr)
+	if canceled := ctx.Err(); canceled != nil && !errors.Is(err, canceled) {
+		err = errors.Join(err, canceled)
+	}
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(err, cause) {
+		err = errors.Join(err, cause)
+	}
+	return err
 }
 
 func (e *Engine) resetFailures() {
@@ -1737,6 +1753,7 @@ func (e *Engine) scanVariantWindowsReader(ctx context.Context, c *sources.Chunk,
 		return errors.New("engine: stream window buffer is too small")
 	}
 	var linesBefore int
+	var overlap rangeOverlap
 	for start := int64(0); start < size; start += windowStepSize {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -1754,7 +1771,8 @@ func (e *Engine) scanVariantWindowsReader(ctx context.Context, c *sources.Chunk,
 			matchCache.observeRawWindow(source, window, start)
 		}
 		v := decoder.Variant{Source: source, Data: window}
-		base := streamWindowBase{offset: start, newlines: linesBefore, ok: source == ""}
+		overlap.advance(start, start+windowSize < size)
+		base := streamWindowBase{offset: start, newlines: linesBefore, ok: source == "", overlap: &overlap}
 		e.dispatchAt(ctx, c, v, archivePath, lowerPtr, true, matchCache, base)
 		if start+windowSize == size {
 			break
@@ -1891,6 +1909,8 @@ func (e *Engine) scanVariantWindows(ctx context.Context, c *sources.Chunk, v dec
 		e.dispatch(ctx, c, v, archivePath, lowerPtr)
 		return
 	}
+	var overlap rangeOverlap
+	var linesBefore int
 	for start := 0; start < len(data); start += windowStepSize {
 		if ctx.Err() != nil {
 			return
@@ -1902,10 +1922,12 @@ func (e *Engine) scanVariantWindows(ctx context.Context, c *sources.Chunk, v dec
 		window := v
 		window.Data = data[start:end]
 		window.Offset = v.Offset + start
-		e.dispatch(ctx, c, window, archivePath, lowerPtr)
+		overlap.advance(int64(window.Offset), end < len(data))
+		e.dispatchAt(ctx, c, window, archivePath, lowerPtr, false, nil, streamWindowBase{newlines: linesBefore, overlap: &overlap})
 		if end == len(data) {
 			break
 		}
+		linesBefore += bytes.Count(window.Data[:windowStepSize], []byte{'\n'})
 	}
 }
 
@@ -2121,9 +2143,16 @@ func (e *Engine) runDetectorWindow(ctx context.Context, c *sources.Chunk, v deco
 		started = time.Now()
 	}
 	var results []detectors.Result
+	var positions []detectors.ResultPosition
+	var positionedCount int
 	var err error
 	if !formatsOnly {
-		results, err = e.fromData(ctx, d, di, data)
+		if positioned, ok := d.(dataPositionDetector); ok {
+			results, positions, err = e.fromDataWithPositions(ctx, d, positioned, di, data)
+			positionedCount = len(results)
+		} else {
+			results, err = e.fromData(ctx, d, di, data)
+		}
 	}
 	if err == nil {
 		// Supplementary detection-only formats registered for this type
@@ -2155,9 +2184,23 @@ func (e *Engine) runDetectorWindow(ctx context.Context, c *sources.Chunk, v deco
 		}
 		return
 	}
-	for _, r := range results {
+	var ranges []explicitRange
+	if positionedCount > 0 {
+		ranges = e.explicitRanges(ctx, c, v, stream, base, di, winStart, data, results[:positionedCount], positions)
+	}
+	for index, r := range results {
 		span := [2]int{-1, -1}
 		rb := base
+		if index < positionedCount {
+			if ctx.Err() != nil {
+				return
+			}
+			rb.explicit = &ranges[index]
+			if !rb.explicit.repeated {
+				e.emitDetectorResultAt(ctx, c, v, archivePath, di, stream, r, matchCache, rb, span)
+			}
+			continue
+		}
 		if stream && v.Source != "" && len(r.Raw) > 0 {
 			if idx := windowMatchIndex(ctx, d, data, r.Raw); idx >= 0 {
 				rb.decodedAt, rb.decodedOK = base.offset+int64(winStart+idx), true
@@ -2279,7 +2322,7 @@ func (e *Engine) emitDetectorResultAt(ctx context.Context, c *sources.Chunk, v d
 		return
 	}
 	var hint streamRawHint
-	if stream && base.ok && matchCache != nil && len(r.Raw) > 0 {
+	if base.explicit == nil && stream && base.ok && matchCache != nil && len(r.Raw) > 0 {
 		if err := matchCache.observeRawCandidate(ctx, v.Data, base.offset, r.Raw); err != nil {
 			if ctx.Err() == nil && matchCache.pending != nil && matchCache.pending.observationErr == nil {
 				matchCache.pending.observationErr = err
@@ -2325,6 +2368,12 @@ func (e *Engine) emitDetectorResultAt(ctx context.Context, c *sources.Chunk, v d
 	}
 	tagBlastRadius(&r)
 	e.stats.findings.Add(1)
+	if base.explicit != nil {
+		e.emitExplicit(ctx, c, stream, matchCache, *base.explicit, Finding{
+			Result: r, Chunk: chunkForFinding(c, sourceLine(c), stream), Detector: d.Type(), VerifierBacked: e.isVerifier[di],
+		})
+		return
+	}
 	var inline bool
 	if matchStart >= 0 {
 		inline = inlineAllowedAt(c.Data, matchStart, matchEnd, e.inlineTokens...)

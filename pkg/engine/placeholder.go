@@ -14,95 +14,41 @@ func IsPlaceholder(raw []byte) bool {
 	if len(raw) == 0 {
 		return false
 	}
-	lower := bytes.ToLower(raw)
-	for _, marker := range templateSubstrings {
-		if bytes.Contains(lower, marker) {
-			return true
-		}
-	}
-	if wordMarkerDominates(lower) {
+	value := bytes.TrimSpace(raw)
+	if templateValueRE.Match(value) || prefixedTemplateRE.Match(value) {
 		return true
 	}
 	if placeholderRunsRE.Match(raw) {
 		return true
 	}
 	for _, exact := range placeholderExactMatches {
-		if bytes.Equal(lower, exact) {
+		if bytes.EqualFold(raw, exact) {
 			return true
 		}
 	}
 	return false
 }
 
-// templateSubstrings match anywhere in the value (bytes.Contains) — see
-// the package doc, strategy 1. These are deliberate template scaffolding
-// that a real secret would never legitimately contain as a substring.
-var templateSubstrings = [][]byte{
-	[]byte("your_token"),
-	[]byte("your_key"),
-	[]byte("your_secret"),
-	[]byte("<token>"),
-	[]byte("<secret>"),
-	[]byte("<key>"),
-}
+const (
+	yourCredential = `your_(?:key|secret|token)(?:_here)?`
+	templateWord   = `(?:example|placeholder|redacted)`
+)
 
-// wordMarkers must dominate the value's word shape to trip IsPlaceholder
-// — see the package doc, strategy 2 and wordMarkerDominates.
-var wordMarkers = [][]byte{
-	[]byte("example"),
-	[]byte("placeholder"),
-	[]byte("redacted"),
-}
+var templateValueRE = regexp.MustCompile(`(?i)^(?:` +
+	`(?:bearer[ \t]+)?(?:<(?:key|secret|token)>|` + yourCredential + `)|` +
+	`\$\{` + yourCredential + `\}|\{\{[ \t]*` + yourCredential + `[ \t]*\}\}|` +
+	`<` + templateWord + `>|\[` + templateWord + `\]|` +
+	templateWord + `(?:[-_](?:api[-_]key|access[-_]key|key|secret|token|password))?` +
+	`)$`)
 
-// wordMarkerDominates reports whether lower's alphanumeric "words"
-// (runs delimited by any non-alnum byte or the string boundary) are, by
-// byte count, strictly more than half composed of wordMarkers entries.
-// lower must already be lower-cased (callers pass the same buffer used
-// for the Contains checks above, avoiding a second allocation).
-func wordMarkerDominates(lower []byte) bool {
-	total, matched := 0, 0
-	tokenStart := -1
-	flush := func(end int) {
-		if tokenStart < 0 {
-			return
-		}
-		tok := lower[tokenStart:end]
-		total += len(tok)
-		for _, m := range wordMarkers {
-			if bytes.Equal(tok, m) {
-				matched += len(tok)
-				break
-			}
-		}
-		tokenStart = -1
-	}
-	for i, b := range lower {
-		if isAlnumASCII(b) {
-			if tokenStart < 0 {
-				tokenStart = i
-			}
-			continue
-		}
-		flush(i)
-	}
-	flush(len(lower))
-	if total == 0 {
-		return false
-	}
-	return matched*2 > total
-}
-
-func isAlnumASCII(b byte) bool {
-	return (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
-}
+var prefixedTemplateRE = regexp.MustCompile(`^(?:[a-z]+_)+YOUR_(?:KEY|SECRET|TOKEN)_HERE$`)
 
 var placeholderRunsRE = regexp.MustCompile(`(?i)X{8,}|0{10,}`)
 
 // placeholderExactMatches are whole-value (case-insensitive) literal
 // matches: short generic template tokens (dummy, test, foo, bar,
 // password, changeme) plus a small set of specific, publicly-documented
-// example credentials — see the package doc's closing paragraph for why
-// these need an exact-literal path rather than the word-marker heuristic.
+// example credentials.
 var placeholderExactMatches = [][]byte{
 	[]byte("dummy"),
 	[]byte("test"),
@@ -112,7 +58,7 @@ var placeholderExactMatches = [][]byte{
 	[]byte("changeme"),
 	// AWS SDK / CLI documentation's canonical example credential pair —
 	// repeated verbatim across every AWS docs page and countless code
-	// samples; not a fragment inside real key material (see package doc).
+	// samples.
 	[]byte("akiaiosfodnn7example"),
 	[]byte("wjalrxutnfemi/k7mdeng/bpxrficyexamplekey"),
 }
@@ -124,7 +70,7 @@ type placeholderSink struct {
 	suppCount int64
 }
 
-// NewPlaceholderFilter wraps inner, dropping findings IsPlaceholder
+// NewPlaceholderFilter wraps inner, dropping secret findings IsPlaceholder
 // classifies as placeholder text. audit may be nil; when non-nil, every
 // suppressed finding is also forwarded to audit with SuppressedBy set to
 // "placeholder" (tagged, not silently dropped) instead of vanishing into
@@ -139,7 +85,7 @@ func NewPlaceholderFilter(inner Sink, audit Sink) Sink {
 }
 
 func (p *placeholderSink) Emit(f Finding) {
-	if IsPlaceholder(f.Result.Raw) {
+	if f.Result.ExtraData["finding_class"] != "pii" && IsPlaceholder(f.Result.Raw) {
 		p.mu.Lock()
 		p.suppCount++
 		p.mu.Unlock()

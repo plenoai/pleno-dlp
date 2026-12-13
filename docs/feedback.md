@@ -62,22 +62,23 @@ review, edit, or retry later.
 
 ## What is sent
 
-The message is passed through the same redaction pipeline as crash reports
-(paths, emails, IPs, URLs, tokens, and every built-in detector match) before
-it is stored or sent. The pattern and detector passes do not recognise
-personal or company names or non-ASCII identifiers, so feedback adds a PII
-engine pass that replaces each entity with `[PII:<type>]`:
+Before saving the local copy or showing the confirmation prompt, feedback
+applies the crash report patterns and secret detectors. `--pii-engine`
+controls the additional PII pass:
 
 | `--pii-engine` | Behaviour |
 |---|---|
 | `auto` (default) | `openai-pf-native` in an `opf_native` build, else `anonymize` when `uv` is on `PATH`, else no engine pass; a start failure is a warning |
-| `builtin` | run the [built-in Japanese and English rules](pii-detection.md#builtin) locally, without a model download or server |
+| `builtin` | use the [crash redaction pipeline](telemetry.md#redaction-pipeline) locally, including Japanese and English PII rules and extra protection for numbers in identifier fields |
 | `anonymize`, `openai-pf-native` | that engine; a start failure aborts before anything is saved or sent |
 | `off` | patterns and detectors only |
 
-The engine settings (`--pii-engine-cmd`, `--pii-model`, timeouts) use the
-`scan` defaults. The engine pass is capped at 10 s and the detector pass at
-2 s; on timeout or engine error the text keeps the redaction done so far.
+With `builtin`, detected PII is replaced with `[PII:<TYPE>]`. If that PII
+pass fails or times out, `[PII:UNAVAILABLE]` replaces the entire message.
+For the other engines, the engine settings (`--pii-engine-cmd`, `--pii-model`,
+timeouts) use the `scan` defaults. The engine pass is capped at 10 s and the
+detector pass at 2 s; on timeout or engine error the text keeps the redaction
+done so far.
 
 The report also carries minimal build context:
 

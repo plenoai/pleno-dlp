@@ -515,7 +515,7 @@ func decodePercentCandidate(data []byte) []byte {
 		}
 		decoded = append(decoded, data[i])
 	}
-	if !changed || len(decoded) == len(data) || !mostlyPrintable(decoded) {
+	if !changed || len(decoded) == len(data) || !readablePercent(decoded) {
 		return nil
 	}
 	return decoded

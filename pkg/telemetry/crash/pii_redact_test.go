@@ -14,6 +14,89 @@ const sampleFeedback = `scan of the 山田太郎 monorepo at Acme Holdings OOMs 
 contact alice@example.com, config at /Users/alice/work/.pleno-dlp.yaml,
 token ***REDACTED*** leaked in logs.`
 
+const (
+	crashNameJA = "星杜澄葉"
+	crashNameEN = "Kestrel Quill"
+)
+
+func TestNewRedactorUsesBuiltinPII(test *testing.T) {
+	red := NewRedactor(envFunc(nil), nil)
+	cases := []struct{ name, input, want string }{
+		{"names", "panic: owner: " + crashNameEN + "\x00; 氏名：" + crashNameJA + "。", "panic: owner: [PII:PERSON] ; 氏名：[PII:PERSON]。"},
+		{"span", "project: " + crashNameEN + "; contact: " + crashNameEN, "project: " + crashNameEN + "; contact: [PII:PERSON]"},
+		{"slash_fields", "owner: " + crashNameEN + " /氏名: " + crashNameJA + " /contact: Indigo Vale; file: /var/tmp/fixture.log", "owner: [PII:PERSON] [PATH]: [PII:PERSON] [PATH]: [PII:PERSON]; file: [PATH]"},
+		{"slash_partial", "trace /contact：Indigo Vale; file: /var/tmp/fixture.log", "trace [PATH][PII:PERSON]; file: [PATH]"},
+		{"contact", "panic: phone: 202-555-0146; mail: fixture@example.test", "panic: phone: [PII:PHONE_NUMBER]; mail: [EMAIL]"},
+		{"address_en", "panic: address: 48 Fictional Lane", "panic: address: [PII:ADDRESS]"},
+		{"address_ja", "panic: 住所：宙庭県ひかり市雫台7丁目8番地9号", "panic: 住所：[PII:ADDRESS]"},
+		{"frames", sampleStack, (&Redactor{Prefixes: red.Prefixes}).Redact(sampleStack)},
+	}
+	for _, tc := range cases {
+		test.Run(tc.name, func(test *testing.T) {
+			test.Parallel()
+			got := red.Redact(tc.input)
+			if got != tc.want {
+				test.Fatalf("Redact(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+			if again := red.Redact(got); again != got {
+				test.Fatalf("redacting again returned %q, want %q", again, got)
+			}
+		})
+	}
+}
+
+type externalPIIDetector struct {
+	panicDetector
+	kind detectors.DetectorType
+}
+
+func (external externalPIIDetector) Type() detectors.DetectorType { return external.kind }
+
+func TestNewRedactorKeepsSecretDetectorsAndExcludesScanPII(test *testing.T) {
+	dets := []detectors.Detector{
+		externalPIIDetector{kind: detectors.PIIAnonymize},
+		fakeDetector{secret: "zzkey=example"},
+		externalPIIDetector{kind: detectors.PIIOpenAIPF},
+	}
+	red := NewRedactor(envFunc(nil), func() []detectors.Detector { return dets })
+	if len(red.Detectors) != 1 || dets[0].Type() != detectors.PIIAnonymize || dets[2].Type() != detectors.PIIOpenAIPF {
+		test.Fatalf("unexpected detector lists: crash %v, supplied %v", red.Detectors, dets)
+	}
+	if got, want := red.Redact("zzkey=example; owner: "+crashNameEN), "[REDACTED:"+detectors.DetectorType(1).String()+"]; owner: [PII:PERSON]"; got != want {
+		test.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestNewRedactorHonorsExplicitPII(test *testing.T) {
+	red := NewRedactor(envFunc(nil), nil)
+	red.PII = func(context.Context, string) ([]PIIMatch, error) {
+		return []PIIMatch{{Type: "CUSTOM", Text: "fixture"}}, nil
+	}
+	if got, want := red.Redact("owner: "+crashNameEN+"; fixture"), "owner: "+crashNameEN+"; [PII:CUSTOM]"; got != want {
+		test.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestBuiltinPIITimeoutSuppressesField(test *testing.T) {
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	if got := scrubBuiltinPII(ctx, redactionText{value: "owner: " + crashNameEN}); got != builtinPIIUnavailable {
+		test.Fatalf("expired builtin PII pass returned %q", got)
+	}
+}
+
+func TestBuiltinPIIPreservesOverlappingSecretRedaction(test *testing.T) {
+	secret := crashNameJA + "; zzkey=fixture"
+	redactor := NewRedactor(envFunc(nil), func() []detectors.Detector {
+		return []detectors.Detector{fakeDetector{secret: secret}}
+	})
+	input := "owner: " + crashNameEN + " /氏名: " + secret + "; file: /var/tmp/fixture.log"
+	want := "owner: [PII:PERSON] [PATH]: [REDACTED:" + detectors.DetectorType(1).String() + "]; file: [PATH]"
+	if got := redactor.Redact(input); got != want {
+		test.Fatalf("Redact(%q) = %q, want %q", input, got, want)
+	}
+}
+
 func TestRedactPIIEngineMatches(t *testing.T) {
 	var seen string
 	r := &Redactor{PII: func(_ context.Context, text string) ([]PIIMatch, error) {

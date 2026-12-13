@@ -23,7 +23,10 @@ const streamInlineRadius = 64 << 10
 // returns which findings were mapped; the rest keep the raw-lookup fallback.
 func (b *streamFindingBatch) resolveDecoded(ctx context.Context, e *Engine, c *sources.Chunk, cache *streamMatchCache) []bool {
 	mapped := make([]bool, len(b.findings))
-	if b.source == "" && !b.hasBuiltinPII || b.variant == nil || cache == nil || cache.reader == nil {
+	for index := range b.explicit {
+		mapped[index] = true
+	}
+	if b.source == "" && !b.hasBuiltinPII && len(b.explicit) == 0 || b.variant == nil || cache == nil || cache.reader == nil {
 		return mapped
 	}
 	var idx []int
@@ -31,6 +34,17 @@ func (b *streamFindingBatch) resolveDecoded(ctx context.Context, e *Engine, c *s
 	var check []byte
 	for i := range b.findings {
 		f := &b.findings[i]
+		if span, ok := b.explicit[i]; ok {
+			if span.end > span.start && span.end <= b.variantSize {
+				if b.source == "" {
+					b.resolveExplicit(ctx, e, c, cache, f, span)
+				} else {
+					idx = append(idx, i)
+					spans = append(spans, [2]int64{span.start, span.end})
+				}
+			}
+			continue
+		}
 		raw := f.Result.Raw
 		if len(raw) == 0 {
 			continue
@@ -104,6 +118,10 @@ func (b *streamFindingBatch) resolveDecoded(ctx context.Context, e *Engine, c *s
 	for k, j := range order {
 		f := &b.findings[idx[j]]
 		s, end := src[j][0], src[j][1]
+		if _, ok := b.explicit[idx[j]]; ok {
+			b.resolveExplicit(ctx, e, c, cache, f, explicitRange{start: s, end: end, newlines: newlines[k]})
+			continue
+		}
 		if hasSourceLine(f.Chunk) {
 			base := sourceLine(f.Chunk)
 			if base <= 0 {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,139 @@ func TestFromData_Negative(t *testing.T) {
 	res, _ := redactiontest.FromData(t, Scanner{}, context.Background(), false, []byte("not-a-jwt"))
 	if len(res) != 0 {
 		t.Fatalf("expected 0, got %d", len(res))
+	}
+}
+
+func TestFromData_RequiresHeaderAlgorithm(test *testing.T) {
+	for _, fixture := range []struct {
+		name   string
+		header map[string]any
+	}{
+		{"empty header", map[string]any{}},
+		{"missing algorithm", map[string]any{"typ": "JWT"}},
+		{"numeric algorithm", map[string]any{"alg": 123}},
+		{"null algorithm", map[string]any{"alg": nil}},
+		{"empty algorithm", map[string]any{"alg": ""}},
+		{"blank algorithm", map[string]any{"alg": " \t\u2003"}},
+	} {
+		test.Run(fixture.name, func(subtest *testing.T) {
+			token := makeJWT(subtest, fixture.header, map[string]any{"sub": "fixture"})
+			results, err := redactiontest.FromData(subtest, Scanner{}, context.Background(), false, []byte(token))
+			if err != nil || len(results) != 0 {
+				subtest.Errorf("detected %d tokens, want 0, error %v", len(results), err)
+			}
+		})
+	}
+}
+
+func TestKeywords_RecognizeObjectsWithLeadingWhitespace(test *testing.T) {
+	keywords := (Scanner{}).Keywords()
+	whitespace := []string{"", " ", "\t", "\r", "\n"}
+	for _, first := range whitespace {
+		for _, second := range whitespace {
+			for _, object := range []string{"{}", "{ \t}", `{"sub":"fixture"}`} {
+				segment := "." + base64.RawURLEncoding.EncodeToString([]byte(first+second+object))
+				if !slices.ContainsFunc(keywords, func(keyword string) bool { return strings.Contains(segment, keyword) }) {
+					test.Errorf("missing keyword for encoded object %q", segment)
+				}
+			}
+		}
+	}
+}
+
+func TestFromData_HeaderAfterLongHyphenatedLabel(test *testing.T) {
+	label := strings.Repeat("example-Content-Invalid-Document-eyJ-", 128)
+	for _, fixture := range []struct {
+		name  string
+		token string
+		alg   string
+	}{
+		{"literal key", "eyJhbGciOiJIUzI1NiJ9.e30.batch-sample-", "HS256"},
+		{"escaped key", "eyJhXHUwMDZjZyI6ImV4YW1wbGUtYWxnIn0.e30.local-demo", "example-alg"},
+	} {
+		test.Run(fixture.name, func(subtest *testing.T) {
+			input := "https://sample.invalid/" + label + fixture.token + "/end"
+			results, err := redactiontest.FromData(subtest, Scanner{}, context.Background(), false, []byte(input))
+			if err != nil || len(results) != 1 {
+				subtest.Fatalf("detected %d tokens, want 1, error %v", len(results), err)
+			}
+			result := results[0]
+			if string(result.Raw) != fixture.token || result.ExtraData["alg"] != fixture.alg || result.Verified {
+				subtest.Errorf("unexpected detection span, algorithm or verification state: %q, %q, %t", result.Raw, result.ExtraData["alg"], result.Verified)
+			}
+		})
+	}
+}
+
+func TestFromData_EmptyClaimsAndUnsigned(test *testing.T) {
+	for _, fixture := range []struct {
+		name     string
+		token    string
+		severity detectors.Severity
+	}{
+		{"empty claims", "eyJhbGciOiJIUzI1NiJ9.e30.sample-signature-", detectors.SeverityUnknown},
+		{"unsigned empty claims", "eyJhbGciOiJub25lIn0.e30.", detectors.SeverityCritical},
+		{"unsigned expired claims", "eyJhbGciOiJub25lIn0.eyJleHAiOjF9.", detectors.SeverityCritical},
+		{"padded objects with whitespace", "IHsiYWxnIjoibm9uZSJ9IA==.Cnt9CQ==.", detectors.SeverityCritical},
+	} {
+		test.Run(fixture.name, func(subtest *testing.T) {
+			results, err := redactiontest.FromData(subtest, Scanner{}, context.Background(), false, []byte(fixture.token))
+			if err != nil || len(results) != 1 {
+				subtest.Fatalf("detected %d tokens, want 1, error %v", len(results), err)
+			}
+			result := results[0]
+			if string(result.Raw) != fixture.token || result.Severity != fixture.severity || result.Verified {
+				subtest.Errorf("unexpected detection span, severity or verification state: %q, %v, %t", result.Raw, result.Severity, result.Verified)
+			}
+			if fixture.severity == detectors.SeverityCritical && result.ExtraData["jwt_alg_none"] != "true" {
+				subtest.Errorf("missing jwt_alg_none: %v", result.ExtraData)
+			}
+		})
+	}
+}
+
+func TestFromData_RejectsNonObjects(test *testing.T) {
+	for _, fixture := range []struct {
+		name  string
+		token string
+	}{
+		{"null header", "bnVsbA.eyJzdWIiOiJzYW1wbGUifQ.sample-signature-"},
+		{"array claims", "eyJhbGciOiJIUzI1NiJ9.WyJmaXh0dXJlIl0.sample-signature-"},
+		{"malformed header", "eyJmaXh0dXJlIjoiYnJva2VuIiw.eyJzdWIiOiJzYW1wbGUifQ.sample-signature-"},
+		{"malformed base64url header", "eyJhbGciOiJIUzI1NiJ9A.e30.sample-signature-"},
+		{"trailing JSON in claims", "eyJhbGciOiJIUzI1NiJ9.eyJmaXh0dXJlIjoic2FtcGxlIn17IH0.sample-signature-"},
+		{"missing required signature", "eyJhbGciOiJIUzI1NiJ9.e30."},
+	} {
+		test.Run(fixture.name, func(subtest *testing.T) {
+			results, err := redactiontest.FromData(subtest, Scanner{}, context.Background(), false, []byte(fixture.token))
+			if err != nil || len(results) != 0 {
+				subtest.Errorf("detected %d tokens, want 0, error %v", len(results), err)
+			}
+		})
+	}
+}
+
+func TestFromData_AdjacentTokenSpans(test *testing.T) {
+	const signed = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzYW1wbGUifQ.sample-signature-"
+	const unsigned = "eyJhbGciOiJub25lIn0.e30."
+	for _, fixture := range []struct {
+		name  string
+		input string
+	}{
+		{"punctuation", "(" + signed + "," + unsigned + ")"},
+		{"period separator", signed + "." + unsigned + "."},
+		{"path separators", "https://sample.invalid/" + signed + "/" + unsigned + "/end"},
+		{"hyphen before header", "token-" + signed + ";" + unsigned},
+	} {
+		test.Run(fixture.name, func(subtest *testing.T) {
+			results, err := redactiontest.FromData(subtest, Scanner{}, context.Background(), false, []byte(fixture.input))
+			if err != nil || len(results) != 2 {
+				subtest.Fatalf("detected %d tokens, want 2, error %v", len(results), err)
+			}
+			if string(results[0].Raw) != signed || string(results[1].Raw) != unsigned {
+				subtest.Errorf("unexpected detection spans: %q, %q", results[0].Raw, results[1].Raw)
+			}
+		})
 	}
 }
 

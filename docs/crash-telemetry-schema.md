@@ -55,9 +55,11 @@ Every field is required: the Go client never omits one (none are
 ## What is never in a report
 
 No field carries scanned file content, a matched secret, or a raw
-credential. `command`, `message`, and `stack` are redacted by the client
-before they are set. The relay's closed allowlist is the backstop: an
-unexpected key is a hard rejection, not a warning.
+credential. Before local storage, the client redacts `command`, `message`,
+and `stack` even when uploads are disabled. The built-in Japanese and
+English rules replace detected PII with `[PII:<TYPE>]`. If that pass fails
+or times out, `[PII:UNAVAILABLE]` replaces the affected field. The relay
+rejects unexpected keys.
 
 ## Versioning policy
 

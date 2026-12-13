@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -2377,25 +2378,77 @@ func TestScanStdin_FailOn(t *testing.T) {
 	}
 }
 
+const stdinAWSKeyPrefix = "aws_access_key="
+
+func assertStdinAWSFinding(test *testing.T, stdout, stderr *bytes.Buffer, label string) {
+	test.Helper()
+	if bytes.Contains(stdout.Bytes(), []byte(fixtureAWSKey)) {
+		test.Fatal("stdout contains the complete AWS key ID")
+	}
+	if bytes.Contains(stderr.Bytes(), []byte(fixtureAWSKey)) {
+		test.Fatal("stderr contains the complete AWS key ID")
+	}
+
+	var records []struct {
+		Detector   string `json:"detector"`
+		SecretHash string `json:"secret_hash"`
+		Start      *int   `json:"start"`
+		End        *int   `json:"end"`
+		Verified   *bool  `json:"verified"`
+		Verdict    string `json:"verdict"`
+		Redacted   string `json:"redacted"`
+		Source     struct {
+			Type     string `json:"type"`
+			Metadata struct {
+				Label string `json:"label"`
+			} `json:"metadata"`
+		} `json:"source"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &records); err != nil {
+		test.Fatalf("stdout must be a JSON array: %v\n%s", err, stdout.String())
+	}
+	if len(records) != 1 {
+		test.Fatalf("want one JSON finding, got %d\n%s", len(records), stdout.String())
+	}
+	finding := records[0]
+	if finding.Detector != "AWS" {
+		test.Errorf("detector = %q, want AWS", finding.Detector)
+	}
+	wantHash := fmt.Sprintf("%x", sha256.Sum256([]byte(fixtureAWSKey)))
+	if finding.SecretHash != wantHash {
+		test.Errorf("secret_hash = %q, want %q", finding.SecretHash, wantHash)
+	}
+	wantStart := len(stdinAWSKeyPrefix)
+	wantEnd := wantStart + len(fixtureAWSKey)
+	if finding.Start == nil || finding.End == nil || *finding.Start != wantStart || *finding.End != wantEnd {
+		test.Errorf("want byte range [%d, %d)\n%s", wantStart, wantEnd, stdout.String())
+	}
+	if finding.Source.Type != "stdin" || finding.Source.Metadata.Label != label {
+		test.Errorf("source type and label = %q, %q, want stdin, %q", finding.Source.Type, finding.Source.Metadata.Label, label)
+	}
+	if finding.Verified == nil || *finding.Verified || finding.Verdict != "unverified" {
+		test.Errorf("want verified=false and verdict=unverified\n%s", stdout.String())
+	}
+	if finding.Redacted != "AKIA..." {
+		test.Errorf("redacted = %q, want AKIA...", finding.Redacted)
+	}
+}
+
 func TestScanStdin_FindsSecretFromPipe(t *testing.T) {
 	resetCommandFlags(t)
 
-	var out bytes.Buffer
+	const label = "test-pipe"
+	var out, errBuf bytes.Buffer
 	Root.SetOut(&out)
-	Root.SetErr(&out)
-	Root.SetIn(strings.NewReader("aws_access_key=AKIA1234567890ABCDEF\n"))
-	Root.SetArgs([]string{"scan", "--format", "json", "stdin", "--label", "test-pipe"})
+	Root.SetErr(&errBuf)
+	Root.SetIn(strings.NewReader(stdinAWSKeyPrefix + fixtureAWSKey + "\n"))
+	Root.SetArgs([]string{"scan", "--no-verify", "--format", "json", "stdin", "--label", label})
 
 	err := Root.Execute()
 	if !IsFindingsError(err) {
-		t.Fatalf("stdin findings at the threshold must return a findings error; got %v\noutput:\n%s", err, out.String())
+		t.Fatalf("stdin findings at the threshold must return a findings error, got %v", err)
 	}
-	if !strings.Contains(out.String(), "test-pipe") {
-		t.Errorf("expected --label to ride through to output:\n%s", out.String())
-	}
-	if !strings.Contains(out.String(), "AKIA1234567890ABCDEF") {
-		t.Errorf("expected the finding to still be reported on stdout:\n%s", out.String())
-	}
+	assertStdinAWSFinding(t, &out, &errBuf, label)
 }
 
 // TestScanStdin_DiffAttachesRealPaths checks that `scan stdin --diff`
@@ -2661,22 +2714,20 @@ func TestScanStdin_TruncatedButFoundStillReportsFindings(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	Root.SetOut(&out)
 	Root.SetErr(&errBuf)
-	secretLine := "aws_access_key=AKIA1234567890ABCDEF\n"
+	secretLine := stdinAWSKeyPrefix + fixtureAWSKey + "\n"
 	Root.SetIn(strings.NewReader(secretLine + strings.Repeat("x", 4096)))
-	Root.SetArgs([]string{"scan", "--format", "json", "stdin", "--max-bytes", "40"})
+	Root.SetArgs([]string{"scan", "--no-verify", "--format", "json", "stdin", "--max-bytes", "40"})
 
 	err := Root.Execute()
 	if !IsFindingsError(err) {
-		t.Fatalf("truncated stdin with a finding must return a findings error; got %v\nstdout:\n%s\nstderr:\n%s", err, out.String(), errBuf.String())
+		t.Fatalf("truncated stdin with a finding must return a findings error, got %v", err)
 	}
+	assertStdinAWSFinding(t, &out, &errBuf, "<stdin>")
 	if !strings.Contains(errBuf.String(), "max_bytes") {
 		t.Errorf("expected truncation warning on stderr; got:\n%s", errBuf.String())
 	}
-	if !strings.Contains(errBuf.String(), "finding(s)") {
+	if !strings.Contains(errBuf.String(), "40 byte(s), 1 finding(s)") {
 		t.Errorf("expected end-of-scan summary on stderr; got:\n%s", errBuf.String())
-	}
-	if !strings.Contains(out.String(), "AKIA1234567890ABCDEF") {
-		t.Errorf("expected the finding to still be reported on stdout:\n%s", out.String())
 	}
 }
 

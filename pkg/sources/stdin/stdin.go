@@ -128,6 +128,9 @@ func (s *Source) Chunks(ctx context.Context, ch chan<- *sources.Chunk) error {
 	select {
 	case ch <- chunk:
 	case <-ctx.Done():
+		if truncated {
+			return errors.Join(errStdinTruncated, ctx.Err())
+		}
 		return ctx.Err()
 	}
 	if truncated {

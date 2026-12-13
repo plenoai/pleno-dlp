@@ -11,7 +11,6 @@ import (
 
 	"github.com/plenoai/pleno-dlp/pkg/piiengine"
 	"github.com/plenoai/pleno-dlp/pkg/piiengine/anonymize"
-	"github.com/plenoai/pleno-dlp/pkg/piiengine/builtin"
 	"github.com/plenoai/pleno-dlp/pkg/telemetry/crash"
 )
 
@@ -22,12 +21,16 @@ var feedbackLookPath = exec.LookPath
 // never spawn or load a real engine.
 var feedbackStartPII = startFeedbackPII
 
+func normalizeFeedbackPIIEngine(flag string) string {
+	return strings.ToLower(strings.TrimSpace(flag))
+}
+
 // feedbackPIIEngineMode resolves the feedback --pii-engine value. "auto"
 // selects openai-pf-native in an opf_native build, otherwise anonymize when
 // its uv runtime is on PATH, otherwise off. explicit reports whether a start
 // failure must be fatal rather than a warning.
 func feedbackPIIEngineMode(flag string) (mode string, explicit bool, err error) {
-	mode = strings.ToLower(strings.TrimSpace(flag))
+	mode = normalizeFeedbackPIIEngine(flag)
 	switch mode {
 	case "", "auto":
 		if nativeOPFBuilt {
@@ -54,10 +57,7 @@ func startFeedbackPII(ctx context.Context, cmd *cobra.Command, stderr io.Writer,
 	}
 	switch mode {
 	case "builtin":
-		engine := builtin.New()
-		return func(ctx context.Context, text string) ([]crash.PIIMatch, error) {
-			return analyzeFeedback(ctx, engine, text)
-		}, nil, nil
+		return crash.BuiltinPIIMatches, nil, nil
 	case "anonymize":
 		stop, err = startAnonymize(ctx, cmd, stderr)
 	case "openai-pf-native":

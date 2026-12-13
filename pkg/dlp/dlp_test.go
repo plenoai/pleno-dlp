@@ -4,12 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/plenoai/pleno-dlp/pkg/detectors"
+	"github.com/plenoai/pleno-dlp/pkg/engine"
 )
 
 // Split so the repository's own pre-commit scan does not flag the fixture.
@@ -43,6 +47,72 @@ func TestScanBytesIncludeRawAndDetectorFilter(t *testing.T) {
 	}
 	if _, err := ScanBytes(context.Background(), nil, ScanOptions{Detectors: []string{"NoSuch"}}); !errors.Is(err, ErrUnknownDetector) {
 		t.Fatalf("want ErrUnknownDetector, got %v", err)
+	}
+}
+
+func TestScanBytesRedactsExtraData(test *testing.T) {
+	const secret = "voyageCreek.47Az"
+	data := []byte("machine sample.invalid login account-" + secret + " password " + secret + "\n")
+	for _, includeRaw := range []bool{false, true} {
+		got, err := ScanBytes(context.Background(), data, ScanOptions{
+			Detectors:  []string{"Netrc"},
+			IncludeRaw: includeRaw,
+		})
+		if err != nil || len(got) != 1 {
+			test.Fatalf("IncludeRaw=%t: got %d findings, %v", includeRaw, len(got), err)
+		}
+		finding := got[0]
+		if _, exists := finding.ExtraData["login"]; exists {
+			test.Error("metadata retains login containing the complete secret")
+		}
+		if includeRaw {
+			if finding.Raw != secret {
+				test.Error("IncludeRaw omitted the raw secret")
+			}
+			finding.Raw = ""
+		}
+		encoded, err := json.Marshal(finding)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if strings.Contains(string(encoded), secret) {
+			test.Errorf("IncludeRaw=%t: complete secret outside the Raw field", includeRaw)
+		}
+	}
+}
+
+func TestCollectorPreservesSafeExtraData(test *testing.T) {
+	const raw, rawV2 = "voyageCreek.47Az", "cedarValley.83Jt"
+	wantPublic := map[string]string{
+		"finding_class": "pii",
+		"pii_kind":      "OPF_SECRET",
+	}
+	result := detectors.Result{
+		Raw:   []byte(raw),
+		RawV2: []byte(rawV2),
+		ExtraData: map[string]string{
+			"finding_class":      "pii",
+			"pii_kind":           "OPF_SECRET",
+			"login":              "tenant-" + raw,
+			"account":            "tenant-" + rawV2,
+			"attribute-" + raw:   "enabled",
+			"attribute-" + rawV2: "enabled",
+		},
+	}
+	wantInternal := maps.Clone(result.ExtraData)
+	for _, includeRaw := range []bool{false, true} {
+		sink := &collector{includeRaw: includeRaw}
+		sink.Emit(engine.Finding{Result: result})
+		if len(sink.out) != 1 {
+			test.Fatalf("IncludeRaw=%t: got %d findings, want one", includeRaw, len(sink.out))
+		}
+		finding := sink.out[0]
+		if !maps.Equal(finding.ExtraData, wantPublic) {
+			test.Errorf("IncludeRaw=%t: public metadata = %v, want %v", includeRaw, finding.ExtraData, wantPublic)
+		}
+		if !maps.Equal(result.ExtraData, wantInternal) || string(result.Raw) != raw || string(result.RawV2) != rawV2 {
+			test.Errorf("IncludeRaw=%t: collecting the finding changed the detector's internal data", includeRaw)
+		}
 	}
 }
 

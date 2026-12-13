@@ -13,8 +13,38 @@ import (
 
 const (
 	windowSize  = 64 << 10
-	contextSize = 1024
+	contextSize = 4 << 10
 )
+
+type scanClass uint8
+
+const (
+	scanOrdinary scanClass = iota
+	scanContext
+	scanNumber
+	scanName
+	scanUnicode
+)
+
+var scanByByte = func() [256]scanClass {
+	var classes [256]scanClass
+	for char := '0'; char <= '9'; char++ {
+		classes[char] = scanNumber
+	}
+	for char := 'A'; char <= 'Z'; char++ {
+		classes[char] = scanName
+	}
+	for _, char := range " :=" {
+		classes[char] = scanContext
+	}
+	for _, char := range "+(" {
+		classes[char] = scanNumber
+	}
+	for char := utf8.RuneSelf; char < len(classes); char++ {
+		classes[char] = scanUnicode
+	}
+	return classes
+}()
 
 type Engine struct{}
 
@@ -25,6 +55,10 @@ func (engine *Engine) Analyze(ctx context.Context, text, _ string) ([]piiengine.
 }
 
 func (engine *Engine) AnalyzeReader(ctx context.Context, reader io.ReaderAt, length int64) ([]piiengine.Finding, error) {
+	return engine.analyzeReader(ctx, reader, length, false)
+}
+
+func (engine *Engine) analyzeReader(ctx context.Context, reader io.ReaderAt, length int64, redact bool) ([]piiengine.Finding, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -35,7 +69,7 @@ func (engine *Engine) AnalyzeReader(ctx context.Context, reader io.ReaderAt, len
 	buffer := make([]byte, min(size, windowSize+2*contextSize))
 	previousStart, previousEnd := 0, 0
 	var findings []piiengine.Finding
-	for offset := 0; offset < size; {
+	for offset, cursor := 0, 0; offset < size; {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -57,17 +91,12 @@ func (engine *Engine) AnalyzeReader(ctx context.Context, reader io.ReaderAt, len
 		if offset == 0 && bytes.IndexByte(text[:min(len(text), 512)], 0) >= 0 {
 			return nil, ctx.Err()
 		}
-		matches, err := engine.analyzeWindow(ctx, text)
+		var err error
+		cursor, findings, err = engine.analyzeWindow(ctx, text, start, cursor-start, next-start, findings, redact)
 		if err != nil {
 			return nil, err
 		}
-		for _, match := range matches {
-			match.Start += start
-			match.End += start
-			if match.Start >= offset && match.Start < next {
-				findings = append(findings, match)
-			}
-		}
+		cursor += start
 		offset = next
 	}
 	if err := ctx.Err(); err != nil {
@@ -76,41 +105,101 @@ func (engine *Engine) AnalyzeReader(ctx context.Context, reader io.ReaderAt, len
 	return findings, nil
 }
 
-func (engine *Engine) analyzeWindow(ctx context.Context, text []byte) ([]piiengine.Finding, error) {
-	var findings []piiengine.Finding
-	checkAt := 0
-	for pos := 0; pos < len(text); {
+func (engine *Engine) analyzeWindow(ctx context.Context, text []byte, origin, pos, limit int, findings []piiengine.Finding, redact bool) (int, []piiengine.Finding, error) {
+	emailStart, emailEnd := nextEmail(text, pos)
+	var names nameScanner
+	checkAt := pos
+	for pos < limit {
 		if pos >= checkAt {
 			if err := ctx.Err(); err != nil {
-				return nil, err
+				return 0, nil, err
 			}
 			checkAt = pos + 4096
 		}
-		char, width := rune(text[pos]), 1
-		if char >= utf8.RuneSelf {
-			char, width = utf8.DecodeRune(text[pos:])
+		if pos == emailStart {
+			findings = appendFinding(findings, text, origin, emailStart, emailEnd, "EMAIL_ADDRESS", 0.95)
+			pos = emailEnd
+			emailStart, emailEnd = nextEmail(text, pos)
+			continue
+		}
+		first := text[pos]
+		class := scanByByte[first]
+		if class == scanOrdinary {
+			pos++
+			continue
+		}
+		char, width := rune(first), 1
+		if class == scanUnicode {
+			char, width = names.decode(text, pos)
+			switch {
+			case char == '：' || char == 'は' || char == '〒':
+				class = scanContext
+			case isNumberStart(char):
+				class = scanNumber
+			}
 		}
 		start, end := pos, pos
 		var kind string
-		var score float64
-		switch {
-		case char == '@':
-			start, end = emailAt(text, pos)
-			kind, score = "EMAIL_ADDRESS", 0.95
-		case isNumberStart(char):
-			kind, end, score = numberAt(text, pos)
-		case char == ':' || char == '：' || char == '=' || char == 'は' || char == '〒' || char == ' ':
+		score := 0.85
+		switch class {
+		case scanNumber:
+			kind, end, score = numberAt(text, pos, redact)
+		case scanContext:
 			kind, start, end = contextAt(text, pos, char, width)
-			score = 0.85
+			if char == 'は' && end <= start {
+				kind, start, end = "PERSON", pos, names.nameAt(text, pos, char)
+			}
+		case scanName, scanUnicode:
+			kind, end = "PERSON", names.nameAt(text, pos, char)
+			if redact && end > pos && redactionFieldRoleAt(text, pos, end) {
+				end = pos
+			}
+		}
+		if redact && end <= start && (class == scanContext || char == '＝' || char == 'が' || char == '　') {
+			kind = "PERSON"
+			start, end = redactionNameAt(text, pos, char, width)
 		}
 		if end <= start {
 			pos += width
 			continue
 		}
-		findings = append(findings, piiengine.Finding{
-			EntityType: kind, Start: start, End: end, Text: string(text[start:end]), Score: score,
-		})
-		pos = end
+		if kind == "ADDRESS" && emailStart < end {
+			emailStart, emailEnd = nextEmail(text, end)
+		}
+		for emailStart < end {
+			if start < emailStart {
+				findings = appendFinding(findings, text, origin, start, emailStart, kind, score)
+			}
+			findings = appendFinding(findings, text, origin, emailStart, emailEnd, "EMAIL_ADDRESS", 0.95)
+			start = max(start, emailEnd)
+			emailStart, emailEnd = nextEmail(text, emailEnd)
+		}
+		if start < end {
+			findings = appendFinding(findings, text, origin, start, end, kind, score)
+		}
+		pos = max(start, end)
 	}
-	return findings, nil
+	return pos, findings, nil
+}
+
+func nextEmail(text []byte, from int) (int, int) {
+	for search := from; search < len(text); {
+		offset := bytes.IndexByte(text[search:], '@')
+		if offset < 0 {
+			break
+		}
+		at := search + offset
+		start, end := emailAt(text, at)
+		if start >= from && end > start {
+			return start, end
+		}
+		search = at + 1
+	}
+	return len(text), len(text)
+}
+
+func appendFinding(findings []piiengine.Finding, text []byte, origin, start, end int, kind string, score float64) []piiengine.Finding {
+	return append(findings, piiengine.Finding{
+		EntityType: kind, Start: origin + start, End: origin + end, Text: string(text[start:end]), Score: score,
+	})
 }

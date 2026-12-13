@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -52,9 +53,12 @@ type Redactor struct {
 	// PII optionally runs a PII engine (anonymize, openai-pf-native) over
 	// the redacted text; every returned match is replaced with
 	// "[PII:<type>]". It catches names, non-ASCII identifiers and other
-	// free-text PII the patterns miss. Nil skips the pass; an error or a
-	// timeout keeps the text as redacted so far.
+	// free-text PII the patterns miss. This callback overrides the builtin
+	// pass installed by NewRedactor. An error or a timeout keeps the text
+	// as redacted so far. The callback must honor its context deadline.
 	PII func(ctx context.Context, text string) ([]PIIMatch, error)
+
+	builtinPII func(redactionText) string
 }
 
 // PIIMatch is one entity found by a PII engine.
@@ -89,7 +93,7 @@ func EnvPrefixes(getenv func(string) string, home string) map[string]string {
 }
 
 // Redact applies the full pipeline: frame normalization, path rewriting,
-// PII/URL/token patterns, then the secret-detector pass.
+// PII/URL/token patterns, the secret-detector pass, and PII analysis.
 func (r *Redactor) Redact(s string) string {
 	if s == "" {
 		return s
@@ -101,11 +105,24 @@ func (r *Redactor) Redact(s string) string {
 	s = emailRe.ReplaceAllString(s, "[EMAIL]")
 	s = ipv6Re.ReplaceAllString(s, "[IP]")
 	s = ipv4Re.ReplaceAllString(s, "[IP]")
-	s = unixPathRe.ReplaceAllStringFunc(s, redactUnixPath)
-	s = winPathRe.ReplaceAllString(s, "[PATH]")
-	s = tokenRe.ReplaceAllStringFunc(s, redactToken)
-	s = r.scrubSecrets(s)
-	return r.scrubPII(s)
+	builtin := r.PII == nil && r.builtinPII != nil
+	field := redactionText{value: s}
+	unixPaths := unixPathRe.FindAllStringIndex(s, -1)
+	if builtin && len(unixPaths) > 0 {
+		field.source = s
+		field.offsets = make([]int, len(s))
+		for offset := range field.offsets {
+			field.offsets[offset] = offset
+		}
+	}
+	field.replace(unixPaths, redactUnixPath)
+	field.replacePattern(winPathRe, func(string) string { return "[PATH]" })
+	field.replacePattern(tokenRe, redactToken)
+	r.scrubSecrets(&field)
+	if builtin && field.value != "" {
+		return r.builtinPII(field)
+	}
+	return r.scrubPII(field.value)
 }
 
 // scrubPII replaces every PII-engine match. Matches are replaced by text, not
@@ -117,7 +134,7 @@ func (r *Redactor) scrubPII(s string) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), piiBudget)
 	defer cancel()
-	matches := safePII(ctx, r.PII, s)
+	matches := slices.Clone(safePII(ctx, r.PII, s))
 	sort.SliceStable(matches, func(i, j int) bool { return len(matches[i].Text) > len(matches[j].Text) })
 	for _, m := range matches {
 		if strings.TrimSpace(m.Text) == "" {
@@ -139,7 +156,7 @@ func safePII(ctx context.Context, f func(context.Context, string) ([]PIIMatch, e
 		}
 	}()
 	out, err := f(ctx, s)
-	if err != nil {
+	if err != nil || ctx.Err() != nil {
 		return nil
 	}
 	return out
@@ -217,35 +234,35 @@ func redactToken(m string) string {
 
 // scrubSecrets runs every registered detector offline and replaces matches.
 // A detector panic must not turn a crash report into a second crash.
-func (r *Redactor) scrubSecrets(s string) string {
-	if len(r.Detectors) == 0 {
-		return s
+func (redactor *Redactor) scrubSecrets(field *redactionText) {
+	if len(redactor.Detectors) == 0 {
+		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), detectorBudget)
 	defer cancel()
-	data := []byte(s)
+	data := []byte(field.value)
 	lower := bytes.ToLower(data)
-	for _, d := range r.Detectors {
+	for _, detector := range redactor.Detectors {
 		if ctx.Err() != nil {
 			break
 		}
-		if !keywordHit(lower, detectors.KeywordsWithFormats(d)) {
+		if !keywordHit(lower, detectors.KeywordsWithFormats(detector)) {
 			continue
 		}
-		results := safeFromData(ctx, d, data)
-		for _, res := range results {
-			ph := []byte("[REDACTED:" + res.DetectorType.String() + "]")
-			for _, raw := range [][]byte{res.Raw, res.RawV2} {
+		results := safeFromData(ctx, detector, data)
+		for _, result := range results {
+			placeholder := "[REDACTED:" + result.DetectorType.String() + "]"
+			for _, raw := range [][]byte{result.Raw, result.RawV2} {
 				if len(raw) > 0 {
-					data = bytes.ReplaceAll(data, raw, ph)
+					field.replaceLiteral(string(raw), placeholder)
 				}
 			}
 		}
 		if len(results) > 0 {
+			data = []byte(field.value)
 			lower = bytes.ToLower(data)
 		}
 	}
-	return string(data)
 }
 
 func keywordHit(lower []byte, kws []string) bool {

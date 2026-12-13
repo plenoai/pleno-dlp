@@ -22,11 +22,21 @@ func TestInlineAllowedAt(t *testing.T) {
 		{"same line", "a\nkey=SECRETVALUE # pleno-dlp:allow\nb\n", true},
 		{"next-line pragma", "# pleno-dlp:allow-next-line\nkey=SECRETVALUE\n", true},
 		{"next-line pragma at start of data", "// pleno-dlp:allow-next-line\nSECRETVALUE", true},
+		{"next-line pragma on secret line", "key=SECRETVALUE # pleno-dlp:allow-next-line\n", false},
+		{"next-line pragma with suffix", "# pleno-dlp:allow-next-line-disabled\nkey=SECRETVALUE\n", false},
+		{"next-line pragma with prefix", "# not-pleno-dlp:allow-next-line\nkey=SECRETVALUE\n", false},
 		{"plain allow on previous line does not apply", "# pleno-dlp:allow\nkey=SECRETVALUE\n", false},
 		{"next-line pragma two lines up", "# pleno-dlp:allow-next-line\n\nkey=SECRETVALUE\n", false},
 		{"pragma on following line", "key=SECRETVALUE\n# pleno-dlp:allow\n", false},
 		{"kingfisher compat", "key=SECRETVALUE # kingfisher:ignore\n", true},
 		{"gitleaks compat", "key=SECRETVALUE # gitleaks:allow\n", true},
+		{"word prefix", "key=SECRETVALUE # mypleno-dlp:allow\n", false},
+		{"word suffix", "key=SECRETVALUE # pleno-dlp:allowed\n", false},
+		{"compatibility word prefix", "key=SECRETVALUE # not_gitleaks:allow\n", false},
+		{"compatibility word suffix", "key=SECRETVALUE # kingfisher:ignored\n", false},
+		{"adjacent Unicode letters", "key=SECRETVALUE # 無pleno-dlp:allow pleno-dlp:allow外\n", false},
+		{"pragma between punctuation", "key=SECRETVALUE /* (pleno-dlp:allow): fixture */\r\n", true},
+		{"pragma after rejected occurrence", "key=SECRETVALUE # pleno-dlp:allow-next-line, pleno-dlp:allow\n", true},
 		{"no pragma", "key=SECRETVALUE\n", false},
 		{"pragma on another secret line", "x=SECRETVALUE\ny=OTHER # pleno-dlp:allow\n", false},
 	}
@@ -177,10 +187,13 @@ func TestBaselineMergeAndRoundTrip(t *testing.T) {
 }
 
 // TestEngineMarksInlineAllowed exercises the real engine path: a buffered
-// filesystem chunk with a same-line pragma is emitted with InlineAllowed.
+// filesystem chunk is evaluated for both kinds of inline pragma.
 func TestEngineMarksInlineAllowed(t *testing.T) {
 	// Split literals keep the repository's own pre-commit scan quiet.
-	data := []byte("a=AKIA" + "IOSFODNN7REALKEY # pleno-dlp:allow\nb=AKIA" + "IOSFODNN7OTHERKY\n")
+	data := []byte("a=AKIA" + "IOSFODNN7REALKEY # pleno-dlp:allow\n" +
+		"b=AKIA" + "IOSFODNN7OTHERKY\n" +
+		"c=AKIA" + "IOSFODNN7HEREKEY # pleno-dlp:allow-next-line\n" +
+		"d=AKIA" + "IOSFODNN7NEXTKEY\n")
 	dets := []detectors.Detector{inlineFixtureDetector{}}
 	sink := &captureSink{}
 	eng := NewWithDetectors(dets, Options{NoVerify: true}, sink)
@@ -196,7 +209,8 @@ func TestEngineMarksInlineAllowed(t *testing.T) {
 	for _, f := range sink.findings {
 		got[string(f.Result.Raw)] = f.InlineAllowed
 	}
-	if !got["AKIA"+"IOSFODNN7REALKEY"] || got["AKIA"+"IOSFODNN7OTHERKY"] {
+	if len(got) != 4 || !got["AKIA"+"IOSFODNN7REALKEY"] || got["AKIA"+"IOSFODNN7OTHERKY"] ||
+		got["AKIA"+"IOSFODNN7HEREKEY"] || !got["AKIA"+"IOSFODNN7NEXTKEY"] {
 		t.Fatalf("InlineAllowed by raw = %v", got)
 	}
 }

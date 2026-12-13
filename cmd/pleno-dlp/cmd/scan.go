@@ -367,7 +367,7 @@ func init() {
 	_ = scanGitCmd.MarkFlagRequired("repo")
 
 	scanStdinCmd.Flags().StringVar(&stdinOpts.label, "label", "", "label for the stdin input (rendered in output; default \"<stdin>\")")
-	scanStdinCmd.Flags().Int64Var(&stdinOpts.maxBytes, "max-bytes", 0, "buffer cap for stdin (0 = default 64 MiB); excess input is truncated and a warning is printed to stderr")
+	scanStdinCmd.Flags().Int64Var(&stdinOpts.maxBytes, "max-bytes", 0, "buffer cap for stdin (0 = default 64 MiB); truncation warns on stderr and turns an otherwise successful scan into exit 2")
 	scanStdinCmd.Flags().BoolVar(&stdinOpts.diff, "diff", false, "treat stdin as a unified diff: scan only added lines and report each finding at its real file path and line")
 
 	scanSQLDumpCmd.Flags().StringVar(&sqldumpOpts.format, "dump-format", "auto", "dump format: auto, mysql, postgres, sqlite")
@@ -945,21 +945,19 @@ func runScanCommon(cmd *cobra.Command, src sources.Source, cfg []byte, kind stri
 		if auditMeta != nil && coverageErr != nil {
 			auditMeta.SetAuditMeta(func(m *output.AuditMeta) { m.CoverageGaps = coverageErr.Total })
 		}
-		// Stdin truncation is not a fatal scan error: the chunk that was
-		// read (up to --max-bytes) has already been scanned and any
-		// findings already counted. Treating it as fatal would discard
-		// the summary and clobber the findings exit code. Warn on stderr
-		// and fall through so the summary prints and errFindingsFound is
-		// driven from the finding counter. Any other error is fatal.
 		if stdin.IsTruncationError(fatalErr) {
 			fmt.Fprintf(cmd.ErrOrStderr(),
 				"stdin: input exceeded max_bytes; trailing data was not scanned (raise --max-bytes to scan it all)\n")
-		} else if fatalErr == nil && coverageErr != nil {
-			// Degraded coverage is non-zero, but not an immediate abort: source
-			// units that succeeded already emitted valid findings and partial
-			// incremental state. Flush/output/persist those before returning the
-			// structured error so automation sees both the findings and the gap.
-		} else {
+			defer func() {
+				if retErr == errFindingsFound {
+					if onlyStdinTruncation(fatalErr) {
+						return
+					}
+					retErr = nil
+				}
+				retErr = errors.Join(retErr, fmt.Errorf("scan coverage incomplete: %w", fatalErr))
+			}()
+		} else if fatalErr != nil {
 			return restorePriorIncrementalState(fmt.Errorf("scan: %w", fatalErr))
 		}
 	}
@@ -1112,6 +1110,23 @@ func runScanCommon(cmd *cobra.Command, src sources.Source, cfg []byte, kind stri
 		return errFindingsFound
 	}
 	return nil
+}
+
+func onlyStdinTruncation(err error) bool {
+	for err != nil {
+		if joined, ok := err.(interface{ Unwrap() []error }); ok {
+			children := joined.Unwrap()
+			if len(children) != 1 {
+				return false
+			}
+			err = children[0]
+		} else if cause := errors.Unwrap(err); cause != nil {
+			err = cause
+		} else {
+			return stdin.IsTruncationError(err)
+		}
+	}
+	return false
 }
 
 // maxCoverageEntriesPerSeverity bounds per-failure coverage lines so a
@@ -1586,6 +1601,9 @@ func prepareIncremental(ctx context.Context, kind string, cfg []byte, src source
 	state, err := loadIncrementalState(scanOpts.incrementalState)
 	if err != nil {
 		return "", nil, nil, err
+	}
+	if src.Type() == sources.SourceStdin && strings.HasSuffix(resourceFP, ":truncated") {
+		return "", nil, nil, nil
 	}
 	key := kind + ":" + scannerFP
 	entry, ok := state.Entries[key]

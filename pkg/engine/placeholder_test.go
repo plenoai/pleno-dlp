@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/plenoai/pleno-dlp/pkg/detectors"
+	"github.com/plenoai/pleno-dlp/pkg/detectors/anonymize"
+	"github.com/plenoai/pleno-dlp/pkg/piiengine/builtin"
 	"github.com/plenoai/pleno-dlp/pkg/sources"
 )
 
@@ -15,17 +17,21 @@ func TestIsPlaceholder_Rejects(t *testing.T) {
 	}{
 		{"aws-docs-example-key-id", "AKIAIOSFODNN7EXAMPLE", "AWS SDK docs' canonical example access key id — exact-literal match, not a substring heuristic"},
 		{"aws-docs-example-secret", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "AWS SDK docs' canonical example secret key — exact-literal match"},
-		{"your-token-here", "YOUR_TOKEN_HERE", "templated placeholder — substring YOUR_TOKEN"},
-		{"your-key", "YOUR_KEY", "templated placeholder — substring YOUR_KEY"},
-		{"your-secret", "YOUR_SECRET", "templated placeholder — substring YOUR_SECRET"},
+		{"your-token-here", "YOUR_TOKEN_HERE", "whole template marker with a HERE suffix"},
+		{"your-key", "YOUR_KEY", "whole template marker"},
+		{"your-secret", "YOUR_SECRET", "whole template marker"},
 		{"angle-token", "<TOKEN>", "bracket-style placeholder"},
 		{"angle-secret", "<SECRET>", "bracket-style placeholder"},
 		{"angle-key", "<KEY>", "bracket-style placeholder"},
-		{"placeholder-exact", "PLACEHOLDER", "word marker is 100% of the value"},
-		{"redacted-exact", "REDACTED", "word marker is 100% of the value"},
-		{"example-exact", "Example", "word marker is 100% of the value"},
-		{"example-key-majority", "EXAMPLE_KEY", "word marker (7/10 alnum bytes) is a strict majority"},
-		{"placeholder-token-majority", "PLACEHOLDER_TOKEN", "word marker (11/16 alnum bytes) is a strict majority"},
+		{"bearer-angle", "Bearer <TOKEN>", "whole authorization template"},
+		{"prefixed-template", "sk_live_YOUR_SECRET_HERE", "prefixed uppercase scaffold"},
+		{"variable-template", "${YOUR_KEY}", "whole variable substitution"},
+		{"bracketed-redaction", "[REDACTED]", "whole bracketed marker"},
+		{"placeholder-exact", "PLACEHOLDER", "whole word marker"},
+		{"redacted-exact", "REDACTED", "whole word marker"},
+		{"example-exact", "Example", "whole word marker"},
+		{"example-key-label", "EXAMPLE_KEY", "word marker and a credential label"},
+		{"placeholder-token-label", "PLACEHOLDER_TOKEN", "word marker and a credential label"},
 		{"x-run-8", "AKIAXXXXXXXX1234", "8+ consecutive X"},
 		{"x-run-12-lower", "abcdxxxxxxxxxxxx9999", "8+ consecutive x (case-insensitive)"},
 		{"zero-run-10", "AKIA0000000000abcd", "10+ consecutive 0"},
@@ -64,9 +70,15 @@ func TestIsPlaceholder_AcceptsRealLooking(t *testing.T) {
 		// must survive — this is exactly the class of finding the old
 		// bytes.Contains check silently dropped. ---
 		{"filezilla-real-password", "ExamplePas123", "PR #289's FileZillaXML fixture: a real <Pass> value that happens to start with the fragment \"Example\" — was silently dropped pre-#290"},
-		{"scoped-key-with-example-fragment", "your-api-key-EXAMPLE-us-east-1", "a real key scoped to example.com-named infra; 'example' is 7 of 24 alnum bytes, well under majority"},
-		{"redacted-embedded-in-prose", "Bearer REDACTED here", "'redacted' is 8 of 18 alnum bytes (44%) — not a majority, so this no longer trips; a well-formed detector should not extract prose like this as Result.Raw in the first place, and if it does that is a detector-regex bug, not something the placeholder filter should paper over by treating the substring as authoritative (scope change from the pre-#290 substring rule — see PR body)"},
+		{"scoped-key-with-example-fragment", "your-api-key-EXAMPLE-us-east-1", "the marker is only one part of a scoped key"},
+		{"redacted-embedded-in-prose", "Bearer REDACTED here", "the marker is only one word in the value"},
 		{"redacted-fragment-in-token", "svc_9f8g7h6jredacted5k4l3m2n1", "'redacted' is a fragment inside one continuous alnum run, not a standalone word"},
+		{"your-secret-with-content", "YOUR_SECRET!v7Q", "template words with concrete password characters"},
+		{"angle-marker-with-content", "Ferry<token>!42", "angle brackets inside a password"},
+		{"template-words-with-prefix", "fern7_YOUR_KEY_HERE", "concrete prefix with a template fragment"},
+		{"template-words-with-mixed-case-prefix", "Briar_YOUR_KEY_HERE", "mixed-case prefix with a template fragment"},
+		{"majority-marker-with-content", "PLACEHOLDER!7", "standalone marker alongside concrete password characters"},
+		{"redaction-with-content", "redacted-kiwi", "word marker alongside an unrelated word"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,6 +134,31 @@ func TestPlaceholderSink_DropsAndCounts(t *testing.T) {
 	}
 	if n := PlaceholderSuppressedCounter(s); n != 3 {
 		t.Fatalf("suppressed count: got %d want 3", n)
+	}
+}
+
+func TestPlaceholderFilterForwardsPIIToAllowlist(test *testing.T) {
+	const visible = "xxxxxxxx-desk@example.invalid"
+	const allowed = "xxxxxxxx-ops@example.invalid"
+	if !IsPlaceholder([]byte(visible)) || !IsPlaceholder([]byte(allowed)) {
+		test.Fatal("fixture must match the secret placeholder heuristic")
+	}
+	kept, audit := &recordingSink{}, &recordingSink{}
+	allow := NewAllowlistWithAudit(&Allowlist{HonorInline: true}, kept, audit)
+	filtered := NewPlaceholderFilter(allow, audit)
+	eng := NewWithDetectors([]detectors.Detector{anonymize.New("builtin", builtin.New())}, Options{Concurrency: 1, NoVerify: true}, filtered)
+	data := []byte("email=" + visible + "\nemail=" + allowed + " # pleno-dlp:allow\n")
+	if err := eng.Run(test.Context(), fakeSource{data: data}); err != nil {
+		test.Fatal(err)
+	}
+	if len(kept.findings) != 1 || string(kept.findings[0].Result.Raw) != visible || kept.findings[0].SuppressedBy != "" {
+		test.Fatalf("expected the unannotated PII finding, got %+v", kept.findings)
+	}
+	if len(audit.findings) != 1 || string(audit.findings[0].Result.Raw) != allowed || audit.findings[0].SuppressedBy != SuppressedByInline {
+		test.Fatalf("expected the annotated PII finding to be suppressed by the inline pragma, got %+v", audit.findings)
+	}
+	if count := PlaceholderSuppressedCounter(filtered); count != 0 {
+		test.Fatalf("placeholder suppressions = %d, want 0", count)
 	}
 }
 

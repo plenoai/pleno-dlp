@@ -39,20 +39,29 @@ func SourceSpan(source string, data []byte, start, end int) (srcStart, srcEnd in
 		return 0, 0, false
 	}
 	foundStart, foundEnd := false, false
-	walk(func(s segment) bool {
-		if s.decEnd <= s.dec {
+	walk(func(part segment) bool {
+		if part.decEnd <= part.dec {
 			return true
 		}
-		if !foundStart && start < s.decEnd {
-			off := max(start-s.dec, 0)
-			srcStart = s.src + off*(s.srcEnd-s.src)/(s.decEnd-s.dec)
+		base64Run := segment64{int64(part.dec), int64(part.decEnd), int64(part.src), int64(part.srcEnd)}
+		if !foundStart && start < part.decEnd {
+			if source == "base64" {
+				srcStart = int(base64Run.base64Start(int64(start)))
+			} else {
+				offset := max(start-part.dec, 0)
+				srcStart = part.src + offset*(part.srcEnd-part.src)/(part.decEnd-part.dec)
+			}
 			foundStart = true
 		}
-		if foundStart && s.dec < end {
-			off := min(end, s.decEnd) - s.dec
-			n, d := off*(s.srcEnd-s.src), s.decEnd-s.dec
-			srcEnd = s.src + (n+d-1)/d
-			foundEnd = end <= s.decEnd
+		if foundStart && part.dec < end {
+			if source == "base64" {
+				srcEnd = int(base64Run.base64End(int64(end)))
+			} else {
+				offset := min(end, part.decEnd) - part.dec
+				decodedLen := part.decEnd - part.dec
+				srcEnd = part.src + (offset*(part.srcEnd-part.src)+decodedLen-1)/decodedLen
+			}
+			foundEnd = end <= part.decEnd
 		}
 		return !foundEnd
 	})
@@ -60,6 +69,19 @@ func SourceSpan(source string, data []byte, start, end int) (srcStart, srcEnd in
 		return 0, 0, false
 	}
 	return srcStart, srcEnd, true
+}
+
+func (run segment64) base64Start(start int64) int64 {
+	offset := max(start-run.dec, 0)
+	return run.src + offset + offset/3
+}
+
+func (run segment64) base64End(end int64) int64 {
+	if end >= run.decEnd {
+		return run.srcEnd
+	}
+	offset := end - run.dec
+	return run.src + offset + (offset+2)/3
 }
 
 // walkCopy emits identity segments for runs of copied bytes so a long

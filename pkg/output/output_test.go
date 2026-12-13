@@ -149,6 +149,45 @@ func TestSinksSanitizeRedactedAgainstRawPair(t *testing.T) {
 	}
 }
 
+func TestMachineSinksExcludeSecretsFromExtraData(test *testing.T) {
+	for _, format := range []string{"json", "jsonl", "sarif"} {
+		test.Run(format, func(test *testing.T) {
+			const raw, rawV2 = "voyageCreek.47Az", "cedarValley.83Jt"
+			finding := sample()
+			finding.Result.Raw = []byte(raw)
+			finding.Result.RawV2 = []byte(rawV2)
+			finding.Result.ExtraData = map[string]string{
+				"username":         raw,
+				"account":          "tenant-" + rawV2,
+				"attribute-" + raw: "enabled",
+				"finding_class":    "pii",
+				"pii_kind":         "OPF_SECRET",
+			}
+			var buf bytes.Buffer
+			sink, err := NewSink(format, &buf, "test")
+			if err != nil {
+				test.Fatal(err)
+			}
+			sink.Emit(finding)
+			if err := sink.Close(); err != nil {
+				test.Fatal(err)
+			}
+			output := buf.String()
+			if strings.Contains(output, raw) || strings.Contains(output, rawV2) {
+				test.Errorf("%s includes a complete secret in the output", format)
+			}
+			if !strings.Contains(output, `"finding_class"`) || !strings.Contains(output, `"pii"`) ||
+				!strings.Contains(output, `"pii_kind"`) || !strings.Contains(output, `"OPF_SECRET"`) {
+				test.Errorf("%s omitted classification metadata", format)
+			}
+			if finding.Result.ExtraData["username"] != raw || finding.Result.ExtraData["account"] != "tenant-"+rawV2 ||
+				finding.Result.ExtraData["attribute-"+raw] != "enabled" {
+				test.Errorf("%s mutated the internal metadata", format)
+			}
+		})
+	}
+}
+
 func TestJSONSinkEmitsGitHubLink(t *testing.T) {
 	f := sample()
 	f.Chunk.SourceType = sources.SourceGitHub

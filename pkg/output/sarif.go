@@ -863,9 +863,10 @@ func toSARIFResult(f engine.Finding) sarifResult {
 		}
 		r.Locations = []sarifLocation{loc}
 	}
-	props := make(map[string]any, len(f.Result.ExtraData)+4)
-	for k, v := range f.Result.ExtraData {
-		props[k] = v
+	extra := f.Result.SafeExtraData()
+	props := make(map[string]any, len(extra)+4)
+	for key, value := range extra {
+		props[key] = value
 	}
 	props["verified"] = f.Result.Verified
 	// verdict distinguishes "provider confirmed not live" (unverified) from

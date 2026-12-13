@@ -436,7 +436,7 @@ func TestRecoverDisabledSpoolsAndHints(t *testing.T) {
 				t.Fatalf("exit = %v", v)
 			}
 		}()
-		_ = rt.Recover(nil, func() error { panic("kaboom 42") })
+		_ = rt.Recover(nil, func() error { panic("kaboom 42; 氏名：" + crashNameJA) })
 	}()
 	if !strings.Contains(stderr.String(), "pleno-dlp crashed; report saved to ") ||
 		!strings.Contains(stderr.String(), "Opt in to anonymous crash reports with: pleno-dlp telemetry enable") ||
@@ -446,6 +446,9 @@ func TestRecoverDisabledSpoolsAndHints(t *testing.T) {
 	r, _, err := ReadReport(filepath.Join(env[EnvDir], "crash", LastFile))
 	if err != nil || r.Kind != KindRecovered || r.Command != "scan filesystem" {
 		t.Fatalf("spooled %+v %v", r, err)
+	}
+	if r.Message != "panic: kaboom 42; 氏名：[PII:PERSON]" {
+		t.Fatalf("spooled message = %q", r.Message)
 	}
 }
 
