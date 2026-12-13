@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playground | Pleno DLP</title>
+  <meta name="description" content="Scan pasted text for secrets and personal data with Pleno DLP compiled to WebAssembly. The scan runs in your browser tab.">
+  <link rel="canonical" href="https://plenoai.com/pleno-dlp/playground/">
+  <link rel="alternate" hreflang="en" href="https://plenoai.com/pleno-dlp/playground/">
+  <link rel="alternate" hreflang="ja" href="https://plenoai.com/pleno-dlp/ja/playground/">
+  <link rel="alternate" hreflang="x-default" href="https://plenoai.com/pleno-dlp/playground/">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../playground/playground.css">
+  <script type="module" src="../playground/playground.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="../"><svg viewBox="0 0 36 36" aria-hidden="true">
+        <g transform="skewY(-11)" stroke="currentColor" stroke-width="1.5">
+          <rect x="17" y="11" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".1" opacity=".5"/>
+          <rect x="10" y="9" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".25" opacity=".8"/>
+          <rect x="3" y="7" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".75"/>
+        </g>
+      </svg>Pleno DLP</a>
+      <div class="locale" role="group" aria-label="Language">
+        <a lang="en" hreflang="en" href="./" aria-current="page">EN</a><span aria-hidden="true">/</span><a lang="ja" hreflang="ja" href="../ja/playground/">日本語</a>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap playground" id="main"
+    data-worker="../playground/worker.js"
+    data-loading="Loading the scanner…"
+    data-ready="Ready · {detectors} secret detectors"
+    data-empty="Paste text or load the sample."
+    data-scanning="Scanning…"
+    data-done="{secrets} secrets · PII PII · {ms} ms"
+    data-error="Scan failed: {message}"
+    data-failed="The scanner could not start: {message}"
+    data-secret="Secret"
+    data-pii="PII"
+    data-score="score {score}%">
+    <h1>Playground</h1>
+    <p class="lead">Paste text to scan it for secrets and personal data. The scanner is Pleno DLP compiled to WebAssembly and runs in this tab, so your text is not uploaded. Provider verification is off.</p>
+    <div class="toolbar">
+      <button type="button" id="sample">Load sample</button>
+      <button type="button" id="clear">Clear</button>
+      <p id="status" role="status" data-state="busy">Loading the scanner…</p>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <h2 id="input-title">Input</h2>
+        <textarea id="input" aria-labelledby="input-title" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a config file, log, or message"></textarea>
+      </div>
+      <div class="pane">
+        <h2 id="view-title">Matches</h2>
+        <pre id="view" aria-labelledby="view-title" tabindex="0"></pre>
+      </div>
+    </div>
+    <div class="results">
+      <table id="findings" hidden>
+        <thead>
+          <tr><th scope="col">Class</th><th scope="col">Type</th><th scope="col">Severity</th><th scope="col">Line</th><th scope="col">Evidence</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">Secrets are shown redacted, as in CLI reports. This page uses the built-in PII rules; the <a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/pii-detection.md">CLI</a> can also run model-based engines, verify credentials with providers, and scan Git history.</p>
+    <noscript><p class="note">The playground needs JavaScript and WebAssembly.</p></noscript>
+  </main>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>プレイグラウンド | Pleno DLP</title>
+  <meta name="description" content="WebAssembly にコンパイルした Pleno DLP で、貼り付けたテキストからシークレットと個人情報を検出します。スキャンはブラウザのタブ内で実行されます。">
+  <link rel="canonical" href="https://plenoai.com/pleno-dlp/ja/playground/">
+  <link rel="alternate" hreflang="en" href="https://plenoai.com/pleno-dlp/playground/">
+  <link rel="alternate" hreflang="ja" href="https://plenoai.com/pleno-dlp/ja/playground/">
+  <link rel="alternate" hreflang="x-default" href="https://plenoai.com/pleno-dlp/playground/">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../../playground/playground.css">
+  <script type="module" src="../../playground/playground.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header>
+    <nav class="wrap" aria-label="メイン">
+      <a class="brand" href="../"><svg viewBox="0 0 36 36" aria-hidden="true">
+        <g transform="skewY(-11)" stroke="currentColor" stroke-width="1.5">
+          <rect x="17" y="11" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".1" opacity=".5"/>
+          <rect x="10" y="9" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".25" opacity=".8"/>
+          <rect x="3" y="7" width="16" height="25" rx="4" fill="currentColor" fill-opacity=".75"/>
+        </g>
+      </svg>Pleno DLP</a>
+      <div class="locale" role="group" aria-label="表示言語">
+        <a lang="en" hreflang="en" href="../../playground/">EN</a><span aria-hidden="true">/</span><a lang="ja" hreflang="ja" href="./" aria-current="page">日本語</a>
+      </div>
+    </nav>
+  </header>
+  <main class="wrap playground" id="main"
+    data-worker="../../playground/worker.js"
+    data-loading="スキャナーを読み込んでいます…"
+    data-ready="準備完了 · シークレット検出器 {detectors} 種"
+    data-empty="テキストを貼り付けるか、サンプルを読み込んでください。"
+    data-scanning="スキャン中…"
+    data-done="シークレット {secrets} 件 · 個人情報 個人情報 件 · {ms} ms"
+    data-error="スキャンに失敗しました: {message}"
+    data-failed="スキャナーを起動できませんでした: {message}"
+    data-secret="シークレット"
+    data-pii="個人情報"
+    data-score="スコア {score}%">
+    <h1>プレイグラウンド</h1>
+    <p class="lead">テキストを貼り付けると、シークレットと個人情報を検出します。スキャナーは WebAssembly にコンパイルした Pleno DLP で、このタブ内で動作します。テキストはアップロードされません。プロバイダーへの検証は行いません。</p>
+    <div class="toolbar">
+      <button type="button" id="sample">サンプルを読み込む</button>
+      <button type="button" id="clear">クリア</button>
+      <p id="status" role="status" data-state="busy">スキャナーを読み込んでいます…</p>
+    </div>
+    <div class="panes">
+      <div class="pane">
+        <h2 id="input-title">入力</h2>
+        <textarea id="input" aria-labelledby="input-title" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="設定ファイル、ログ、メッセージなどを貼り付け"></textarea>
+      </div>
+      <div class="pane">
+        <h2 id="view-title">検出箇所</h2>
+        <pre id="view" aria-labelledby="view-title" tabindex="0"></pre>
+      </div>
+    </div>
+    <div class="results">
+      <table id="findings" hidden>
+        <thead>
+          <tr><th scope="col">分類</th><th scope="col">種類</th><th scope="col">重大度</th><th scope="col">行</th><th scope="col">根拠</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="note">シークレットは CLI のレポートと同じくマスクして表示します。このページは組み込みの個人情報ルールを使います。<a href="https://github.com/plenoai/pleno-dlp/blob/main/docs/pii-detection.md">CLI</a> ではモデルによる検出、プロバイダーへの検証、Git 履歴のスキャンも利用できます。</p>
+    <noscript><p class="note">プレイグラウンドには JavaScript と WebAssembly が必要です。</p></noscript>
+  </main>
+</body>
+</html>
