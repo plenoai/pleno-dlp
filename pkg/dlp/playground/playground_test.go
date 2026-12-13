@@ -99,3 +99,25 @@ func TestDescribe(t *testing.T) {
 		t.Errorf("Describe() = %+v, want a detector count and an API version", info)
 	}
 }
+
+// The playground sample pairs the documented AWS example key ID with its
+// secret key; both halves must be highlighted.
+func TestScanHighlightsBothHalvesOfAnAWSPair(t *testing.T) {
+	keyID := "AKIA" + "IOSFODNN7EXAMPLE"
+	secretKey := "wJalrXUtnFEMI/K7MDENG/" + "bPxRfiCYEXAMPLEKEY"
+	text := "aws_access_key_id = " + keyID + "\naws_secret_access_key = " + secretKey + "\n"
+	result, err := Scan(context.Background(), text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units := utf16.Encode([]rune(text))
+	covered := map[string]bool{}
+	for _, span := range result.Spans {
+		if span.Kind == KindSecret {
+			covered[string(utf16.Decode(units[span.Start:span.End]))] = true
+		}
+	}
+	if !covered[keyID] || !covered[secretKey] {
+		t.Fatalf("secret spans = %v, want both %q and %q", covered, keyID, secretKey)
+	}
+}
