@@ -1,0 +1,14 @@
+{
+  "name": "pleno-dlp-website-hero",
+  "private": true,
+  "type": "module",
+  "description": "Build inputs for website/hero.js, the landing-page hero scene.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0",
+    "three-mesh-bvh": "0.10.1"
+  }
+}
