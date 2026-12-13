@@ -162,75 +162,80 @@
           </table>
           <p class="takeaway">今回の文書では Privacy Filter のほうが見逃しも誤検出も少ない結果でした。Pleno DLP の内蔵ルールはモデルのダウンロードなしで使えます。</p>
         </div>
-      </div>
-      <div class="benchmark-intro">
-        <div>
-          <h3 id="speed-title">スキャン速度</h3>
-          <p>CLI で 1 回スキャンした経過時間（Apple M5 Ultra、複数回の平均）。オンライン検証は無効です。</p>
-        </div>
-      </div>
-      <div class="charts">
         <div class="chart">
-          <h3 id="speed-secret-title">シークレット検出</h3>
-          <p class="sample">25 MB · 2,907 ファイル（Pleno DLP のソースツリー）</p>
+          <h3 id="speed-secret-title">シークレット検出の速度</h3>
+          <p class="sample">25 MB · 2,907 ファイル · オンライン検証なし</p>
           <table aria-labelledby="speed-secret-title">
             <thead>
               <tr>
-                <th scope="col"><span class="visually-hidden">Scanner</span></th>
-                <th scope="col" class="f1-score">時間</th>
-                <th scope="col">最大メモリ</th>
+                <th scope="col"><span class="visually-hidden">スキャナー</span></th>
+                <th scope="col" class="f1-score">時間
+                  <div class="chart-axis" aria-hidden="true"><span>0 s</span><span>0.75 s</span><span>1.5 s</span></div>
+                </th>
+                <th scope="col">メモリ</th>
+                <th scope="col">相対</th>
               </tr>
             </thead>
             <tbody>
               <tr class="pleno-result">
                 <th scope="row">Pleno DLP</th>
-                <td class="f1-score">0.12 s<meter min="0" max="100" value="8.45" aria-hidden="true"></meter></td>
+                <td class="f1-score">0.12 s<meter min="0" max="100" value="8.0" aria-hidden="true"></meter></td>
                 <td>372 MiB</td>
+                <td>1×</td>
               </tr>
               <tr>
                 <th scope="row">Kingfisher</th>
-                <td class="f1-score">0.35 s<meter min="0" max="100" value="24.65" aria-hidden="true"></meter></td>
+                <td class="f1-score">0.35 s<meter min="0" max="100" value="23.33" aria-hidden="true"></meter></td>
                 <td>240 MiB</td>
+                <td>2.9×</td>
               </tr>
               <tr>
                 <th scope="row">Gitleaks</th>
-                <td class="f1-score">1.04 s<meter min="0" max="100" value="73.24" aria-hidden="true"></meter></td>
+                <td class="f1-score">1.04 s<meter min="0" max="100" value="69.33" aria-hidden="true"></meter></td>
                 <td>118 MiB</td>
+                <td>8.7×</td>
               </tr>
               <tr>
                 <th scope="row">TruffleHog</th>
-                <td class="f1-score">1.40 s<meter min="0" max="100" value="98.59" aria-hidden="true"></meter></td>
+                <td class="f1-score">1.40 s<meter min="0" max="100" value="93.33" aria-hidden="true"></meter></td>
                 <td>285 MiB</td>
+                <td>12×</td>
               </tr>
               <tr>
                 <th scope="row">Betterleaks</th>
-                <td class="f1-score">1.42 s<meter min="0" max="100" value="100.0" aria-hidden="true"></meter></td>
+                <td class="f1-score">1.42 s<meter min="0" max="100" value="94.67" aria-hidden="true"></meter></td>
                 <td>142 MiB</td>
+                <td>12×</td>
               </tr>
             </tbody>
           </table>
         </div>
         <div class="chart">
-          <h3 id="speed-pii-title">個人情報検出</h3>
-          <p class="sample">個人情報ベンチマークの 1,152 文書</p>
+          <h3 id="speed-pii-title">個人情報検出の速度</h3>
+          <p class="sample">同じ 1,152 文書 · Apple M5 Ultra</p>
           <table aria-labelledby="speed-pii-title">
             <thead>
               <tr>
-                <th scope="col"><span class="visually-hidden">Scanner</span></th>
-                <th scope="col" class="f1-score">時間</th>
-                <th scope="col">最大メモリ</th>
+                <th scope="col"><span class="visually-hidden">スキャナー</span></th>
+                <th scope="col" class="f1-score">時間
+                  <div class="chart-axis" aria-hidden="true"><span>0 s</span><span>2.5 s</span><span>5 s</span></div>
+                </th>
+                <th scope="col">メモリ</th>
+                <th scope="col">相対</th>
               </tr>
             </thead>
             <tbody>
               <tr class="pleno-result">
-                <th scope="row">Pleno DLP <small>builtin</small></th>
-                <td class="f1-score">0.04 s<meter min="0" max="100" value="0.91" aria-hidden="true"></meter></td>
+                <th scope="row">Pleno DLP <small>内蔵ルール</small></th>
+                <td class="f1-score">0.04 s<meter min="0" max="100" value="0.8" aria-hidden="true"></meter></td>
                 <td>60 MiB</td>
+                <td>1×</td>
               </tr>
               <tr>
-                <th scope="row">OpenAI Privacy Filter <small>Q8 · Metal GPU</small></th>
-                <td class="f1-score">4.40 s<meter min="0" max="100" value="100.0" aria-hidden="true"></meter></td>
+                <th scope="row">OpenAI Privacy Filter <small>GGUF Q8 · Metal GPU</small></th>
+                <td class="f1-score">4.40 s<meter min="0" max="100" value="88.0" aria-hidden="true"></meter></td>
                 <td>4.7 GiB</td>
+                <td>110×</td>
               </tr>
             </tbody>
           </table>
