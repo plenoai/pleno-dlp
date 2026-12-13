@@ -154,13 +154,86 @@
               </tr>
               <tr data-result="builtin" class="pleno-result">
                 <th scope="row">Pleno DLP <small>builtin</small></th>
-                <td class="f1-score">71.34%<meter min="0" max="100" value="71.34" aria-hidden="true"></meter></td>
-                <td>91.80%</td>
-                <td>58.33%</td>
+                <td class="f1-score">77.33%<meter min="0" max="100" value="77.33" aria-hidden="true"></meter></td>
+                <td>85.65%</td>
+                <td>70.49%</td>
               </tr>
             </tbody>
           </table>
           <p class="takeaway">今回の文書では Privacy Filter のほうが見逃しも誤検出も少ない結果でした。Pleno DLP の内蔵ルールはモデルのダウンロードなしで使えます。</p>
+        </div>
+      </div>
+      <div class="benchmark-intro">
+        <div>
+          <h3 id="speed-title">スキャン速度</h3>
+          <p>CLI で 1 回スキャンした経過時間（Apple M5 Ultra、複数回の平均）。オンライン検証は無効です。</p>
+        </div>
+      </div>
+      <div class="charts">
+        <div class="chart">
+          <h3 id="speed-secret-title">シークレット検出</h3>
+          <p class="sample">25 MB · 2,907 ファイル（Pleno DLP のソースツリー）</p>
+          <table aria-labelledby="speed-secret-title">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">Scanner</span></th>
+                <th scope="col">時間</th>
+                <th scope="col">最大メモリ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="pleno-result">
+                <th scope="row">Pleno DLP</th>
+                <td>0.12 s</td>
+                <td>372 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">Kingfisher</th>
+                <td>0.35 s</td>
+                <td>240 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">Gitleaks</th>
+                <td>1.04 s</td>
+                <td>118 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">TruffleHog</th>
+                <td>1.40 s</td>
+                <td>285 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">Betterleaks</th>
+                <td>1.42 s</td>
+                <td>142 MiB</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="chart">
+          <h3 id="speed-pii-title">個人情報検出</h3>
+          <p class="sample">個人情報ベンチマークの 1,152 文書</p>
+          <table aria-labelledby="speed-pii-title">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">Scanner</span></th>
+                <th scope="col">時間</th>
+                <th scope="col">最大メモリ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="pleno-result">
+                <th scope="row">Pleno DLP <small>builtin</small></th>
+                <td>0.04 s</td>
+                <td>60 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">OpenAI Privacy Filter <small>Q8 · Metal GPU</small></th>
+                <td>4.40 s</td>
+                <td>4.7 GiB</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
