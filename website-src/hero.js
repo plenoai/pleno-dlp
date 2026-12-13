@@ -310,14 +310,14 @@ export function mount( stage ) {
 			const slot = optics.getBoundingClientRect();
 			x = width / 2;
 			y = slot.top - frame.top + slot.height / 2;
-			radiusPixels = Math.min( width * 0.44, slot.height * 0.56 );
+			radiusPixels = Math.min( width * 0.4, slot.height * 0.44 );
 
 		} else {
 
 			const column = hero.getBoundingClientRect();
 			x = column.left - frame.left + column.width * 0.75;
 			y = height / 2;
-			radiusPixels = Math.min( column.width * 0.3, height * 0.43 );
+			radiusPixels = Math.min( column.width * 0.3, height * 0.38 );
 
 		}
 
@@ -325,7 +325,7 @@ export function mount( stage ) {
 		center.set( ( x - width / 2 ) * unitsPerPixel, ( height / 2 - y ) * unitsPerPixel, 0 );
 		object.position.copy( center );
 		object.scale.setScalar( radius / baseRadius );
-		sheet.scale.setScalar( radius * 2.5 );
+		sheet.scale.setScalar( radius * 1.8 );
 		findingMaterial.uniforms.size.value = 0.2 * radius * height * ratio;
 
 	};
@@ -353,7 +353,8 @@ export function mount( stage ) {
 	const update = ( dt ) => {
 
 		clock += dt;
-		const reach = radius * 1.08;
+		// Short of the silhouette, so the plane always cuts the object.
+		const reach = radius * 0.8;
 		let target = Math.sin( clock * 0.55 ) * reach;
 		let aimX = 0;
 		let aimY = 0;

@@ -15,7 +15,7 @@ import (
 func TestWebsiteHeroBundle(t *testing.T) {
 	root := dogfoodRoot(t)
 	digest := sha256.New()
-	for _, name := range []string{"hero.js", "package-lock.json"} {
+	for _, name := range []string{"hero.js", "bun.lock"} {
 		data, err := os.ReadFile(filepath.Join(root, "website-src", name))
 		if err != nil {
 			t.Fatal(err)
@@ -24,7 +24,7 @@ func TestWebsiteHeroBundle(t *testing.T) {
 	}
 	bundle, err := os.ReadFile(filepath.Join(root, "website", "hero.js"))
 	if err != nil {
-		t.Fatalf("website/hero.js is missing; run `npm ci && npm run build` in website-src: %v", err)
+		t.Fatalf("website/hero.js is missing; run `bun install --frozen-lockfile --ignore-scripts && bun run build` in website-src: %v", err)
 	}
 	head := string(bundle[:min(len(bundle), 1024)])
 	want := "inputs-sha256: " + hex.EncodeToString(digest.Sum(nil))

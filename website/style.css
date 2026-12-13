@@ -114,20 +114,6 @@ nav a, footer a { min-height: 2.75rem; align-content: center; }
 }
 @keyframes reveal { from { opacity: 0; } }
 .live .beam { visibility: hidden; }
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: .6em;
-  margin-bottom: 1.4rem;
-  padding: .3rem .8rem;
-  border: 1px solid #1f3a32;
-  border-radius: 99rem;
-  background: #07130f;
-  color: #a8e9d3;
-  font: 500 .78rem/1.5 var(--mono);
-  letter-spacing: .02em;
-}
-.eyebrow::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: var(--mint); box-shadow: 0 0 .6rem var(--mint); }
 .intro { position: relative; z-index: 1; max-width: 55%; }
 h1, h2, h3, dt { color: var(--paper); text-wrap: balance; }
 h1 {
@@ -140,8 +126,8 @@ h1 {
 h1 span { display: block; }
 h1 em { color: var(--mint); font-style: normal; }
 h1:lang(ja) { font-size: clamp(2rem, 3.82vw, 3.2rem); letter-spacing: -.045em; line-height: 1.32; font-weight: 650; }
-.intro > p:not(.eyebrow) { font-size: clamp(1.02rem, 1.36vw, 1.185rem); max-width: min(45vw, 31.25rem); line-height: 1.55; text-wrap: pretty; }
-.intro > p:not(.eyebrow):lang(ja) { line-height: 1.85; font-size: clamp(.97rem, 1.22vw, 1.075rem); }
+.intro p { font-size: clamp(1.02rem, 1.36vw, 1.185rem); max-width: min(45vw, 31.25rem); line-height: 1.55; text-wrap: pretty; }
+.intro p:lang(ja) { line-height: 1.85; font-size: clamp(.97rem, 1.22vw, 1.075rem); }
 .actions { margin-top: 2rem; gap: .9rem; flex-wrap: wrap; }
 .actions a {
   justify-content: center;
@@ -326,7 +312,7 @@ footer .brand { font-size: 1.1rem; }
   nav { min-height: 4.5rem; }
   .links .external, .locale::before { display: none; }
   .brand { font-size: 1.18rem; }
-  .intro > p:not(.eyebrow) { max-width: 30rem; margin-inline: auto; }
+  .intro p { max-width: 30rem; margin-inline: auto; }
   .intro { max-width: none; text-align: center; }
   .actions { justify-content: center; }
   .hero { display: block; min-height: 0; padding-block: 3.5rem 1.5rem; }
@@ -359,7 +345,7 @@ footer .brand { font-size: 1.1rem; }
   .intro { margin-inline: 0; text-align: left; }
   h1 { font-size: 8.35vw; margin-bottom: 1rem; }
   h1:lang(ja) { font-size: 7.4vw; line-height: 1.42; }
-  .intro > p:not(.eyebrow), .intro > p:not(.eyebrow):lang(ja) { font-size: .98rem; max-width: none; }
+  .intro p, .intro p:lang(ja) { font-size: .98rem; max-width: none; }
   .actions { margin-top: 1.45rem; justify-content: start; gap: .625rem; }
   .actions a { gap: .48rem; padding-inline: .875rem; font-size: .875rem; min-height: 2.85rem; }
   .optics { margin-top: 1.25rem; }

@@ -67,6 +67,14 @@
       "detector": "JSONConfigSecret",
       "path": "docs/audit-trail-schema.md",
       "reason": "schema example record with an elided secret_hash placeholder (#943)"
+    },
+    {
+      "path": "website/hero.js",
+      "reason": "minified three + three-mesh-bvh bundle built from website-src; mangled identifiers trip keyword detectors"
+    },
+    {
+      "path": "**/website/hero.js",
+      "reason": "minified three + three-mesh-bvh bundle built from website-src; mangled identifiers trip keyword detectors"
     }
   ]
 }
