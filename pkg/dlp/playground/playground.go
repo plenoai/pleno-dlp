@@ -105,6 +105,14 @@ func Scan(ctx context.Context, text string) (Result, error) {
 			// In-memory scans report no line, so derive it from the match.
 			secret.Line = sort.SearchInts(lines, start+1)
 		}
+		// Paired credentials (an AWS key ID with its secret key) carry the
+		// second half in RawV2. Composite RawV2 values that never appear
+		// verbatim yield no span.
+		if finding.RawV2 != "" && finding.RawV2 != finding.Raw && !strings.Contains(finding.RawV2, finding.Raw) {
+			if start, ok := locate(text, finding.RawV2, secret.Line, lines); ok {
+				spans = append(spans, byteSpan{start, start + len(finding.RawV2), KindSecret, finding.Detector})
+			}
+		}
 		result.Secrets = append(result.Secrets, secret)
 	}
 	people, err := builtin.New().Analyze(ctx, text, "")
