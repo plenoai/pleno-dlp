@@ -205,7 +205,7 @@ func buildTestLayer(t *testing.T, files map[string]string) v1.Layer {
 func chunkFiles(chunks []*sources.Chunk) map[string]bool {
 	files := map[string]bool{}
 	for _, c := range chunks {
-		if c.SourceMetadata.DockerImage != nil && c.SourceMetadata.DockerImage.Layer != "config" {
+		if c.SourceMetadata.DockerImage != nil && c.SourceMetadata.DockerImage.Layer != "config" && c.SourceMetadata.DockerImage.File != layerPathsFile {
 			files[c.SourceMetadata.DockerImage.File] = true
 		}
 	}

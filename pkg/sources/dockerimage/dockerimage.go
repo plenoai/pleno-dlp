@@ -367,6 +367,11 @@ func (s *Source) emitConfig(ctx context.Context, img v1.Image, ref, digest strin
 // corrupt or truncated layer tar.
 const rawRemainderFile = "(corrupt layer remainder)"
 
+// layerPathsFile names the per-layer chunk listing every tar entry name, so
+// credentials embedded in directory or file names (for example bundler's
+// compact_index cache directories) are scanned.
+const layerPathsFile = "(layer paths)"
+
 // maxRawCapture bounds how many already-consumed bytes (padding, skipped
 // entry bodies, the failing header) are retained for the raw fallback.
 const maxRawCapture = 1 << 20
@@ -416,6 +421,14 @@ func (s *Source) emitLayer(ctx context.Context, layer v1.Layer, layerDigestStr, 
 		}
 	}
 
+	var paths []byte
+	flushPaths := func() error {
+		if len(paths) == 0 {
+			return nil
+		}
+		return sendChunk(ctx, ch, newChunk(layerPathsFile, paths))
+	}
+
 	limited := io.LimitReader(rc, s.cfg.MaxLayerSize)
 	capture := &boundedCapture{limit: maxRawCapture}
 	tr := tar.NewReader(io.TeeReader(limited, capture))
@@ -426,9 +439,12 @@ func (s *Source) emitLayer(ctx context.Context, layer v1.Layer, layerDigestStr, 
 		capture.reset()
 		hdr, nerr := tr.Next()
 		if errors.Is(nerr, io.EOF) {
-			return nil, nil
+			return nil, flushPaths()
 		}
 		if nerr != nil {
+			if err := flushPaths(); err != nil {
+				return nil, err
+			}
 			rest, rerr := io.ReadAll(io.LimitReader(limited, s.cfg.MaxLayerSize))
 			raw := append(append([]byte{}, capture.buf...), rest...)
 			if len(raw) > 0 {
@@ -441,6 +457,9 @@ func (s *Source) emitLayer(ctx context.Context, layer v1.Layer, layerDigestStr, 
 				gap = fmt.Errorf("%w (remainder read: %v)", gap, rerr)
 			}
 			return gap, nil
+		}
+		if int64(len(paths)+len(hdr.Name)+1) <= s.cfg.MaxLayerSize {
+			paths = append(append(paths, hdr.Name...), '\n')
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
@@ -459,6 +478,9 @@ func (s *Source) emitLayer(ctx context.Context, layer v1.Layer, layerDigestStr, 
 				if err := sendChunk(ctx, ch, newChunk(hdr.Name, data)); err != nil {
 					return nil, err
 				}
+			}
+			if err := flushPaths(); err != nil {
+				return nil, err
 			}
 			return fmt.Errorf("docker-image: layer %s: corrupt-entry %s: %w", layerDigestStr, hdr.Name, rerr), nil
 		}

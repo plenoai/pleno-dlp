@@ -252,6 +252,12 @@ func jsonSourceOf(c *sources.Chunk) jsonSource {
 		md["event_id"] = s.EventID
 		md["timestamp"] = s.Timestamp
 		md["link"] = s.Link
+	case c.SourceMetadata.DockerImage != nil:
+		d := c.SourceMetadata.DockerImage
+		md["image"] = d.Image
+		md["digest"] = d.Digest
+		md["layer"] = d.Layer
+		md["file"] = d.File
 	case c.SourceMetadata.SQLDump != nil:
 		d := c.SourceMetadata.SQLDump
 		md["file"] = d.File
