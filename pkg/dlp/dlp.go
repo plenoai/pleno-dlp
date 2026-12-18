@@ -3,8 +3,8 @@
 // It is the only package whose exported surface carries a compatibility
 // promise (see docs/library.md): every other package under pkg/ is an
 // implementation detail that may change between minor releases. The C ABI
-// in cmd/libpleno-dlp and the Python and Node.js bindings are thin
-// wrappers over this package, so all three languages share one contract.
+// in cmd/libpleno-dlp and the Python binding are thin wrappers over this
+// package, so every language shares one contract.
 //
 // The API covers four operations:
 //

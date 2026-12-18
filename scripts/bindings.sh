@@ -6,11 +6,9 @@
 #   scripts/bindings.sh darwin-stubs <dylib>     regenerate scripts/darwin-stubs from a native build
 #   scripts/bindings.sh wheel <lib> <plat> <dist> build a py3-none-<plat> wheel
 #                                                (plat manylinux-auto-<arch> derives the glibc floor)
-#   scripts/bindings.sh stage-node <lib> <goos-goarch>  copy a lib into bindings/node
-#   scripts/bindings.sh version <tag>            stamp both packages with a release version
-#   scripts/bindings.sh smoke <wheel-dir> <lib-dir> <goos-goarch>
-#                                                install the wheel and stage the npm lib on the
-#                                                target host, then run both binding test suites
+#   scripts/bindings.sh version <tag>            stamp the Python package with a release version
+#   scripts/bindings.sh smoke <wheel-dir>        install the wheel on the target host and
+#                                                run the Python binding test suite
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -84,34 +82,23 @@ case "${1:-}" in
     mv "$tmp"/*.whl "$dist/"
     rm -rf "$tmp" "$pkg/pleno_dlp/lib" "$pkg/build"
     ;;
-  stage-node)
-    lib=${2:?lib path} target=${3:?goos-goarch}
-    # Node names x86-64 "x64" and Windows "win32"; Go says "amd64"/"windows".
-    target=${target/amd64/x64}
-    dir="$root/bindings/node/lib/${target/windows/win32}"
-    mkdir -p "$dir"
-    cp "$lib" "$dir/"
-    ;;
   version)
     tag=${2:?tag}
     v=${tag#v}
     [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unsupported release tag: $tag" >&2; exit 1; }
     printf '# Rewritten from the release tag by .github/workflows/release.yml.\n__version__ = "%s"\n' "$v" \
       >"$root/bindings/python/pleno_dlp/_version.py"
-    (cd "$root/bindings/node" && npm version --no-git-tag-version --allow-same-version "$v" >/dev/null)
     ;;
   smoke)
     # Runs on the target OS (release.yml bindings-smoke-windows-*): proves a
     # cross-linked library loads and scans in a real host process before any
     # registry publish (#879).
-    wheels=${2:?wheel dir} libs=${3:?lib dir} target=${4:?goos-goarch}
+    wheels=${2:?wheel dir}
     python -m pip install --disable-pip-version-check pytest==8.4.2 "$wheels"/*.whl
     (cd "${RUNNER_TEMP:-${TMPDIR:-/tmp}}" && python -m pytest -q "$root/bindings/python/tests")
-    "$0" stage-node "$(ls "$libs"/*pleno_dlp.*)" "$target"
-    (cd "$root/bindings/node" && npm ci --no-audit --no-fund && npm test)
     ;;
   *)
-    sed -n '2,14p' "$0" >&2
+    sed -n '2,12p' "$0" >&2
     exit 2
     ;;
 esac

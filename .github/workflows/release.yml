@@ -156,30 +156,6 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: bindings-lib-*
-          path: ${{ runner.temp }}/libs
-      - name: Stage platform libraries
-        run: |
-          scripts/bindings.sh version "$GITHUB_REF_NAME"
-          for target in {linux,darwin,windows}-{arm64,amd64}; do
-            d="$RUNNER_TEMP/libs/bindings-lib-$target"
-            scripts/bindings.sh stage-node "$(ls "$d"/*pleno_dlp.*)" "$target"
-          done
-      - name: Pack tested Node bindings
-        working-directory: bindings/node
-        run: |
-          npm install -g npm@11.19.0
-          npm ci --no-audit --no-fund
-          npm test
-          mkdir -p "$GITHUB_WORKSPACE/dist-packages"
-          npm pack --pack-destination "$GITHUB_WORKSPACE/dist-packages"
-          git restore -- package.json package-lock.json ../python/pleno_dlp/_version.py
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: bindings-wheel-*
@@ -379,9 +355,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
       - name: Install x86-64 cross toolchain
         if: matrix.goarch == 'amd64'
         run: |
@@ -414,12 +387,6 @@ jobs:
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bindings-lib-${{ matrix.target }}
-          path: ${{ runner.temp }}/lib/
-          if-no-files-found: error
-          retention-days: 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
           name: bindings-wheel-${{ matrix.target }}
           path: ${{ runner.temp }}/dist/*.whl
           if-no-files-found: error
@@ -446,18 +413,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bindings-wheel-windows-amd64
           path: ${{ runner.temp }}/wheel
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bindings-lib-windows-amd64
-          path: ${{ runner.temp }}/lib
-      - run: scripts/bindings.sh smoke "$RUNNER_TEMP/wheel" "$RUNNER_TEMP/lib" windows-amd64
+      - run: scripts/bindings.sh smoke "$RUNNER_TEMP/wheel"
 
   # Cross-linked Windows libraries must load and scan on Windows before
   # publishing (#879). wine on the arm64 pool cannot run x86-64 PE images
@@ -480,18 +440,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bindings-wheel-windows-arm64
           path: ${{ runner.temp }}/wheel
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: bindings-lib-windows-arm64
-          path: ${{ runner.temp }}/lib
-      - run: scripts/bindings.sh smoke "$RUNNER_TEMP/wheel" "$RUNNER_TEMP/lib" windows-arm64
+      - run: scripts/bindings.sh smoke "$RUNNER_TEMP/wheel"
 
   # Trusted publishing (OIDC): no PyPI token exists in this repository. The
   # PyPI project must list this workflow + the `pypi` environment as a
@@ -529,43 +482,12 @@ jobs:
           echo "::add-mask::$token"
           TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" python -m twine upload --non-interactive --skip-existing dist/*.whl
 
-  # npm trusted publishing (OIDC, npm >= 11.5.1) with provenance; the npm
-  # package must list this workflow + the `npm` environment as a trusted
-  # publisher. One package bundles every platform library (~14 MB each).
-  npm:
-    needs: [finalize, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
-    # GitHub-hosted: npm only accepts provenance from github-hosted runners (ADR 0001).
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    environment: npm
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Fetch immutable binding assets
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/fetch-release-packages.sh
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          registry-url: https://registry.npmjs.org
-      - name: Stage immutable tarball
-        run: |
-          npm install -g npm@11.19.0
-          npm stage publish ./dist/*.tgz --provenance --access public
-
   verify-registries:
-    needs: [pypi, npm]
+    needs: [pypi]
     strategy:
       fail-fast: false
       matrix:
-        registry: [pypi, npm]
+        registry: [pypi]
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 10
     permissions:

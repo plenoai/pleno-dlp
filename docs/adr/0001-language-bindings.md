@@ -1,6 +1,6 @@
 # ADR 0001: Language bindings use a c-shared library
 
-- Status: Accepted
+- Status: Accepted (Node.js binding withdrawn 2026-12-18; see below)
 - Date: 2026-11-23
 - Issue: #816 (epic #817)
 
@@ -67,3 +67,12 @@ in Python and `koffi` in Node.js. Exchange JSON across the boundary.
   per-platform packages, so one trusted-publisher entry covers it.
 - The library is AGPL-3.0-only, like the CLI. Embedding programs inherit
   those terms.
+
+## Amendment (2026-12-18): Node.js binding withdrawn
+
+The Node.js binding (`bindings/node`, npm package `pleno-dlp`) is removed to
+drop its native FFI dependency (`koffi`) and that dependency's install-time
+script. The Go API, the C ABI, and the Python binding are unchanged. The
+release no longer packs or publishes an npm tarball, so the `npm` job and its
+GitHub-hosted runner exception are gone; the Windows smoke jobs run only the
+Python suite. The sections above record the original decision.

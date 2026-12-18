@@ -1,0 +1,3 @@
+Owners: architect
+
+Withdraw the Node.js binding (`bindings/node`, npm package `pleno-dlp`) to drop its native FFI dependency (`koffi`) and that dependency's install-time script. The Go API (`pkg/dlp`), the C ABI (`cmd/libpleno-dlp`), and the Python binding remain. `release.yml` no longer packs, stages, or publishes an npm tarball (the `npm` job and its GitHub-hosted runner exception are removed, and `verify-registries` checks PyPI only); `scripts/bindings.sh` drops `stage-node` and the Node smoke suite; the release package manifest expects only the six wheels; dependabot no longer tracks `bindings/node`. ADR 0001 records the withdrawal as an amendment.

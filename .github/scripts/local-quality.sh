@@ -73,5 +73,4 @@ python3 -m venv "$RUNNER_TEMP/venv"
 export PATH="$RUNNER_TEMP/venv/bin:$PATH"
 python -m pip install --disable-pip-version-check setuptools==80.9.0 wheel==0.45.1
 scripts/bindings.sh wheel "$RUNNER_TEMP/lib/$lib" "$plat" "$RUNNER_TEMP/dist"
-scripts/bindings.sh smoke "$RUNNER_TEMP/dist" "$RUNNER_TEMP/lib" "$target"
-(cd bindings/node && npm pack --dry-run --offline --allow-directory=all --ignore-scripts .)
+scripts/bindings.sh smoke "$RUNNER_TEMP/dist"

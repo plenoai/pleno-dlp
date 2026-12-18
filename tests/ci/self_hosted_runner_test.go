@@ -73,16 +73,12 @@ func TestWorkflowsUsePinnedRunnerPolicy(t *testing.T) {
 }
 
 // githubHostedRunners are the only GitHub-hosted exceptions (ADR 0001):
-//   - bindings-smoke-windows-*: cross-linked Windows bindings must load on
-//     Windows before publishing (#879); Blacksmith has no Windows pool and wine
-//     cannot run x86-64 PE images on the arm64 pool. No secrets or OIDC token.
-//   - npm: npm rejects provenance bundles built on self-hosted runners
-//     ("Only github-hosted runners are supported when publishing with
-//     provenance", v0.71.4), so the staged npm publish runs GitHub-hosted.
+// cross-linked Windows bindings must load on Windows before publishing (#879);
+// Blacksmith has no Windows pool and wine cannot run x86-64 PE images on the
+// arm64 pool. No secrets or OIDC token.
 var githubHostedRunners = map[string]string{
 	"bindings-smoke-windows-amd64": "windows-2025",
 	"bindings-smoke-windows-arm64": "windows-11-arm",
-	"npm":                          "ubuntu-24.04-arm",
 }
 
 // anonymizeRunnerLabel is the runner for the anonymize/ Python workspace
@@ -129,7 +125,7 @@ func TestWindowsSmokeGatesPublishing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(data)
-	for _, job := range []string{"pypi", "npm"} {
+	for _, job := range []string{"pypi"} {
 		i := strings.Index(s, "\n  "+job+":\n")
 		if i < 0 {
 			t.Fatalf("release.yml has no %s job", job)

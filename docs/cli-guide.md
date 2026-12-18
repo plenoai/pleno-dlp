@@ -117,7 +117,7 @@ printf '%s\n' "$LEAKED_TOKEN" | pleno-dlp revoke --detector github --secret - --
   [offline hook](hooks.md) for Git, Claude Code, or Cursor.
 - Use the [GitHub Action](output-and-gating.md#github-action) on an Arm64
   runner or follow the [CI recipes](recipes/README.md) for scheduled checks.
-- Embed the scanner with the [Go API or Python and Node.js bindings](library.md),
+- Embed the scanner with the [Go API or Python binding](library.md),
   or use the [Presidio integration](../integrations/presidio/README.md).
 
 ## Crash reports and feedback
