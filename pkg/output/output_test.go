@@ -611,3 +611,34 @@ func TestTableSinkEscapesTerminalControls(t *testing.T) {
 		t.Errorf("JSON changed untrusted values: %s", jbuf.Bytes())
 	}
 }
+
+func TestJSONSinkEmitsDockerImageMetadata(t *testing.T) {
+	f := sample()
+	f.Chunk.SourceType = sources.SourceDockerImage
+	f.Chunk.SourceMetadata = sources.Metadata{
+		DockerImage: &sources.DockerImageMeta{
+			Image:  "example:latest",
+			Digest: "sha256:img",
+			Layer:  "sha256:layer",
+			File:   "(layer paths)",
+		},
+	}
+	var buf bytes.Buffer
+	s, err := NewSink("json", &buf, "test")
+	if err != nil {
+		t.Fatalf("NewSink: %v", err)
+	}
+	s.Emit(f)
+	if err := s.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	src, _ := got[0]["source"].(map[string]any)
+	md, _ := src["metadata"].(map[string]any)
+	if md["image"] != "example:latest" || md["digest"] != "sha256:img" || md["layer"] != "sha256:layer" || md["file"] != "(layer paths)" {
+		t.Errorf("docker-image metadata: %v", md)
+	}
+}
