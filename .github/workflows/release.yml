@@ -283,7 +283,7 @@ jobs:
           done
           jq -e --argjson packages "$PACKAGES" '
             (.assets | map({key: .name, value: .digest}) | from_entries) as $assets |
-            ($packages | length == 7) and ($packages | to_entries | all(.[]; $assets[.key] == .value))
+            ($packages | length == 6) and ($packages | to_entries | all(.[]; $assets[.key] == .value))
           ' <<<"$release" >/dev/null
           mapfile -t package_names < <(jq -r 'keys[]' <<<"$PACKAGES")
           expected+=("${package_names[@]}")

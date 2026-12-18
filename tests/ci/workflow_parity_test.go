@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -236,5 +237,25 @@ func TestReleasePackageSet(t *testing.T) {
 	}
 	if _, err := manifest(); err == nil {
 		t.Fatal("accepted extra wheel")
+	}
+}
+
+// TestFinalizePackageCountMatchesManifest keeps the finalize asset check in
+// step with the wheel set that release-packages.py accepts.
+func TestFinalizePackageCountMatchesManifest(t *testing.T) {
+	script, err := os.ReadFile("../../.github/scripts/release-packages.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, platforms, _ := strings.Cut(string(script), "platforms = [")
+	platforms, _, _ = strings.Cut(platforms, "]\n")
+	n := strings.Count(platforms, "\"") / 2
+	release, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("($packages | length == %d)", n)
+	if !strings.Contains(string(release), want) {
+		t.Errorf("finalize must expect %d packages: missing %q", n, want)
 	}
 }
