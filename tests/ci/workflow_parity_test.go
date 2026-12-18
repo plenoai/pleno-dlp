@@ -34,7 +34,6 @@ func TestLocalQualityRunsReleaseChecks(t *testing.T) {
 		"scripts/bindings.sh lib",
 		"scripts/bindings.sh wheel",
 		"scripts/bindings.sh smoke",
-		"npm pack --dry-run",
 	} {
 		if !strings.Contains(string(data), gate) {
 			t.Errorf("local quality suite omits %q", gate)
@@ -188,7 +187,7 @@ func TestBindingPublicationUsesImmutableAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, job := range []string{"pypi", "npm", "verify-registries"} {
+	for _, job := range []string{"pypi", "verify-registries"} {
 		_, tail, ok := strings.Cut(string(data), "\n  "+job+":\n")
 		if !ok {
 			t.Fatalf("missing %s job", job)
@@ -202,8 +201,8 @@ func TestBindingPublicationUsesImmutableAssets(t *testing.T) {
 
 func TestReleasePackageSet(t *testing.T) {
 	dir := t.TempDir()
-	tarball := "pleno-dlp-1.2.3.tgz"
-	for _, platform := range []string{"manylinux_2_34_aarch64", "manylinux_2_35_x86_64", "macosx_11_0_arm64", "macosx_11_0_x86_64", "win_arm64", "win_amd64"} {
+	platforms := []string{"manylinux_2_34_aarch64", "manylinux_2_35_x86_64", "macosx_11_0_arm64", "macosx_11_0_x86_64", "win_arm64"}
+	for _, platform := range platforms {
 		name := "pleno_dlp-1.2.3-py3-none-" + platform + ".whl"
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
 			t.Fatal(err)
@@ -213,14 +212,24 @@ func TestReleasePackageSet(t *testing.T) {
 		return exec.Command("python3", "../../.github/scripts/release-packages.py", "manifest", dir, "1.2.3").CombinedOutput()
 	}
 	if _, err := manifest(); err == nil {
-		t.Fatal("accepted missing tarball")
+		t.Fatal("accepted missing wheel")
 	}
-	if err := os.WriteFile(filepath.Join(dir, tarball), []byte("abc"), 0600); err != nil {
+	wheel := "pleno_dlp-1.2.3-py3-none-win_amd64.whl"
+	if err := os.WriteFile(filepath.Join(dir, wheel), []byte("abc"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	output, err := manifest()
-	if err != nil || !strings.Contains(string(output), tarball+"\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
+	if err != nil || !strings.Contains(string(output), wheel+"\":\"sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") {
 		t.Fatalf("unexpected manifest: %s (%v)", output, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pleno-dlp-1.2.3.tgz"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manifest(); err == nil {
+		t.Fatal("accepted withdrawn npm tarball")
+	}
+	if err := os.Remove(filepath.Join(dir, "pleno-dlp-1.2.3.tgz")); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "extra.whl"), nil, 0600); err != nil {
 		t.Fatal(err)

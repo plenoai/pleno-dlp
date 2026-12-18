@@ -179,7 +179,7 @@ func TestDetectorsSortedWithCapabilities(t *testing.T) {
 }
 
 // TestJSONContractFrozen pins the wire field names shared with the C ABI
-// and the Python/Node bindings. Renaming or removing a field is a breaking
+// and the Python binding. Renaming or removing a field is a breaking
 // change that requires an APIVersion major bump.
 func TestJSONContractFrozen(t *testing.T) {
 	cases := map[string]struct {

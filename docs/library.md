@@ -1,7 +1,7 @@
 # Embed Pleno DLP in an application
 
 Use [`pkg/dlp`](../pkg/dlp/dlp.go) to scan buffers and files for secrets
-from Go. The Python and Node.js bindings share the same contract. Use a
+from Go. The Python binding shares the same contract. Use a
 finding's severity to prioritize review and its verdict and assurance to
 assess the evidence. For repeated scans, record the source revision with
 the redacted findings so you can trace changes later.
@@ -28,13 +28,13 @@ Its major component changes only on a breaking change to the surfaces above.
 
 ## Operations
 
-| Operation | Go | Python | Node.js | Network |
-|---|---|---|---|---|
-| Scan a buffer | `dlp.ScanBytes` | `scan_bytes` | `scanBytes` | Only with `Verify` |
-| Scan files and directories | `dlp.ScanPaths` | `scan_paths` | `scanPaths` | Only with `Verify` |
-| Verify one secret | `dlp.Verify` | `verify` | `verify` | Always |
-| Revoke one secret | `dlp.Revoke` | `revoke` | `revoke` | With `Confirm` |
-| List detectors | `dlp.Detectors` | `detectors` | `detectors` | Never |
+| Operation | Go | Python | Network |
+|---|---|---|---|
+| Scan a buffer | `dlp.ScanBytes` | `scan_bytes` | Only with `Verify` |
+| Scan files and directories | `dlp.ScanPaths` | `scan_paths` | Only with `Verify` |
+| Verify one secret | `dlp.Verify` | `verify` | Always |
+| Revoke one secret | `dlp.Revoke` | `revoke` | With `Confirm` |
+| List detectors | `dlp.Detectors` | `detectors` | Never |
 
 ## Safety defaults
 
@@ -85,26 +85,11 @@ pleno_dlp.revoke("GitHub", token, dry_run=True)
 
 Errors raise `pleno_dlp.PlenoDLPError` with a `code` attribute.
 
-## Node.js
-
-```sh
-npm install pleno-dlp
-```
-
-```js
-import { scanBytes, PlenoDLPError } from 'pleno-dlp';
-
-for (const f of scanBytes(process.env.SOME_BLOB ?? '')) {
-  console.log(f.detector, f.redacted);
-}
-```
-
-TypeScript declarations ship in the package. Errors throw `PlenoDLPError`
-with a `code` property.
-
 Calls are synchronous: they block the calling thread until the scan
-finishes. Run large scans in a worker thread (Node.js) or thread pool
-(Python).
+finishes. Run large scans in a thread pool.
+
+The Node.js binding was withdrawn; earlier `pleno-dlp` npm releases are no
+longer updated. Node.js callers can load the C ABI below directly.
 
 ## Platforms
 
@@ -153,22 +138,15 @@ every returned pointer with `pleno_dlp_free`.
 ## Releases
 
 A `vX.Y.Z` tag push runs `.github/workflows/release.yml`. After the GitHub
-release is published, the `pypi` and `npm` jobs publish the bindings with
+release is published, the `pypi` job publishes the Python binding with
 the same version through OIDC trusted publishing. The repository stores no
 registry tokens. One-time registry setup:
 
 - **PyPI:** add a trusted publisher for project `pleno-dlp`: owner
   `plenoai`, repository `pleno-dlp`, workflow `release.yml`, environment
   `pypi`.
-- **npm:** add a trusted publisher for `pleno-dlp`: repository
-  `plenoai/pleno-dlp`, workflow `release.yml`, environment `npm`. Leave
-  direct publishing disabled: CI runs `npm stage publish`, and a maintainer
-  approves each version with 2FA (`npm stage list pleno-dlp`, then
-  `npm stage approve <stage-id>`, or the npmjs.com UI) before it is public.
 
 Each release checks the tag commit against main before building. The immutable
-GitHub release contains the six Python wheels and the npm tarball. Registry
-publish jobs download those assets and check their SHA-256 digests. The
-verify-registries jobs fetch public package bytes and compare them with the
-same release. If npm approval takes longer than the verification window,
-approve the existing stage and rerun the failed verification job.
+GitHub release contains the six Python wheels. The publish job downloads those
+assets and checks their SHA-256 digests. The verify-registries job fetches the
+public package bytes and compares them with the same release.
