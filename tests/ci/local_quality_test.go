@@ -93,14 +93,30 @@ func TestLocalRecordBindsPassingSuiteToTree(t *testing.T) {
 func TestTreewitnessCheck(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	filter := filepath.Join(filepath.Dir(file), "..", "..", ".github", "scripts", "treewitness-check.jq")
-	valid := `{"id":1,"app":{"id":6070083},"name":"Treewitness / local-quality","head_sha":"abc","status":"completed","conclusion":"success"}`
+	valid := `{"id":1,"app":{"id":6070083},"name":"Treewitness","head_sha":"abc","status":"completed","conclusion":"success"}`
+	legacy := strings.NewReplacer(`"id":1`, `"id":3`, "Treewitness", "Treewitness / local-quality").Replace(valid)
+	failed := strings.Replace(valid, "success", "failure", 1)
 	pending := strings.NewReplacer(`"id":1`, `"id":2`, "completed", "in_progress", `"success"`, "null").Replace(valid)
-	for name, runs := range map[string]string{"success": valid, "missing": "", "wrong app": strings.Replace(valid, "6070083", "1", 1), "stale": strings.Replace(valid, "abc", "def", 1), "pending": valid + "," + pending} {
+	for name, test := range map[string]struct {
+		runs string
+		want bool
+	}{
+		"success":              {valid, true},
+		"legacy only":          {legacy, true},
+		"missing":              {"", false},
+		"wrong app":            {strings.Replace(valid, "6070083", "1", 1), false},
+		"stale":                {strings.Replace(valid, "abc", "def", 1), false},
+		"unknown name":         {strings.Replace(valid, "Treewitness", "other", 1), false},
+		"latest pending":       {pending + "," + valid, false},
+		"pending beats legacy": {pending + "," + legacy, false},
+		"failure beats legacy": {legacy + `]} {"check_runs":[` + failed, false},
+		"success beats legacy": {valid + "," + strings.Replace(legacy, "success", "failure", 1), true},
+	} {
 		t.Run(name, func(t *testing.T) {
 			cmd := exec.Command("jq", "-se", "--arg", "sha", "abc", "-f", filter)
-			cmd.Stdin = strings.NewReader(`{"check_runs":[` + runs + `]}`)
+			cmd.Stdin = strings.NewReader(`{"check_runs":[` + test.runs + `]}`)
 			out, err := cmd.CombinedOutput()
-			if (err == nil) != (name == "success") {
+			if (err == nil) != test.want {
 				t.Fatalf("result %s, error %v", out, err)
 			}
 		})
