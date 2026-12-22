@@ -7,7 +7,7 @@ description: Author or revise Go detectors that conform to trufflehog's Detector
 
 ## Purpose
 
-Author Go detectors that match trufflehog's `Detector` interface signature exactly. Signature-level compatibility means (a) trufflehog upstream detectors can be ported in directly, and (b) detectors written here can be contributed back upstream.
+Adapt trufflehog detectors to the local `detectors.Detector` interface, including its `detectors.DetectorType` return type.
 
 ## Interface
 
@@ -20,9 +20,9 @@ Place `pkg/detectors/<provider>/<provider>.go` and add a compile-time `detectors
 ## Core rules
 
 1. **Never leave `Keywords()` empty.** The engine skips chunks containing none of the returned keywords; emptiness defeats the prefilter and tanks performance.
-2. **Anchor regexes** with `\b` or lookaheads — adjacent base64 noise is a common source of false negatives.
+2. **Anchor regexes** with `\b` where the token alphabet permits it. Go's `regexp` does not support lookahead. For explicit left-edge checks, see `detectors.FindAllLeftWordBoundary` and the GitHub detector's trailing `\b`.
 3. **Verify must honour timeouts and context cancellation.** Use `detectors.NewVerifyHTTPClient` with an explicit timeout for an HTTP verifier.
-4. **Treat HTTP 429 as unverified.** Do not retry; do not stall the scan. `Verified=false, VerificationErr=rate_limited`.
+4. **Preserve rate-limit errors.** Return `false` and an error on HTTP 429 without retrying. `Verified=false` with a non-nil `VerificationErr` yields `VerdictIndeterminate`.
 5. **Fixtures are realistically shaped fake tokens only.** Real tokens never get committed. Add `<provider>_test.go` for shape regression coverage.
 6. **Paired-secret detectors** (e.g. AWS key id + secret access key) populate `RawV2`.
 
@@ -35,8 +35,8 @@ Register the scanner with `detectors.Register` in its package's `init` and add a
 Use `httptest` and synthetic credentials for HTTP verifier tests. Cover these cases in `<provider>_test.go`:
 - Match success (one or two realistic token shapes)
 - Match failure (similar-but-different keys)
-- Verify 200 → `Verified=true`
-- Verify 401 → `Verified=false`, no error
+- For providers where 200 confirms a credential, verify 200 → `Verified=true`
+- For a definitive rejection, e.g. a provider-specific 401, expect `Verified=false`, no error
 - Verify timeout → `Verified=false`, error set
 - Keyword prefilter rejects keyword-free chunks
 
@@ -46,11 +46,11 @@ Use `httptest` and synthetic credentials for HTTP verifier tests. Cover these ca
 |---|---|---|
 | AWS | `AKIA[0-9A-Z]{16}` + 40-char secret | STS GetCallerIdentity |
 | GCP_ServiceAccount | JSON key with `private_key` | OAuth2 token endpoint |
-| Azure_StorageKey | base64 88-char | List containers (HEAD) |
+| Azure_StorageKey | base64 88-char | List containers (GET `/?comp=list`) |
 | GitHub_PAT | `ghp_` (36) / `github_pat_` (82) | GET /user |
 | GitLab_PAT | `glpat-[A-Za-z0-9_]{20}` | GET /user |
 | Slack_BotToken | `xoxb-` | auth.test |
-| Slack_Webhook | `https://hooks.slack.com/services/T...` | POST empty body (non-2xx == invalid) |
+| Slack_Webhook | `https://hooks.slack.com/services/T...` | POST empty body. HTTP 400 with `invalid_payload` or `no_text` confirms validity. See `slack/webhook.go` for rejection and ambiguous responses. |
 | OpenAI_APIKey | `sk-proj-...` / `sk-...` | GET /v1/models |
 | Anthropic_APIKey | `sk-ant-` | GET /v1/models |
 | Stripe_SecretKey | `sk_live_` / `sk_test_` | GET /v1/account |

@@ -51,7 +51,7 @@ RunPod の proxy SSH (`ssh.runpod.io`) を使う場合、以下 3 点を全て�
 
 2. **SSH ユーザー名は `<pod-id>-<account-hash>`** (pod-id 単独ではない!)
    - RunPod console の pod 詳細 → "Connect" タブの SSH コマンドで実際の username が表示される
-   - 例: `ssh ixemd21o4pqszq-64410f66@ssh.runpod.io -i ~/.ssh/id_ed25519`
+   - 例: `ssh -o StrictHostKeyChecking=yes -i ~/.ssh/id_ed25519 ixemd21o4pqszq-64410f66@ssh.runpod.io`
    - pod-id 単独 (`ixemd21o4pqszq@ssh.runpod.io`) で接続すると認証 fail
    - account-hash は API key 紐付きアカウントの fingerprint。MCP の create-pod 戻り値には**含まれない**ので、初回は console UI から取得
 
@@ -72,7 +72,7 @@ RunPod には 2 つの cloud tier があり、本リポジトリの artifact 回
 | Proxy SSH (`ssh.runpod.io`) | 利用可 (PTY 強制) | 利用可 |
 | **Direct TCP SSH (exposed `:22`)** | **不可** (port が公開されない) | **可** (例 `193.183.22.61:1845`) |
 | SCP / SFTP | **不可** (proxy SSH に subsystem 無し) | 可 (Direct TCP 経由) |
-| `ssh ... 'cmd'` exec mode | 不可 ("Your SSH client doesn't support PTY") | 可 |
+| `ssh -o StrictHostKeyChecking=yes ... 'cmd'` exec mode | 不可 ("Your SSH client doesn't support PTY") | 可 |
 | GPU 在庫 | 安定 | 変動・取り合い |
 | 価格 | 高 (RTX 4090 ~$0.7/h) | 安 (RTX A5000 ~$0.16/h) |
 
@@ -96,11 +96,11 @@ artifact 回収 (Section 8) と nohup 起動 (Section 6) に依存する本 runb
 
 ```
 # bad: 通知が来ないまま放置
-ssh ... 'tail -f /workspace/nohup.out'
+ssh -o StrictHostKeyChecking=yes ... 'tail -f /workspace/nohup.out'
 
 # good: 1 epoch ごとに進捗 regex で wake、5 epoch なら最大 N 分で抜ける
 Monitor(
-  command = "ssh ... 'grep -c \"\\d\\+/20700\" /workspace/nohup.out || true'",
+  command = "ssh -o StrictHostKeyChecking=yes ... 'grep -c \"\\d\\+/20700\" /workspace/nohup.out || true'",
   regex   = "^[0-9]+$",
   poll_seconds = 30,
   timeout_seconds = 1800
@@ -122,7 +122,7 @@ ssh-keyscan -H -p $RUNPOD_PORT $RUNPOD_IP > /tmp/runpod-hostkey.txt
 ssh-keygen -lf /tmp/runpod-hostkey.txt        # SHA256:... を表示
 
 # RunPod の console か API で得た SHA256 fingerprint と一致するかを照合する (agent が行ってよい)
-# OK なら append (一致しなければ MITM の疑いあり、絶対に append しない)
+# ファイル内の全ての鍵を照合できた場合だけ append する。未確認の鍵や不一致があれば追加しない。
 cat /tmp/runpod-hostkey.txt >> ~/.ssh/known_hosts
 rm /tmp/runpod-hostkey.txt
 ```
@@ -131,16 +131,16 @@ rm /tmp/runpod-hostkey.txt
 
 RunPod console は SSH fingerprint を表示するため、初回接続時に SSH client が表示する fingerprint と照合し、一致したときだけ接続する。
 
-### 本 runbook 内の SCP/SSH コマンドは全て secure default
+### SSH・SCP で検証を明示する
 
-以降のコマンドは `-o StrictHostKeyChecking=yes` (= デフォルト) で動作する前提で書く。known_hosts に当該 host が登録されていなければ即時 fail する。
+OpenSSH の既定は `ask` で、設定ファイルによっても変わる。以下の SSH・SCP 例では `-o StrictHostKeyChecking=yes` を指定する。接続先のホスト鍵が `known_hosts` に未登録、または登録済みの鍵と異なる場合は接続に失敗する。
 
 ## 4. 開始 5 分以内 nvidia-smi 確認
 
 CPU runbook の `free -h` 必須チェックに対応する GPU 版必須チェック。pod 起動後 **5 分以内に必ず実行する**。
 
 ```bash
-ssh root@$RUNPOD_IP -p $RUNPOD_PORT -i ~/.ssh/id_ed25519 'nvidia-smi'
+ssh -o StrictHostKeyChecking=yes -p "$RUNPOD_PORT" -i ~/.ssh/id_ed25519 "root@$RUNPOD_IP" 'nvidia-smi'
 ```
 
 確認項目:
@@ -183,7 +183,7 @@ API key が log などに漏れた疑いがあるとき、または logs を外�
 データ転送と uv install が済んだあと、`compare_baselines` を nohup で background 実行する (SSH 切断耐性)。
 
 ```bash
-ssh root@$RUNPOD_IP -p $RUNPOD_PORT -i ~/.ssh/id_ed25519 << 'EOF'
+ssh -o StrictHostKeyChecking=yes -p "$RUNPOD_PORT" -i ~/.ssh/id_ed25519 "root@$RUNPOD_IP" << 'EOF'
 cd /workspace
 nohup uv run --extra bench python -m pleno_ner_training.compare_baselines \
     --version v0.12.0 \
@@ -200,7 +200,7 @@ EOF
 ## 7. 進捗確認
 
 ```bash
-ssh root@$RUNPOD_IP -p $RUNPOD_PORT -i ~/.ssh/id_ed25519 \
+ssh -o StrictHostKeyChecking=yes -p "$RUNPOD_PORT" -i ~/.ssh/id_ed25519 "root@$RUNPOD_IP" \
   'tail -f /workspace/nohup.out'
 ```
 
@@ -209,10 +209,10 @@ Section 9 の budget table の inference time を超えても progress が止ま
 ## 8. Artifact 回収 (SCP, security-hardened)
 
 ```bash
-mkdir -p packages/training/experiments/artifacts/<run_id>
-scp -P $RUNPOD_PORT -i ~/.ssh/id_ed25519 \
-    root@$RUNPOD_IP:/workspace/experiments/artifacts/<run_id>/*.json \
-    packages/training/experiments/artifacts/<run_id>/
+mkdir -p "packages/training/experiments/artifacts/${run_id:?}"
+scp -o StrictHostKeyChecking=yes -P "$RUNPOD_PORT" -i ~/.ssh/id_ed25519 \
+    "root@$RUNPOD_IP:/workspace/experiments/artifacts/$run_id/*.json" \
+    "packages/training/experiments/artifacts/$run_id/"
 ```
 
 **重要**: host key 検証 bypass フラグ (Section 3 で言及) は付けない。Section 3 で known_hosts に登録済みであれば本コマンドはそのまま通る。登録されていなければ fail し、その時点で MITM 検知の余地が残る。
