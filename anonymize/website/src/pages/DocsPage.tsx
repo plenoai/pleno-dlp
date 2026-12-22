@@ -7,6 +7,8 @@ export default function DocsPage() {
       configuration={{
         url: `${import.meta.env.BASE_URL}openapi.json`,
         theme: 'default',
+        // The developer toolbar opens a Scalar sign-up dialog over the reference.
+        showDeveloperTools: 'never',
       }}
     />
   );

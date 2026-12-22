@@ -6,11 +6,11 @@ import {
   Eraser,
   Copy,
   Check,
-  Github,
   Star,
   AlertTriangle,
   ChevronDown,
 } from 'lucide-react';
+import GithubIcon from '../components/GithubIcon';
 import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
 
@@ -223,7 +223,7 @@ const Header = memo(function Header() {
             rel="noopener noreferrer"
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#2a2a2a] bg-[#141414] hover:bg-[#1a1a1a] transition-colors"
           >
-            <Github className="h-4 w-4 text-[#ededed]" />
+            <GithubIcon className="h-4 w-4 text-[#ededed]" />
             {starCount !== null && (
               <span className="flex items-center gap-1 text-sm text-[#8f8f8f]">
                 <Star className="h-3 w-3" />
