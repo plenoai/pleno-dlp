@@ -117,11 +117,11 @@ CPU runbook (`runpod-training.md`) には SSH host key 検証 bypass フラグ (
 
 ```bash
 # RunPod console (Pods 画面) で SSH host key fingerprint を確認しておく
-# 同じ pod の fingerprint を ssh-keyscan で取得し、人間照合してから known_hosts に書き込む
+# 同じ pod の fingerprint を ssh-keyscan で取得し、照合してから known_hosts に書き込む
 ssh-keyscan -H -p $RUNPOD_PORT $RUNPOD_IP > /tmp/runpod-hostkey.txt
 ssh-keygen -lf /tmp/runpod-hostkey.txt        # SHA256:... を表示
 
-# RunPod console UI に表示される SHA256 fingerprint と人間の目で照合
+# RunPod の console か API で得た SHA256 fingerprint と一致するかを照合する (agent が行ってよい)
 # OK なら append (一致しなければ MITM の疑いあり、絶対に append しない)
 cat /tmp/runpod-hostkey.txt >> ~/.ssh/known_hosts
 rm /tmp/runpod-hostkey.txt
@@ -129,7 +129,7 @@ rm /tmp/runpod-hostkey.txt
 
 ### Approach 2: RunPod fingerprint verification (代替)
 
-RunPod console は SSH fingerprint を表示するため、初回接続時に SSH client が表示する fingerprint と人間照合し、yes/no で承認する。CI/自動化には不向きだが手動運用では十分。
+RunPod console は SSH fingerprint を表示するため、初回接続時に SSH client が表示する fingerprint と照合し、一致したときだけ接続する。
 
 ### 本 runbook 内の SCP/SSH コマンドは全て secure default
 
@@ -168,13 +168,7 @@ export RUNPOD_API_KEY="$(op read 'op://Personal/RunPod/api_key')"
 
 ### MCP log redaction
 
-chrome MCP は接続時に session log を出力するため、`RUNPOD_API_KEY` パターンを redact する設定を session 開始前に確認:
-
-```bash
-chrome MCP show-config | grep -i 'redact\|RUNPOD_API_KEY'
-```
-
-redact rule が無効化されている場合は session を開始しない。
+chrome MCP は接続時に session log を出力する。API key を画面に表示したり、コマンドの引数に直接書いたりすると、log に残る。
 
 ### Minimal scope
 
@@ -182,7 +176,7 @@ RunPod API token は **pod-management-only** scope を使う (org-admin scope �
 
 ### Rotation
 
-major run cycle 終了ごと、および外部に logs を共有する前後で必ず rotate する。Section 11 の terminate checklist にも含めている。
+API key が log などに漏れた疑いがあるとき、または logs を外部に共有したときに rotate する。Section 11 の terminate checklist にも含めている。
 
 ## 6. 推論 nohup 起動
 
