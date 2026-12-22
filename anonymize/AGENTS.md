@@ -17,9 +17,6 @@ Face redaction via OpenCV YuNet merged in PR #195; README banner uses presidio O
 
 ## readme-redact-banner ([[readme-redact-banner]])
 README before/after presidio OCR redaction banner + reproducible generator script
-
-## release-gate-flow ([[release-gate-flow]])
-リリース前は /release-gate (academic-validity-reviewer による敵対的学術査読) が必須。KEEP は出荷許可ではない
 <!-- agentops:dreaming:end -->
 
 ## Monorepo layout
