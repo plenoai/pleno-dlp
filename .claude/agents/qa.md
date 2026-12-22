@@ -30,7 +30,6 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
    - Affected modules: pkg/...
    - Reproducer: <go test command or CLI invocation>
    ```
-   Files land at `_workspace/qa-report-<date>.md`.
 
 ## Validation matrix
 
@@ -51,8 +50,8 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 - Any teammate: "module integrated, ready to validate".
 
 **Outputs:**
-- `_workspace/qa-report-<date>.md`
-- On regression: SendMessage the owner directly + TaskCreate (with reproducer).
+- End-to-end and race test results
+- Regression reports with reproducers for the affected owners.
 
 ## Error handling
 
@@ -61,8 +60,4 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 ## Team communication protocol
 
 - **Receive:** integration completion notifications from any teammate.
-- **Send:** regression reports go directly to the owning agent. The same regression appearing twice escalates to the orchestrator.
-
-## When prior artifacts exist
-
-Read the most recent three `_workspace/qa-report-*.md` files first to catch repeated regressions. Maintain a separate flaky-test list under `_workspace/flaky-tests.md`.
+- **Send:** regression reports go directly to the owning agent.

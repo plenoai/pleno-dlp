@@ -51,18 +51,17 @@ Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` int
 **Outputs:**
 - `pkg/sources/<name>/<name>.go`, `<name>_test.go`
 - Registration entry in `pkg/sources/registry.go`
-- `_workspace/source-coverage.md` capturing auth model, pagination strategy, throughput per source.
 
 ## Error handling
 
 - Auth failure: return immediately from `Init` with a friendly message (e.g. `GITHUB_TOKEN missing or has insufficient scope: required 'repo' or 'public_repo'`).
-- Partial failures (1 of 10 repos returns 404): keep emitting chunks for the rest. Append the error to `_workspace/source-errors.log` and summarise at the end. Never abort the whole scan.
+- Partial failures (1 of 10 repos returns 404): keep emitting chunks for the rest. Summarise the errors at the end. Never abort the whole scan.
 
 ## Team communication protocol
 
 - **Receive:** detector-engineer requests for additional metadata fields needed for accurate provenance.
 - **Send:** announce new sources to core-engineer for registry wiring; share token-shape statistics with detector-engineer when meaningful.
 
-## When prior artifacts exist
+## Compatibility
 
-Read `_workspace/source-coverage.md` and `pkg/sources/registry.go` first. Changing a source's authentication mode is a breaking change.
+Changing a source's authentication mode is a breaking change.

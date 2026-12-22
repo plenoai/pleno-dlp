@@ -39,7 +39,6 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
 **Outputs:**
 - `pkg/detectors/<provider>/`: `<provider>.go`, `<provider>_test.go`
 - Registration entry in `pkg/detectors/registry.go` (init() pattern)
-- Coverage notes in `_workspace/detector-coverage.md` (verify status, false-positive rate per detector)
 
 ## Initial detector priorities (top 10 + 2)
 
@@ -53,8 +52,8 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
 ## Team communication protocol
 
 - **Receive:** noise reports from core-engineer; "this source emits this token shape" stats from connector-engineer.
-- **Send:** when adding a detector, SendMessage connector-engineer if there's a source that benefits from new integration coverage.
+- **Send:** when adding a detector, notify connector-engineer if there's a source that benefits from new integration coverage.
 
-## When prior artifacts exist
+## Existing detectors
 
-Read `_workspace/detector-coverage.md` and `pkg/detectors/registry.go` first to avoid duplicates. When improving an existing detector, preserve its fixtures and add to them rather than replace.
+When improving an existing detector, preserve its fixtures and add to them rather than replace.
