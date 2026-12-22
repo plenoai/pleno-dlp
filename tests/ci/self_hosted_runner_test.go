@@ -11,7 +11,7 @@ import (
 
 // Runner labels are pinned because this repository has measured capacity
 // exceptions and does not use GitHub-hosted runners. plenoai runs on Blacksmith;
-// the disk-heavy jobs use the 4 vCPU size.
+// the disk-heavy native build and the full quality suite use the 4 vCPU size.
 const smallRunnerLabel = "blacksmith-2vcpu-ubuntu-2404-arm"
 const largeRunnerLabel = "blacksmith-4vcpu-ubuntu-2404-arm"
 
@@ -100,7 +100,7 @@ func expectedRunnerLabels(workflow, job string) string {
 			return label
 		}
 	}
-	if workflow == "release.yml" && job == "native" {
+	if workflow == "quality-gate.yml" || workflow == "release.yml" && job == "native" {
 		return largeRunnerLabel
 	}
 	return smallRunnerLabel

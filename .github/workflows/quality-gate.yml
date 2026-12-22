@@ -20,7 +20,7 @@ concurrency:
 jobs:
   # The job must have no `if`: GitHub counts a skipped required check as passed.
   quality-gate:
-    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     timeout-minutes: 120
     permissions:
       checks: read

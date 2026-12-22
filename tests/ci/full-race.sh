@@ -6,4 +6,6 @@ set -euo pipefail
 if [ -n "${RACE_BASE:-}" ] && [ "${RACE_BASE}" != "0000000000000000000000000000000000000000" ]; then
   exec bash scripts/race-affected.sh "$RACE_BASE" -timeout 5m
 fi
-go test ./... -race -count=1 -timeout 5m
+# The slowest package needs over five minutes on an Actions runner; the limit
+# only stops hangs.
+go test ./... -race -count=1 -timeout 20m
