@@ -20,8 +20,31 @@ function TypeLabel({ type }: { type: SchemaType }): ReactNode {
   switch (type.kind) {
     case 'any':
       return '任意の JSON';
-    case 'primitive':
-      return type.name;
+    case 'primitive': {
+      const { name, minLength, maxLength, pattern } = type;
+      const limits = [
+        minLength !== undefined && `${minLength.toLocaleString('ja-JP')} 文字以上`,
+        maxLength !== undefined && `${maxLength.toLocaleString('ja-JP')} 文字以下`,
+        pattern !== undefined && (
+          <>
+            正規表現 <code>{pattern}</code>
+          </>
+        ),
+      ].filter((limit) => limit !== false);
+      if (!limits.length) return name;
+      return (
+        <>
+          {name} (
+          {limits.map((limit, i) => (
+            <span key={i}>
+              {i > 0 && '、'}
+              {limit}
+            </span>
+          ))}
+          )
+        </>
+      );
+    }
     case 'ref':
       return (
         <a href={`#${schemaId(type.name)}`} className={LINK}>

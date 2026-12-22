@@ -528,7 +528,7 @@ export default function BenchmarkPage() {
         {/* Size & Latency */}
         <motion.div className="mb-16" key={`size-latency-${lang}`}
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {[
               { title: 'Model Size', unit: 'MB', data: SIZE_DATA[lang], subtitle: 'Lower is better', icon: HardDrive },
               { title: 'Inference Latency', unit: 'ms', data: LATENCY_DATA[lang], subtitle: 'Lower is better (ms/doc, CPU)', icon: Zap },
@@ -539,7 +539,7 @@ export default function BenchmarkPage() {
                   <h3 className="text-lg font-semibold text-[#171717] dark:text-[#ededed]">{title}</h3>
                 </div>
                 <p className="mb-6 text-xs text-[#999] dark:text-[#666]">{subtitle}</p>
-                <div className="flex items-end justify-center gap-4" style={{ height: 200 }}>
+                <div className="flex items-end justify-center gap-2 sm:gap-4" style={{ height: 200 }}>
                   {COMPARISON_MODELS[lang].map((model, mi) => {
                     const val = data[model.name];
                     const maxVal = Math.max(...Object.values(data));
@@ -581,9 +581,9 @@ export default function BenchmarkPage() {
                 <motion.div key={item.entity}
                   className="rounded-xl border border-[#eaeaea] dark:border-[#333] bg-white dark:bg-[#171717] p-6"
                   initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: i * 0.08 }}>
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="h-3 w-3 rounded-full" style={{ backgroundColor: item.color }} />
+                      <div className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                       <div>
                         <span className="font-mono text-sm font-semibold text-[#171717] dark:text-[#ededed]">{item.entity}</span>
                         <span className="ml-2 text-sm text-[#666] dark:text-[#8f8f8f]">{item.label}</span>

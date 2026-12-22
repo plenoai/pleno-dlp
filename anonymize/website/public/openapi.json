@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "pleno-anonymize",
-    "description": "\nPII (Personal Information) anonymization server with Japanese support.\n\n## Features\n- **Text PII Detection** - Detect personal information in text using Presidio + spaCy-LLM\n- **Text PII Redaction** - Anonymize personal information by replacing with placeholders\n- **Image PII Redaction** - Redact PII from images using OCR\n- **API Proxies** - Transparent proxies to OpenAI, Anthropic, and Gemini APIs with automatic PII redaction\n\n## Supported Entity Types\n- `PERSON` - Person names\n- `EMAIL_ADDRESS` - Email addresses\n- `PHONE_NUMBER` - Phone numbers\n\n## API Proxy Endpoints\nAll proxy endpoints automatically redact PII before sending to the upstream API,\nand restore original values in the response.\n\n| Endpoint | Upstream API |\n|----------|-------------|\n| `/api/openai/{path}` | OpenAI (Chat Completions & Responses API) |\n| `/api/anthropic/{path}` | Anthropic Messages API |\n| `/api/gemini/{path}` | Google Gemini API |\n",
+    "description": "\nPII (Personal Information) anonymization server with Japanese support.\n\n## Features\n- **Text PII Detection** - Detect personal information in text using custom Japanese NER model + Presidio\n- **Text PII Redaction** - Anonymize personal information by replacing with placeholders\n- **Image PII Redaction** - Redact PII from images using OCR\n- **API Proxies** - Transparent proxies to OpenAI, Anthropic, and Gemini APIs with automatic PII redaction\n\n## Supported Entity Types (Japanese)\n### NER Model\n- `PERSON` - Person names (人名)\n- `ADDRESS` - Addresses (住所)\n- `ORGANIZATION` - Organization names (組織名)\n- `DATE_OF_BIRTH` - Date of birth (生��月日)\n- `BANK_ACCOUNT` - Bank account info (銀行口座)\n\n### Pattern-based\n- `EMAIL_ADDRESS` - Email addresses\n- `PHONE_NUMBER` - Phone numbers (全角/半角)\n- `MY_NUMBER` - My Number (マイナンバ���)\n- `CREDIT_CARD` - Credit card numbers\n- `PASSPORT` - Passport numbers\n- `DRIVER_LICENSE` - Driver license numbers\n- `IP_ADDRESS` - IP addresses\n\n## API Proxy Endpoints\nAll proxy endpoints automatically redact PII before sending to the upstream API,\nand restore original values in the response.\n\n| Endpoint | Upstream API |\n|----------|-------------|\n| `/api/openai/{path}` | OpenAI (Chat Completions & Responses API) |\n| `/api/anthropic/{path}` | Anthropic Messages API |\n| `/api/gemini/{path}` | Google Gemini API |\n",
     "contact": {
       "name": "pleno-anonymize",
       "url": "https://github.com/HikaruEgashira/pleno-anonymize"
@@ -10,6 +10,46 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Health",
+        "description": "Liveness probe. Returns 200 if the process is running.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Readiness",
+        "description": "Readiness probe. Returns 200 only when NLP models are loaded.",
+        "operationId": "readiness_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/analyze": {
       "post": {
         "tags": [
@@ -47,12 +87,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
+        }
       }
     },
     "/api/redact": {
@@ -92,16 +127,89 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
+        }
       }
     },
     "/api/openai/{path}": {
       "get": {
+        "tags": [
+          "OpenAI Proxy"
+        ],
+        "summary": "Openai Proxy",
+        "description": "Proxy to OpenAI API with automatic PII redaction.\n\nSupports both Chat Completions API (`/v1/chat/completions`) and\nResponses API (`/v1/responses`).\n\n**How it works:**\n1. Detects and redacts PII in your request (text and images)\n2. Forwards the sanitized request to OpenAI\n3. Restores original PII values in the response\n\n**Usage:**\n```bash\ncurl -X POST \"https://anonymize.plenoai.com/api/openai/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\": \"gpt-5.2\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n```",
+        "operationId": "openai_proxy_api_openai__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "OpenAI Proxy"
+        ],
+        "summary": "Openai Proxy",
+        "description": "Proxy to OpenAI API with automatic PII redaction.\n\nSupports both Chat Completions API (`/v1/chat/completions`) and\nResponses API (`/v1/responses`).\n\n**How it works:**\n1. Detects and redacts PII in your request (text and images)\n2. Forwards the sanitized request to OpenAI\n3. Restores original PII values in the response\n\n**Usage:**\n```bash\ncurl -X POST \"https://anonymize.plenoai.com/api/openai/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\": \"gpt-5.2\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n```",
+        "operationId": "openai_proxy_api_openai__path__get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
         "tags": [
           "OpenAI Proxy"
         ],
@@ -179,85 +287,7 @@
           }
         }
       },
-      "post": {
-        "tags": [
-          "OpenAI Proxy"
-        ],
-        "summary": "Openai Proxy",
-        "description": "Proxy to OpenAI API with automatic PII redaction.\n\nSupports both Chat Completions API (`/v1/chat/completions`) and\nResponses API (`/v1/responses`).\n\n**How it works:**\n1. Detects and redacts PII in your request (text and images)\n2. Forwards the sanitized request to OpenAI\n3. Restores original PII values in the response\n\n**Usage:**\n```bash\ncurl -X POST \"https://anonymize.plenoai.com/api/openai/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\": \"gpt-5.2\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n```",
-        "operationId": "openai_proxy_api_openai__path__get",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
       "patch": {
-        "tags": [
-          "OpenAI Proxy"
-        ],
-        "summary": "Openai Proxy",
-        "description": "Proxy to OpenAI API with automatic PII redaction.\n\nSupports both Chat Completions API (`/v1/chat/completions`) and\nResponses API (`/v1/responses`).\n\n**How it works:**\n1. Detects and redacts PII in your request (text and images)\n2. Forwards the sanitized request to OpenAI\n3. Restores original PII values in the response\n\n**Usage:**\n```bash\ncurl -X POST \"https://anonymize.plenoai.com/api/openai/v1/chat/completions\" \\\n  -H \"Authorization: Bearer $OPENAI_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\": \"gpt-5.2\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello\"}]}'\n```",
-        "operationId": "openai_proxy_api_openai__path__get",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
         "tags": [
           "OpenAI Proxy"
         ],
@@ -337,7 +367,7 @@
           }
         }
       },
-      "delete": {
+      "put": {
         "tags": [
           "Anthropic Proxy"
         ],
@@ -415,7 +445,7 @@
           }
         }
       },
-      "patch": {
+      "delete": {
         "tags": [
           "Anthropic Proxy"
         ],
@@ -454,7 +484,7 @@
           }
         }
       },
-      "put": {
+      "patch": {
         "tags": [
           "Anthropic Proxy"
         ],
@@ -534,7 +564,7 @@
           }
         }
       },
-      "delete": {
+      "put": {
         "tags": [
           "Gemini Proxy"
         ],
@@ -612,7 +642,7 @@
           }
         }
       },
-      "patch": {
+      "delete": {
         "tags": [
           "Gemini Proxy"
         ],
@@ -651,7 +681,7 @@
           }
         }
       },
-      "put": {
+      "patch": {
         "tags": [
           "Gemini Proxy"
         ],
@@ -698,12 +728,15 @@
         "properties": {
           "text": {
             "type": "string",
+            "maxLength": 100000,
+            "minLength": 1,
             "title": "Text"
           },
           "language": {
             "type": "string",
+            "pattern": "^(ja|en)$",
             "title": "Language",
-            "default": "en"
+            "default": "ja"
           },
           "entities": {
             "anyOf": [
@@ -718,6 +751,13 @@
               }
             ],
             "title": "Entities"
+          },
+          "engine": {
+            "type": "string",
+            "pattern": "^(default|appi|openai-privacy-filter)$",
+            "title": "Engine",
+            "description": "NER engine: 'default' (spaCy + Presidio), 'appi' (APPI Art. 2(3) DeBERTa), or 'openai-privacy-filter' (openai/privacy-filter 1.5B MoE)",
+            "default": "default"
           }
         },
         "type": "object",
@@ -744,7 +784,8 @@
           "text": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 100000
               },
               {
                 "type": "null"
@@ -765,8 +806,9 @@
           },
           "language": {
             "type": "string",
+            "pattern": "^(ja|en)$",
             "title": "Language",
-            "default": "en"
+            "default": "ja"
           },
           "entities": {
             "anyOf": [
@@ -815,6 +857,13 @@
               0,
               0
             ]
+          },
+          "engine": {
+            "type": "string",
+            "pattern": "^(default|appi|openai-privacy-filter)$",
+            "title": "Engine",
+            "description": "NER engine: 'default' (spaCy + Presidio), 'appi' (APPI Art. 2(3) DeBERTa), or 'openai-privacy-filter' (openai/privacy-filter 1.5B MoE)",
+            "default": "default"
           }
         },
         "type": "object",
@@ -843,6 +892,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
@@ -852,13 +908,6 @@
           "type"
         ],
         "title": "ValidationError"
-      }
-    },
-    "securitySchemes": {
-      "BearerAuth": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "invitely OAuth token"
       }
     }
   }

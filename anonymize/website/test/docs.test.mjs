@@ -68,6 +68,13 @@ function assertFields(markup, schema) {
     for (const [, type] of types) {
       assert.ok(row.includes(type.split('/').pop()), `${name}: type ${type}`);
     }
+    for (const type of [property, ...(property.anyOf ?? [])]) {
+      for (const [key, unit] of [['minLength', '文字以上'], ['maxLength', '文字以下']]) {
+        const limit = `${type[key]?.toLocaleString('ja-JP')} ${unit}`;
+        if (key in type) assert.ok(row.includes(limit), `${name}: ${key}`);
+      }
+      if (type.pattern) assert.ok(row.includes(type.pattern), `${name}: pattern`);
+    }
     if (property.anyOf) {
       assert.equal(row.split(' または ').length, property.anyOf.length, `${name}: anyOf`);
     }
@@ -135,7 +142,7 @@ test('shows one curl example per entry', () => {
       for (const key of required) assert.ok(key in body, `${path}: ${key}`);
       for (const key of Object.keys(body)) assert.ok(key in properties, `${path}: ${key}`);
       assert.ok(content.includes(`curl -X POST "https://anonymize.plenoai.com${path}"`));
-      assert.ok(content.includes('Authorization: Bearer $TOKEN'));
+      assert.equal(content.includes('Authorization: Bearer $TOKEN'), 'security' in operation);
     }
   }
 });
@@ -167,8 +174,9 @@ const unsupported = {
   'second media type': (s) =>
     (analyze(s).responses['200'].content['text/plain'] = { schema: {} }),
   'response header': (s) => (analyze(s).responses['200'].headers = {}),
-  'security scheme': (s) => (s.components.securitySchemes.BearerAuth.type = 'apiKey'),
-  'schema keyword': (s) => (textField(s).maxLength = 5),
+  'security scheme': (s) => (s.components.securitySchemes = { Key: { type: 'apiKey' } }),
+  'schema keyword': (s) => (textField(s).format = 'email'),
+  'keyword value': (s) => (textField(s).maxLength = '5'),
   'schema composition': (s) => {
     const field = textField(s);
     delete field.type;
@@ -182,6 +190,19 @@ const unsupported = {
 
 test('accepts the current specification', () => {
   assert.doesNotThrow(() => page.parseSpec(spec));
+});
+
+// The server declares no authentication, so the page cannot cover this syntax.
+test('reads bearer authentication', () => {
+  const changed = structuredClone(spec);
+  changed.components.securitySchemes = { Token: { type: 'http', scheme: 'bearer' } };
+  analyze(changed).security = [{ Token: [] }];
+  const [operation] = page
+    .parseSpec(changed)
+    .tags.flatMap(({ operations }) => operations)
+    .filter(({ path }) => path === '/api/analyze');
+  assert.equal(operation.auth.name, 'Token');
+  assert.ok(operation.curl.includes('Authorization: Bearer $TOKEN'));
 });
 
 for (const [name, change] of Object.entries(unsupported)) {
