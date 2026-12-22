@@ -26,7 +26,7 @@ This directory is the uv workspace formerly hosted at plenoai/pleno-anonymize
 `anonymize/`. Workflows are `.github/workflows/anonymize-*.yml` at the
 repository root. Release tags: `anonymize-sdk/vX.Y.Z` (PyPI
 `pleno-anonymize`), `anonymize-presidio-extras/vX.Y.Z` (PyPI
-`pleno-presidio-extras`), `anonymize-model/vX.Y.Z` (Hugging Face). Never push
+`pleno-presidio-extras`). Model uploads to Hugging Face have no workflow since 2026-12-09. Never push
 a bare `vX.Y.Z` tag for this workspace: that releases the pleno-dlp Go binary.
 The website under `website/` is built and tested only; it is not deployed from
 this repository. `/docs` is generated from `website/public/openapi.json`; syntax

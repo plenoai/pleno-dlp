@@ -17,7 +17,7 @@ Keep the build and release system at the repository root coherent. Single Go mod
 - `go.work` is not introduced yet (unnecessary with one module).
 - Once detector and source counts push build time past ~30 seconds, evaluate a sub-module split.
 
-**Go toolchain:** `go 1.23` (no explicit `toolchain` line; respect the developer's environment).
+**Go toolchain:** the version in `go.mod` (no explicit `toolchain` line; respect the developer's environment).
 
 ## Directory skeleton
 
@@ -64,7 +64,7 @@ pleno-dlp/
 ```
 module github.com/plenoai/pleno-dlp
 
-go 1.23
+go <version in go.mod>
 
 require (
     github.com/spf13/cobra v1.8.1
@@ -76,6 +76,8 @@ Other dependencies are introduced per-PR alongside the detector or source that n
 
 ## CI workflow (test.yml)
 
+The current workflows are in `.github/workflows/`; this is the minimal shape.
+
 ```yaml
 name: test
 on:
@@ -85,11 +87,11 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-<n>vcpu-ubuntu-2404   # plenoai uses Blacksmith runners only
     steps:
       - uses: actions/checkout@<full-sha>
       - uses: actions/setup-go@<full-sha>
-        with: { go-version: "1.23" }
+        with: { go-version-file: go.mod }
       - run: go test ./... -race -count=1
       - run: go vet ./...
       - uses: golangci/golangci-lint-action@<full-sha>
@@ -112,12 +114,12 @@ permissions:
   id-token: write       # OIDC trusted publishing
 jobs:
   goreleaser:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-<n>vcpu-ubuntu-2404   # plenoai uses Blacksmith runners only
     steps:
       - uses: actions/checkout@<full-sha>
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@<full-sha>
-        with: { go-version: "1.23" }
+        with: { go-version-file: go.mod }
       - uses: goreleaser/goreleaser-action@<full-sha>
         with: { args: release --clean }
         env: { GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} }
