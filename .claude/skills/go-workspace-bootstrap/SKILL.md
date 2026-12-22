@@ -33,11 +33,14 @@ pleno-dlp/
   pkg/
     detectors/
       detectors.go            # interface + Result + DetectorType
-      registry.go             # init() registration
+      registry.go             # holds registered implementations
+      all/all.go              # imports self-registering detectors
+      http.go                 # shared verifier HTTP client
       <provider>/<provider>.go
     sources/
       sources.go              # interface + Chunk + SourceType + Metadata
       registry.go
+      all/all.go              # imports self-registering sources
       <source>/<source>.go
     engine/
       engine.go               # scan loop
@@ -47,8 +50,6 @@ pleno-dlp/
       json.go
       sarif.go
       table.go
-    common/
-      httpclient/             # shared client for Verify (timeouts, retries)
       entropy/
   testdata/
   .github/workflows/

@@ -94,7 +94,11 @@ OPF adds a `SECRET` class not covered by the builtin engine.
 
 ### Quality
 
-Both models are spaCy tok2vec NER trained on `ai4privacy/pii-masking-300k` (EN) and `0xhikae/pii-masking-300k-ja` (JA). In-distribution F1 ≈ 0.96–0.97. On real-text news (CoNLL-2003 EN F1 ≈ 0.57, stockmark JP Wikipedia F1 ≈ 0.47) the models trail spaCy's `*_core_web_lg` baselines because they are tuned for form- and record-style PII, not narrative prose. For higher recall on English prose, use the `openai-privacy-filter` engine. Full numbers, CIs, and methodology: [`docs/benchmark-pleno-anonymize-en.md`](docs/benchmark-pleno-anonymize-en.md), [`docs/benchmark-pleno-anonymize-ja.md`](docs/benchmark-pleno-anonymize-ja.md).
+The SDK uses the English and Japanese v0.3.0 spaCy NER models, retrained on
+synthetic data. The [training data notes](packages/training/data/raw/README.md) explain the
+datasets reserved for evaluation. The [English](docs/benchmark-pleno-anonymize-en.md)
+and [Japanese](docs/benchmark-pleno-anonymize-ja.md) reports describe historical
+model builds and record their evaluation protocols and results.
 
 ## Detected entities
 

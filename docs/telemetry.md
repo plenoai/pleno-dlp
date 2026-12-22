@@ -49,9 +49,10 @@ sending anything:
 pleno-dlp --crash-report /tmp/pleno-crash.json scan github --repo .
 ```
 
-The file uses the same schema, redaction pipeline, and canonical encoding as
-the spool above (`kind` is `crash`), so it is byte-identical to what
-`pleno-dlp telemetry show-last` prints for the same report. It is written
+The file uses the same report fields, redaction, and canonical encoding as
+the spool. Its local-only `kind: crash` is outside the [relay schema](crash-telemetry-schema.md).
+The file is byte-identical to what `pleno-dlp telemetry show-last` prints for
+the same report. It is written
 `0600` (parent directories `0700`) and records the command path, recognised
 flag names (never values), version, platform, and the redacted stack. Unlike
 a telemetry report it is never sent. With `--crash-report` set the panic is

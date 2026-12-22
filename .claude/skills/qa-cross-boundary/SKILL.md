@@ -16,10 +16,10 @@ Move past "does it exist" and verify the seams: each module compiles in isolatio
 | B1 | Detector interface | every detector satisfies `Detector` via a `var _ detectors.Detector = (*Scanner)(nil)` compile-time guard | on detector add/edit |
 | B2 | Source interface | every source satisfies `Source` analogously | on source add/edit |
 | B3 | Chunk → detector prefilter | for each source's representative fixture, at least one detector's keywords match (otherwise the source is emitting "meaningless" data, or the fixture is wrong) | on source add |
-| B4 | Result → output | every emitted Result field (Type, Verified, Raw redacted, RawV2, Redacted, ExtraData) survives JSON, SARIF, and table output | on detector or output change |
+| B4 | Result → output | JSON, SARIF, and table output honor their documented fields and redaction contracts | on detector or output change |
 | B5 | Metadata propagation | source-populated metadata reaches output (especially SARIF locations) | on source or output change |
 | B6 | Race | `scripts/race-affected.sh` is clean for the changed packages and their reverse dependencies; `quality-gate` covers every package | on integration |
-| B7 | e2e CLI | five testdata scenarios (filesystem with AWS, git with GH PAT, github mock with Slack, etc.) match expected output | every PR |
+| B7 | e2e CLI | `bash tests/e2e/run.sh` passes | every PR |
 | B8 | Verify fallback | each detector's Verify behaves correctly under mocked 200/401/429/timeout | on Verify change |
 
 ## Procedures
@@ -31,13 +31,12 @@ go build ./...
 go vet ./...
 ```
 
-Hunt for missing compile-time guards:
+Use `rg -l` to list Go files with interface guards. When reviewing a new or
+changed implementation, confirm the guard exists in its package.
 
 ```bash
-rg -L 'var _ (detectors\.Detector|sources\.Source)' pkg/detectors pkg/sources
+rg -l -g '*.go' 'var _ (detectors\.Detector|sources\.Source) = ' pkg/detectors pkg/sources
 ```
-
-Report missing guards to the affected owner.
 
 ### 2. Keyword prefilter (B3)
 
@@ -58,16 +57,15 @@ for _, src := range sourceFixtures {
 
 ### 3. Result / metadata propagation (B4, B5)
 
-Pick one canonical fixture and assert:
-- every Result field maps 1:1 to JSON output
-- SARIF `locations[0].physicalLocation` originates from source metadata
+Use synthetic findings with distinct `Raw` and `RawV2` values and known
+source metadata. Check the contract in [output and gating](../../../docs/output-and-gating.md)
+and [redaction](../../../docs/redaction.md):
 
-```go
-got := runScan(t, "testdata/git-with-ghpat")
-require.Equal(t, "GitHub", got.Results[0].DetectorType)
-require.NotEmpty(t, got.Results[0].Source.Git.Commit)
-require.NotEmpty(t, got.Results[0].Source.Git.File)
-```
+- JSON, SARIF, and table output show safe redacted values and omit the complete fixture secrets.
+- JSON emits `secret_hash` and, when applicable, `secret_hash_v2` for the fixture values.
+- JSON and SARIF omit detector `ExtraData` entries whose key or value contains
+  either complete secret. Include an innocuous entry as a positive control.
+- SARIF `locations[0].physicalLocation` reflects the fixture's source metadata.
 
 ### 4. Race (B6)
 
@@ -77,18 +75,16 @@ scripts/race-affected.sh
 
 ### 5. e2e CLI (B7)
 
-`tests/e2e/` hosts shell-driven scenarios:
+From the repository root, run the same CLI suite used by the local quality gate:
 
 ```bash
-# tests/e2e/01_filesystem_aws.sh
-set -euo pipefail
-out=$(./bin/pleno-dlp filesystem testdata/aws-key/ --json --no-verification)
-echo "$out" | jq -e '.[] | select(.detector_type=="AWS")' > /dev/null
+bash tests/e2e/run.sh
 ```
 
 ### 6. Verify mocks (B8)
 
-`pkg/common/httpclient/testserver.go` provides a mock helper. Every detector's `_verify_test.go` exercises 200 / 401 / 429 / timeout.
+Use Go's `httptest` with fixture credentials. Cover the verifier's expected
+success, authentication failure, rate-limit, and timeout behavior.
 
 ## Regression report format
 
