@@ -2,6 +2,7 @@ pleno-anonymizeは、個人情報を匿名化するためのサービスです
 適宜pushしてバージョン管理すること
 use runpod for training (use runpod mcp: `mcp__runpod__*` — `create-pod`, `start-pod`, `get-pod`, `delete-pod`, etc.)
 do not train on local machine
+  - 2026-12-12 の本人の発言「今のmacstudioもかなりスペックあるから使えるなら使ってみて欲しい。」により更新: 既定は RunPod。Mac Studio での学習も可 (`make train*`)。
 
 <!-- agentops:dreaming:start -->
 # Project memory (managed by agentops dreaming — do not edit between markers)

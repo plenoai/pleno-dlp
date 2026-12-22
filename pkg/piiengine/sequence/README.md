@@ -13,15 +13,19 @@ Viterbi decoding enforces BIO transitions. Scratch storage is per call, bounded
 by the input limit, and is not pooled across requests. There is no vocabulary,
 model download, native library, confidence calibration or regex fallback.
 
-## Training on the designated training host
+## Training
 
-Build from the module root with the repository Go toolchain:
+Build from the module root with the repository Go toolchain. This builds for a
+Linux host such as RunPod; omit `GOOS` and `GOARCH` to train on the build
+machine, for example a Mac Studio:
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o ner-train ./cmd/pleno-ner-train
 ```
 
-Run only on the designated Runpod host with approved, disjoint corpora:
+Run with disjoint training and development corpora. Never train on
+evaluation-only data such as `ai4privacy/pii-masking-300k`, whose license
+requires written permission for derivative models:
 
 ```sh
 GOMAXPROCS=1 ./ner-train -train train.json -dev dev.json -out model.bin

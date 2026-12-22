@@ -144,7 +144,7 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 2. **Implement** the specific change (recognizer, prompts, augmented data, config).
 
-3. **Train** the language being improved, on RunPod (per CLAUDE.md: do **not** train on the local machine). `make runpod-train-en` / `make runpod-train-ja` is the single path — it wraps `scripts/runpod_train.py`, which does create-pod → upload → train (CNN config, ~5–10 min) → collect `model-best` → delete-pod as one command, deleting the pod even on failure:
+3. **Train** the language being improved, on RunPod by default; the Mac Studio may also be used (owner, 2026-12-12; see `AGENTS.md`) with `make train-en-cnn` / `make train-cnn`. For RunPod, use `make runpod-train-en` / `make runpod-train-ja` — it wraps `scripts/runpod_train.py`, which does create-pod → upload → train (CNN config, ~5–10 min) → collect `model-best` → delete-pod as one command, deleting the pod even on failure:
    ```bash
    cd packages/training
    RUNPOD_API_KEY=... make runpod-train-en   # or runpod-train-ja
@@ -261,6 +261,6 @@ Next steps:
 - Working directory for training commands: `packages/training/`.
 - Use `dotenvx run -f ../../.env --` for commands that call the OpenAI API.
 - Use `uv run` for all Python commands.
-- Train on **RunPod** via the RunPod MCP (`mcp__runpod__create-pod` / `start-pod` / `get-pod` / `delete-pod`). Do not train on the local machine (per project CLAUDE.md).
+- Train on **RunPod** by default, via the RunPod MCP (`mcp__runpod__create-pod` / `start-pod` / `get-pod` / `delete-pod`). Training on the Mac Studio is also allowed (owner, 2026-12-12).
 - Each experiment should complete in < 15 minutes of training time. If a hypothesis cannot be evaluated in that budget, split it.
 - Always report the public baseline number when claiming an improvement.
