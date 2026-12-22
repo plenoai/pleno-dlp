@@ -18,7 +18,7 @@ Move past "does it exist" and verify the seams: each module compiles in isolatio
 | B3 | Chunk → detector prefilter | for each source's representative fixture, at least one detector's keywords match (otherwise the source is emitting "meaningless" data, or the fixture is wrong) | on source add |
 | B4 | Result → output | every emitted Result field (Type, Verified, Raw redacted, RawV2, Redacted, ExtraData) survives JSON, SARIF, and table output | on detector or output change |
 | B5 | Metadata propagation | source-populated metadata reaches output (especially SARIF locations) | on source or output change |
-| B6 | Race | `go test ./... -race -count=1` is clean | every PR |
+| B6 | Race | `scripts/race-affected.sh` is clean for the changed packages and their reverse dependencies; `quality-gate` covers every package | on integration |
 | B7 | e2e CLI | five testdata scenarios (filesystem with AWS, git with GH PAT, github mock with Slack, etc.) match expected output | every PR |
 | B8 | Verify fallback | each detector's Verify behaves correctly under mocked 200/401/429/timeout | on Verify change |
 
@@ -72,7 +72,7 @@ require.NotEmpty(t, got.Results[0].Source.Git.File)
 ### 4. Race (B6)
 
 ```bash
-go test ./... -race -count=1 -timeout 5m
+scripts/race-affected.sh
 ```
 
 ### 5. e2e CLI (B7)
