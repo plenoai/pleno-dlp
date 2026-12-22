@@ -22,7 +22,7 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
    type Verifier interface { Verify(ctx context.Context, secret string) (bool, error) }
    ```
 
-2. **Verify is the point.** Regex alone produces noise; new detectors should perform live verification (call the provider API to check token validity) wherever possible. When verification is impractical, surface the detector only under `--unverified-results` and document the limitation.
+2. **Verify is the point.** Regex alone produces noise; new detectors should perform live verification (call the provider API to check token validity) wherever possible. When verification is impractical, emit the result as unverified and record the reason in `docs/verify-coverage.md`; `--only-verified` filters such results.
 
 3. **Prefilter keywords are mandatory.** An empty `Keywords()` forces the engine to run the full regex on every chunk — performance dies. Return at least one provider-specific prefix (`AKIA`, `sk_live_`, `xoxb-`, `ghp_`) or distinctive domain word.
 

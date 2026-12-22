@@ -30,13 +30,11 @@ MAX_WORKERS ?= 5
 GPU_ID ?= 0
 DOTENVX = dotenvx run -f ../../.env --
 
-# CLAUDE.md: "do not train on local machine". The four in-process spaCy
-# train targets below (train, train-cnn, train-en, train-en-cnn) refuse to
-# run unless LOCAL=1 is passed explicitly (see the guard at the top of each
-# recipe) — use `make runpod-train-en` / `make runpod-train-ja` instead
-# (#292). LOCAL is opt-in per invocation, e.g. `make train-cnn LOCAL=1`.
-LOCAL ?=
-LOCAL_TRAIN_GUARD = @test "$(LOCAL)" = "1" || { echo "CLAUDE.md: do not train on local machine. Use \`make runpod-train-*\` or pass LOCAL=1 to override." >&2; exit 1; }
+# RunPod (`make runpod-train-en` / `make runpod-train-ja`) is the default
+# training host; the Mac Studio may also be used (owner, 2026-12-12). The four
+# in-process spaCy train targets below (train, train-cnn, train-en,
+# train-en-cnn) run on this machine, so they first warn about memory.
+LOCAL_TRAIN_WARNING = @echo "warning: training on this machine; spaCy training ran out of memory with 8 GB (docs/runpod-training.md). Use 16 GB or more, or \`make runpod-train-*\`." >&2
 
 # Set DRY_RUN=1 to have the runpod-train-* targets print their execution
 # plan (pod spec, upload paths, remote commands) and exit without calling
@@ -80,7 +78,7 @@ convert:
 		--output-dir $(DATA_PROCESSED)/ja
 
 train:
-	$(LOCAL_TRAIN_GUARD)
+	$(LOCAL_TRAIN_WARNING)
 	uv run --extra training python -m spacy train configs/train_transformer.cfg \
 		--output $(OUTPUT_DIR) \
 		--paths.train $(DATA_PROCESSED)/ja/train.spacy \
@@ -88,7 +86,7 @@ train:
 		--gpu-id $(GPU_ID)
 
 train-cnn:
-	$(LOCAL_TRAIN_GUARD)
+	$(LOCAL_TRAIN_WARNING)
 	uv run python -m spacy train configs/train_cnn.cfg \
 		--output $(OUTPUT_DIR) \
 		--paths.train $(DATA_PROCESSED)/ja/train.spacy \
@@ -198,7 +196,7 @@ convert-en:
 		--output-dir $(DATA_PROCESSED)/en
 
 train-en:
-	$(LOCAL_TRAIN_GUARD)
+	$(LOCAL_TRAIN_WARNING)
 	uv run --extra training python -m spacy train configs/train_transformer_en.cfg \
 		--output $(OUTPUT_DIR)/en \
 		--paths.train $(DATA_PROCESSED)/en/train.spacy \
@@ -206,7 +204,7 @@ train-en:
 		--gpu-id $(GPU_ID)
 
 train-en-cnn:
-	$(LOCAL_TRAIN_GUARD)
+	$(LOCAL_TRAIN_WARNING)
 	uv run python -m spacy train configs/train_cnn_en.cfg \
 		--output $(OUTPUT_DIR)/en \
 		--paths.train $(DATA_PROCESSED)/en/train.spacy \
@@ -732,8 +730,8 @@ json.dump(a+b,open('data/raw/en/augmented_with_external.json','w',encoding='utf-
 		--tokenizer microsoft/deberta-v3-xsmall \
 		--include-negatives
 
-# Train deberta-v3-xsmall fine-tune. RunPod GPU expected (CLAUDE.md: do not
-# train on local machine). Hyperparameters mirror ja-v02-tiny so deltas
+# Train deberta-v3-xsmall fine-tune. A GPU is expected (RunPod by
+# default). Hyperparameters mirror ja-v02-tiny so deltas
 # isolate the data variable, not the optimizer.
 train-hf-en-v01-tiny:
 	uv run python -m pleno_ner_training.train_hf \

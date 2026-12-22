@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import GithubIcon from './GithubIcon';
-
-const GITHUB_URL = 'https://github.com/HikaruEgashira/pleno-anonymize';
+import { GITHUB_URL } from '../github';
 
 export default function Footer() {
   return (

@@ -59,4 +59,4 @@ pleno-anonymize is open source (Apache-2.0) and can be self-hosted on your own i
 
 - **Right of access**: No input data is retained, so there is no data to disclose
 - **Right to erasure**: Input data is automatically discarded when the request completes
-- **Contact**: https://github.com/HikaruEgashira/pleno-anonymize/issues
+- **Contact**: https://github.com/plenoai/pleno-dlp/issues

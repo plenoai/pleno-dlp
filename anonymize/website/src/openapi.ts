@@ -4,10 +4,21 @@
 
 type Json = Record<string, unknown>;
 
+/** The JSON Schema keywords that restrict a value. */
+export interface Limits {
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+}
+
 export type SchemaType =
   | { kind: 'any' }
-  | { kind: 'primitive'; name: string; minLength?: number; maxLength?: number; pattern?: string }
-  | { kind: 'array'; items: SchemaType }
+  | { kind: 'primitive'; name: string; limits: Limits }
+  | { kind: 'array'; items: SchemaType; limits: Limits }
   | { kind: 'map'; values: SchemaType }
   | { kind: 'ref'; name: string }
   | { kind: 'union'; options: SchemaType[] };
@@ -60,6 +71,11 @@ export const BASE_URL = 'https://anonymize.plenoai.com';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const PRIMITIVES = ['string', 'integer', 'null'];
+const LIMITS: Record<string, (keyof Limits)[]> = {
+  string: ['minLength', 'maxLength', 'pattern'],
+  integer: ['minimum', 'maximum'],
+  array: ['minItems', 'maxItems'],
+};
 const SCHEMA_REF = '#/components/schemas/';
 
 function fail(where: string, problem: string): never {
@@ -104,6 +120,17 @@ export const schemaId = (name: string) => `schema-${name}`;
 // but not displayed.
 const ANNOTATIONS = ['title', 'description', 'default'];
 
+function parseLimits(schema: Json, type: string, where: string): Limits {
+  const keys = LIMITS[type] ?? [];
+  object(schema, where, [...ANNOTATIONS, 'type', ...(type === 'array' ? ['items'] : []), ...keys]);
+  return Object.fromEntries(
+    keys.map((key) => [
+      key,
+      (key === 'pattern' ? optionalString : optionalNumber)(schema[key], `${where}.${key}`),
+    ]),
+  );
+}
+
 function parseType(value: unknown, where: string, schemas: Json): SchemaType {
   const schema = object(value, where);
   const allow = (...keys: string[]) => object(schema, where, [...ANNOTATIONS, ...keys]);
@@ -128,8 +155,11 @@ function parseType(value: unknown, where: string, schemas: Json): SchemaType {
     return { kind: 'any' };
   }
   if (schema.type === 'array') {
-    allow('type', 'items');
-    return { kind: 'array', items: parseType(schema.items, `${where}.items`, schemas) };
+    return {
+      kind: 'array',
+      limits: parseLimits(schema, 'array', where),
+      items: parseType(schema.items, `${where}.items`, schemas),
+    };
   }
   if (schema.type === 'object') {
     // Objects with named properties are supported as components only.
@@ -146,18 +176,7 @@ function parseType(value: unknown, where: string, schemas: Json): SchemaType {
   }
   const name = string(schema.type, `${where}.type`);
   if (!PRIMITIVES.includes(name)) fail(where, `unsupported type ${name}`);
-  if (name !== 'string') {
-    allow('type');
-    return { kind: 'primitive', name };
-  }
-  allow('type', 'minLength', 'maxLength', 'pattern');
-  return {
-    kind: 'primitive',
-    name,
-    minLength: optionalNumber(schema.minLength, `${where}.minLength`),
-    maxLength: optionalNumber(schema.maxLength, `${where}.maxLength`),
-    pattern: optionalString(schema.pattern, `${where}.pattern`),
-  };
+  return { kind: 'primitive', name, limits: parseLimits(schema, name, where) };
 }
 
 function parseField(

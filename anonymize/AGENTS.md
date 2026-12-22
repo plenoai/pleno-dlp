@@ -2,6 +2,7 @@ pleno-anonymizeは、個人情報を匿名化するためのサービスです
 適宜pushしてバージョン管理すること
 use runpod for training (use runpod mcp: `mcp__runpod__*` — `create-pod`, `start-pod`, `get-pod`, `delete-pod`, etc.)
 do not train on local machine
+  - 2026-12-12 の本人の発言「今のmacstudioもかなりスペックあるから使えるなら使ってみて欲しい。」により更新: 既定は RunPod。Mac Studio での学習も可 (`make train*`)。
 
 <!-- agentops:dreaming:start -->
 # Project memory (managed by agentops dreaming — do not edit between markers)
@@ -26,7 +27,7 @@ This directory is the uv workspace formerly hosted at plenoai/pleno-anonymize
 `anonymize/`. Workflows are `.github/workflows/anonymize-*.yml` at the
 repository root. Release tags: `anonymize-sdk/vX.Y.Z` (PyPI
 `pleno-anonymize`), `anonymize-presidio-extras/vX.Y.Z` (PyPI
-`pleno-presidio-extras`), `anonymize-model/vX.Y.Z` (Hugging Face). Never push
+`pleno-presidio-extras`). Model uploads to Hugging Face have no workflow since 2026-12-09. Never push
 a bare `vX.Y.Z` tag for this workspace: that releases the pleno-dlp Go binary.
 The website under `website/` is built and tested only; it is not deployed from
 this repository. `/docs` is generated from `website/public/openapi.json`; syntax

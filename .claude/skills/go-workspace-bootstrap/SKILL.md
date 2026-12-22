@@ -17,7 +17,7 @@ Keep the build and release system at the repository root coherent. Single Go mod
 - `go.work` is not introduced yet (unnecessary with one module).
 - Once detector and source counts push build time past ~30 seconds, evaluate a sub-module split.
 
-**Go toolchain:** `go 1.23` (no explicit `toolchain` line; respect the developer's environment).
+**Go toolchain:** the version in `go.mod` (no explicit `toolchain` line; respect the developer's environment).
 
 ## Directory skeleton
 
@@ -52,7 +52,8 @@ pleno-dlp/
       entropy/
   testdata/
   .github/workflows/
-    test.yml
+    quality-gate.yml          # required check on pull requests
+    test.yml                  # manual dispatch only
     release.yml
   .goreleaser.yaml
   CHANGELOG.md
@@ -64,7 +65,7 @@ pleno-dlp/
 ```
 module github.com/plenoai/pleno-dlp
 
-go 1.23
+go <version in go.mod>
 
 require (
     github.com/spf13/cobra v1.8.1
@@ -74,28 +75,20 @@ require (
 
 Other dependencies are introduced per-PR alongside the detector or source that needs them. **Use `slog` from the standard library**; no third-party logging.
 
-## CI workflow (test.yml)
+## CI workflows
 
-```yaml
-name: test
-on:
-  push: { branches: [main] }
-  pull_request:
-permissions:
-  contents: read
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<full-sha>
-      - uses: actions/setup-go@<full-sha>
-        with: { go-version: "1.23" }
-      - run: go test ./... -race -count=1
-      - run: go vet ./...
-      - uses: golangci/golangci-lint-action@<full-sha>
-```
+`quality-gate.yml` is the only required check on pull requests. It accepts a
+Treewitness success and runs the full suite only when Treewitness does not pass
+(`docs/treewitness.md`). `test.yml` runs only on manual dispatch. Do not add a
+workflow that runs the full race suite on every pull request (owner, 2026-11-23
+and 2026-12-22); test locally with `scripts/race-affected.sh`.
 
 **Rules:**
+- plenoai uses Blacksmith runners (owner, 2026-11-22). Use the labels that
+  `tests/ci/self_hosted_runner_test.go` pins: `blacksmith-2vcpu-ubuntu-2404-arm`
+  by default and `blacksmith-4vcpu-ubuntu-2404-arm` for `quality-gate.yml` and
+  the `native` release job. The test also lists the current GitHub-hosted
+  exceptions.
 - Pin every action to a full commit SHA (Dependabot keeps them current).
 - Keep `permissions: contents: read` minimal; widen per job only when required.
 - `pull_request_target` is forbidden.
@@ -112,12 +105,12 @@ permissions:
   id-token: write       # OIDC trusted publishing
 jobs:
   goreleaser:
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     steps:
       - uses: actions/checkout@<full-sha>
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@<full-sha>
-        with: { go-version: "1.23" }
+        with: { go-version-file: go.mod }
       - uses: goreleaser/goreleaser-action@<full-sha>
         with: { args: release --clean }
         env: { GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} }

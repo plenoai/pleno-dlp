@@ -5,7 +5,14 @@ import spec from '../../public/openapi.json';
 import CodeBlock from '../components/CodeBlock';
 import Footer from '../components/Footer';
 import Markdown, { DataTable } from '../components/Markdown';
-import { parseSpec, schemaId, type Field, type Operation, type SchemaType } from '../openapi';
+import {
+  parseSpec,
+  schemaId,
+  type Field,
+  type Limits,
+  type Operation,
+  type SchemaType,
+} from '../openapi';
 
 const api = parseSpec(spec);
 
@@ -16,35 +23,49 @@ const ANCHOR = 'scroll-mt-32 lg:scroll-mt-20';
 // Also keeps the heading above the method in view.
 const METHOD_ANCHOR = 'scroll-mt-44 lg:scroll-mt-32';
 
+const count = (value: number) => value.toLocaleString('ja-JP');
+
+function LimitsLabel({ limits }: { limits: Limits }): ReactNode {
+  const { minLength, maxLength, pattern, minimum, maximum, minItems, maxItems } = limits;
+  const labels = [
+    minLength !== undefined && `${count(minLength)} 文字以上`,
+    maxLength !== undefined && `${count(maxLength)} 文字以下`,
+    minimum !== undefined && `${count(minimum)} 以上`,
+    maximum !== undefined && `${count(maximum)} 以下`,
+    minItems !== undefined && `${count(minItems)} 個以上`,
+    maxItems !== undefined && `${count(maxItems)} 個以下`,
+    pattern !== undefined && (
+      <>
+        正規表現 <code>{pattern}</code>
+      </>
+    ),
+  ].filter((label) => label !== false);
+  if (!labels.length) return null;
+  return (
+    <>
+      {' ('}
+      {labels.map((label, i) => (
+        <span key={i}>
+          {i > 0 && '、'}
+          {label}
+        </span>
+      ))}
+      )
+    </>
+  );
+}
+
 function TypeLabel({ type }: { type: SchemaType }): ReactNode {
   switch (type.kind) {
     case 'any':
       return '任意の JSON';
-    case 'primitive': {
-      const { name, minLength, maxLength, pattern } = type;
-      const limits = [
-        minLength !== undefined && `${minLength.toLocaleString('ja-JP')} 文字以上`,
-        maxLength !== undefined && `${maxLength.toLocaleString('ja-JP')} 文字以下`,
-        pattern !== undefined && (
-          <>
-            正規表現 <code>{pattern}</code>
-          </>
-        ),
-      ].filter((limit) => limit !== false);
-      if (!limits.length) return name;
+    case 'primitive':
       return (
         <>
-          {name} (
-          {limits.map((limit, i) => (
-            <span key={i}>
-              {i > 0 && '、'}
-              {limit}
-            </span>
-          ))}
-          )
+          {type.name}
+          <LimitsLabel limits={type.limits} />
         </>
       );
-    }
     case 'ref':
       return (
         <a href={`#${schemaId(type.name)}`} className={LINK}>
@@ -57,6 +78,7 @@ function TypeLabel({ type }: { type: SchemaType }): ReactNode {
           array&lt;
           <TypeLabel type={type.items} />
           &gt;
+          <LimitsLabel limits={type.limits} />
         </>
       );
     case 'map':

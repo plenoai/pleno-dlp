@@ -57,7 +57,7 @@ bench = [
 [dependency-groups]
 # `uv run pytest` must resolve from within packages/training itself — this
 # package ships its own uv.lock so it can be scp'd to a RunPod pod standalone
-# (project CLAUDE.md: do not train on local machine); the workspace-root
+# (the default training host); the workspace-root
 # sdk dev group does not carry over here. Mirrors
 # packages/sdk/pyproject.toml's dev group.
 # jsonschema: validates experiment log entries against

@@ -238,7 +238,7 @@ function HybridBaselineSection() {
           <span className="text-sm font-semibold text-sky-900 dark:text-sky-300">S6 metric is not v0.12.0 adversarial F1</span>
         </div>
         <p className="text-xs text-sky-800 dark:text-sky-300">
-          Numbers below come from the S6 protocol: <span className="font-mono">matched-precision-floor recall + token-overlap F1</span> on an in-distribution held-out split — designed to fairly compare an OSS hybrid baseline against the custom head. They are <strong>not</strong> the same metric as the v0.12.0 adversarial benchmark (Overall F1 49%, P 33%), which uses <span className="font-mono">strict-span F1</span> on out-of-distribution generalization templates. Dev F1 (in-dist) and Adversarial F1 (OOD) measure different things; both are reported on purpose. See <a href="https://github.com/plenoai/pleno-anonymize/blob/main/README.md" target="_blank" rel="noopener noreferrer" className="underline">README</a> headline section.
+          Numbers below come from the S6 protocol: <span className="font-mono">matched-precision-floor recall + token-overlap F1</span> on an in-distribution held-out split — designed to fairly compare an OSS hybrid baseline against the custom head. They are <strong>not</strong> the same metric as the v0.12.0 adversarial benchmark (Overall F1 49%, P 33%), which uses <span className="font-mono">strict-span F1</span> on out-of-distribution generalization templates. Dev F1 (in-dist) and Adversarial F1 (OOD) measure different things; both are reported on purpose. See <a href="https://github.com/plenoai/pleno-dlp/blob/main/anonymize/README.md" target="_blank" rel="noopener noreferrer" className="underline">README</a> headline section.
         </p>
         <p className="mt-2 text-xs text-sky-800 dark:text-sky-300">
           The S6 numbers below are retained as the reproducible baseline-comparison snapshot. Phase 2 (#48) first iteration (<span className="font-mono">hf_v02_tiny_aug_ext</span>, 2026-05-03 RunPod GPU run) achieved <span className="font-mono">overall F1 45.2 %</span> / <span className="font-mono">P 30.3 %</span> / <span className="font-mono">R 88.3 %</span> on v0.12.0 adversarial — below the matched-precision floor and below the spaCy <span className="font-mono">pleno_ner</span> baseline. The custom CNN baseline therefore retains the operational lead; do not read these rows as the current production-quality estimate.
@@ -301,18 +301,18 @@ function HybridBaselineSection() {
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-4 text-xs text-[#666] dark:text-[#8f8f8f]">
-        <a href="https://github.com/plenoai/pleno-anonymize/blob/main/packages/training/docs/benchmark-2026-05-02.md"
+        <a href="https://github.com/plenoai/pleno-dlp/blob/main/anonymize/packages/training/docs/benchmark-2026-05-02.md"
            target="_blank" rel="noopener noreferrer"
            className="inline-flex items-center gap-1.5 rounded border border-[#eaeaea] dark:border-[#333] bg-[#fafafa] dark:bg-[#0a0a0a] px-3 py-1.5 hover:border-[#171717] dark:hover:border-[#ededed] transition-colors">
           <FileText className="h-3 w-3" />
           Full report (markdown)
         </a>
-        <a href="https://github.com/plenoai/pleno-anonymize/blob/main/docs/plans/2026-05-02-001-feat-ginza-presidio-baseline-measurement-plan.md"
+        <a href="https://github.com/plenoai/pleno-dlp/blob/e93226f1f2c456f7b36f773fe8e134c5ff718900/docs/plans/2026-05-02-001-feat-ginza-presidio-baseline-measurement-plan.md"
            target="_blank" rel="noopener noreferrer"
            className="inline-flex items-center gap-1.5 hover:text-[#171717] dark:hover:text-[#ededed] transition-colors">
           plan ↗
         </a>
-        <a href="https://github.com/plenoai/pleno-anonymize/tree/main/packages/training/experiments/artifacts/measure-heldout-2026-05-02"
+        <a href="https://github.com/plenoai/pleno-dlp/tree/main/anonymize/packages/training/experiments/artifacts/measure-heldout-2026-05-02"
            target="_blank" rel="noopener noreferrer"
            className="inline-flex items-center gap-1.5 hover:text-[#171717] dark:hover:text-[#ededed] transition-colors">
           raw artifacts ↗
