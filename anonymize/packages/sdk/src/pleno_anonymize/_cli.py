@@ -24,6 +24,18 @@ from ._scanner import FileScanResult, ScanSummary, scan_paths
 
 PROG = "pleno-anonymize"
 
+# Next step for each ``FileScanResult.error`` category.
+_ERROR_HINTS = {
+    "not-found": "check the path or a dangling symlink",
+    "permission-denied": "check file permissions",
+    "read-failed": "check the file and its filesystem",
+    "remote-auth-failed": "check --api-key",
+    "remote-rate-limited": "retry later or lower --workers",
+    "remote-failed": "check --base-url and the server status",
+    "dependency-missing": "install the packages the selected engine needs",
+    "engine-failed": "run `pleno-anonymize analyze` on sample text for details",
+}
+
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
@@ -75,7 +87,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="restrict to extensions (comma-separated, e.g. .md,.py)",
     )
     _scan.add_argument(
-        "--fail-on-findings", action="store_true", help="exit 2 if any PII is detected"
+        "--fail-on-findings",
+        action="store_true",
+        help="exit 2 if any PII is detected (exit 1 takes precedence if any file fails)",
     )
     _scan.set_defaults(func=_cmd_scan)
 
@@ -171,10 +185,12 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     def _emit(file: FileScanResult) -> None:
         if is_json:
             return
-        if file.skipped == "binary":
-            return
-        if file.error:
-            sys.stderr.write(_color.yellow(f"! {file.path}: {file.error}\n"))
+        if file.failed:
+            hint = _ERROR_HINTS.get(file.error or "")
+            detail = f"{file.error} ({hint})" if hint else file.error
+            sys.stderr.write(
+                _color.yellow(f"! {file.path}: {file.skipped}: {detail}\n")
+            )
             return
         if not file.findings:
             return
@@ -204,6 +220,15 @@ def _cmd_scan(args: argparse.Namespace) -> int:
     else:
         _print_summary(summary)
 
+    # An incomplete scan outranks findings: exit 2 promises every file was checked.
+    if summary.failed_files:
+        sys.stderr.write(
+            _color.red(
+                f"error: scan incomplete, {summary.failed_files} file(s) "
+                "could not be scanned\n"
+            )
+        )
+        return 1
     if args.fail_on_findings and summary.total_findings > 0:
         return 2
     return 0
@@ -340,7 +365,10 @@ def _print_summary(summary: ScanSummary) -> None:
         )
     )
     if summary.skipped_files:
-        sys.stdout.write(_color.dim(f"skipped {summary.skipped_files} file(s)\n"))
+        failed = f", {summary.failed_files} failed" if summary.failed_files else ""
+        sys.stdout.write(
+            _color.dim(f"skipped {summary.skipped_files} file(s){failed}\n")
+        )
     for entity, count in sorted(
         summary.by_entity.items(), key=lambda kv: (-kv[1], kv[0])
     ):

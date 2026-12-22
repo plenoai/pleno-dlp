@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ._engine import Engine, Finding
+from ._remote import PlenoAnonymizeError
 
 DEFAULT_MAX_BYTES = 256 * 1024
 
@@ -82,8 +83,21 @@ SCAN_EXTENSIONS = frozenset(
 )
 
 
+# ``FileScanResult.skipped`` values that mean the file should have been scanned
+# but was not. Any other value (``"binary"``) is a benign skip.
+READ_ERROR = "read-error"
+INFERENCE_ERROR = "inference-error"
+FAILURE_REASONS = frozenset({READ_ERROR, INFERENCE_ERROR})
+
+
 @dataclass(slots=True)
 class FileScanResult:
+    """Outcome for one file.
+
+    ``error`` is a fixed category (see the SDK README), never exception text:
+    engine exceptions can quote the document or credentials.
+    """
+
     path: str
     bytes: int
     language: str
@@ -91,6 +105,10 @@ class FileScanResult:
     truncated: bool = False
     skipped: str | None = None
     error: str | None = None
+
+    @property
+    def failed(self) -> bool:
+        return self.skipped in FAILURE_REASONS
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -111,6 +129,8 @@ class ScanSummary:
     by_entity: dict[str, int]
     scanned_files: int
     skipped_files: int
+    # Subset of skipped_files that failed to be read or analyzed.
+    failed_files: int = 0
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -119,6 +139,7 @@ class ScanSummary:
             "byEntity": self.by_entity,
             "scannedFiles": self.scanned_files,
             "skippedFiles": self.skipped_files,
+            "failedFiles": self.failed_files,
         }
 
 
@@ -172,9 +193,12 @@ def scan_paths(
     total_findings = 0
     scanned = 0
     skipped = 0
+    failed = 0
     for r in results:
         if r.skipped:
             skipped += 1
+            if r.failed:
+                failed += 1
             continue
         scanned += 1
         for f in r.findings:
@@ -186,6 +210,7 @@ def scan_paths(
         by_entity=by_entity,
         scanned_files=scanned,
         skipped_files=skipped,
+        failed_files=failed,
     )
 
 
@@ -216,18 +241,29 @@ def _collect(
     allow: frozenset[str],
     follow_symlinks: bool,
 ) -> list[Path]:
+    """List files to scan.
+
+    Missing roots and unlistable directories are returned as targets too, so
+    ``_scan_one`` reports them as read errors instead of dropping them.
+    """
     out: list[Path] = []
     try:
         root = root.resolve()
+        if not root.exists():
+            return [root]
     except OSError:
-        return out
-    if not root.exists():
-        return out
+        return [root]
+
+    def _on_walk_error(e: OSError) -> None:
+        out.append(Path(e.filename) if e.filename else root)
+
     if root.is_file():
         if _ext_match(root, allow):
             out.append(root)
         return out
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=follow_symlinks):
+    for dirpath, dirnames, filenames in os.walk(
+        root, onerror=_on_walk_error, followlinks=follow_symlinks
+    ):
         # in-place prune
         dirnames[:] = [d for d in dirnames if d not in ignore]
         for name in filenames:
@@ -241,6 +277,28 @@ def _ext_match(path: Path, allow: frozenset[str]) -> bool:
     # suffix is "" for dotfiles (e.g. .env); fall back to name for those
     ext = path.suffix.lower() or path.name.lower()
     return ext in allow
+
+
+def _read_error_category(e: OSError) -> str:
+    if isinstance(e, FileNotFoundError):
+        return "not-found"
+    if isinstance(e, PermissionError):
+        return "permission-denied"
+    return "read-failed"
+
+
+def _inference_error_category(e: Exception) -> str:
+    if isinstance(e, PlenoAnonymizeError):
+        if e.status in (401, 403):
+            return "remote-auth-failed"
+        if e.status == 429:
+            return "remote-rate-limited"
+        return "remote-failed"
+    if isinstance(e, (TimeoutError, ConnectionError)):
+        return "remote-failed"
+    if isinstance(e, ImportError):
+        return "dependency-missing"
+    return "engine-failed"
 
 
 def _scan_one(
@@ -262,8 +320,8 @@ def _scan_one(
             path=display,
             bytes=0,
             language=language,
-            skipped="read-error",
-            error=str(e),
+            skipped=READ_ERROR,
+            error=_read_error_category(e),
         )
     try:
         with abs_path.open("rb") as fh:
@@ -273,8 +331,8 @@ def _scan_one(
             path=display,
             bytes=size,
             language=language,
-            skipped="read-error",
-            error=str(e),
+            skipped=READ_ERROR,
+            error=_read_error_category(e),
         )
     truncated = len(raw) > max_bytes
     chunk = raw[:max_bytes] if truncated else raw
@@ -322,20 +380,20 @@ def _scan_one(
             truncated=truncated,
         )
     try:
-        findings = engine.analyze(text, language=language, entities=entities)
+        findings = list(engine.analyze(text, language=language, entities=entities))
     except Exception as e:  # noqa: BLE001 - report any engine failure per-file
         return FileScanResult(
             path=display,
             bytes=size,
             language=language,
             truncated=truncated,
-            skipped="read-error",
-            error=str(e),
+            skipped=INFERENCE_ERROR,
+            error=_inference_error_category(e),
         )
     return FileScanResult(
         path=display,
         bytes=size,
         language=language,
-        findings=list(findings),
+        findings=findings,
         truncated=truncated,
     )

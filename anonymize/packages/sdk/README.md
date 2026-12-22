@@ -55,7 +55,7 @@ Common flags:
 | `--entities A,B,C` | Restrict to specific entity types |
 | `--no-auto-download` | Do not pip-install missing NER wheels (local mode only) |
 | `--json` | Emit JSON |
-| `--fail-on-findings` | Exit `2` from `scan` when PII is found (CI gate) |
+| `--fail-on-findings` | Exit `2` from `scan` when PII is found (CI gate); see [Exit codes](#exit-codes-cli) for failed files |
 | `--workers <n>` | Parallel scan workers (default `4`) |
 | `--max-bytes <n>` | Per-file byte cap for `scan` (default `262144`) |
 | `--ignore a,b` | Extra directory names to skip |
@@ -162,8 +162,29 @@ See the [server README](../../README.md) for the full list.
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `1` | Usage / runtime error |
-| `2` | `scan --fail-on-findings` and findings were detected |
+| `1` | Runtime error, including a `scan` where any file could not be read or analyzed |
+| `2` | `scan --fail-on-findings` detected findings and no file failed; also invalid command-line arguments |
+
+`scan` exits `1` when any file fails, with or without `--fail-on-findings`, and
+even when other files have findings: `1` takes precedence over `2` because the
+scan is incomplete. Findings from the files that were scanned are still printed.
+
+### Skipped and failed files
+
+Each file in `scan --json` has a `skipped` reason, or `null` when it was scanned:
+
+| `skipped` | Fails the scan | `error` |
+|---|---|---|
+| `binary` | no | `null` |
+| `read-error` | yes | `not-found`, `permission-denied`, `read-failed` |
+| `inference-error` | yes | `remote-auth-failed`, `remote-rate-limited`, `remote-failed`, `dependency-missing`, `engine-failed` |
+
+`error` is always one of these categories, never the exception text, which can
+contain document content or credentials. A path argument that does not exist and a
+directory that cannot be listed are `read-error`s. In the summary, `failedFiles`
+counts the failures and `skippedFiles` counts both benign skips and failures.
+The SDK exposes the same values as `FileScanResult.skipped`, `.error`, `.failed`
+and `ScanSummary.failed_files`; `scan_paths` does not raise for a failed file.
 
 ## License
 
