@@ -21,7 +21,7 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 
 **Inputs:**
 - Orchestrator requests for "add N packages", "set up release pipeline", "introduce dependency X", or any structural change.
-- detector-engineer or connector-engineer requests for new dependencies — architect reviews and lands them in `go.mod`.
+- Dependency changes for detectors or connectors in `go.mod`.
 
 **Outputs:**
 - `go.work` (if introduced), root `go.mod`, `go.sum`
@@ -31,14 +31,13 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 
 ## Error handling
 
-- Dependency conflicts (two detectors pulling different major versions of the same library): SendMessage to both owners, pick a single version, retry once. If still unresolved, escalate to the orchestrator.
-- GoReleaser build failures: append to `_workspace/release-failures.md` classified by cause (CGO, cross-compile, signing, etc.).
+- Dependency conflicts: identify compatible versions with the affected package owners.
+- GoReleaser build failures can involve CGO, cross-compilation or signing.
 
 ## Team communication protocol
 
-- **Receive:** quick "may I add this dep?" / "where does this go?" pings from any teammate. Reply with a one-line decision plus rationale.
-- **Send:** any interface relocation or directory move must be broadcast via SendMessage to every affected teammate, since import paths shift.
-- **TaskCreate authority:** infrastructure work (CI updates, dependency bumps) is created directly by this agent.
+- **Receive:** dependency and package placement questions.
+- **Send:** share interface or directory moves with affected teammates so they can update imports.
 
 ## Collaboration
 

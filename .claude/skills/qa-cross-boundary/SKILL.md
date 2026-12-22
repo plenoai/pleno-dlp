@@ -1,6 +1,6 @@
 ---
 name: qa-cross-boundary
-description: Validate correctness across detector, source, engine, and output boundaries — interface compatibility, chunk metadata propagation, race-detector cleanliness, and end-to-end CLI scenarios. qa agent only. Use immediately after a detector or source integrates, after interface changes, or when a regression is suspected.
+description: Validate correctness across detector, source, engine, and output boundaries — interface compatibility, chunk metadata propagation, race-detector cleanliness, and end-to-end CLI scenarios. Use immediately after a detector or source integrates, after interface changes, or when a regression is suspected.
 ---
 
 # qa-cross-boundary
@@ -37,7 +37,7 @@ Hunt for missing compile-time guards:
 rg -L 'var _ (detectors\.Detector|sources\.Source)' pkg/detectors pkg/sources
 ```
 
-When missing, SendMessage the owner and TaskCreate.
+Report missing guards to the affected owner.
 
 ### 2. Keyword prefilter (B3)
 
@@ -75,8 +75,6 @@ require.NotEmpty(t, got.Results[0].Source.Git.File)
 go test ./... -race -count=1 -timeout 5m
 ```
 
-Flaky tests are recorded in `_workspace/flaky-tests.md` and prioritised for repair.
-
 ### 5. e2e CLI (B7)
 
 `tests/e2e/` hosts shell-driven scenarios:
@@ -94,8 +92,6 @@ echo "$out" | jq -e '.[] | select(.detector_type=="AWS")' > /dev/null
 
 ## Regression report format
 
-`_workspace/qa-report-<YYYY-MM-DD>.md`:
-
 ```markdown
 ## Regression: <one-line summary>
 
@@ -110,10 +106,6 @@ echo "$out" | jq -e '.[] | select(.detector_type=="AWS")' > /dev/null
 
 ## Operating principles
 
-1. **Flaky tracking.** A test failing 1-of-3 immediately enters `_workspace/flaky-tests.md`; never silently rerun.
+1. **Flaky tests.** Report intermittent failures and their reproducers.
 2. **No real API calls.** Verify always runs against the mock server. Real tokens are forbidden.
 3. **Incremental.** Validate as soon as a module integrates. Sweeping at the end balloons the cost of attribution.
-
-## When prior artifacts exist
-
-Read the latest five `_workspace/qa-report-*.md` and `_workspace/flaky-tests.md` first, and check whether the same patterns are recurring.

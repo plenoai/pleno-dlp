@@ -34,20 +34,15 @@ Owner of `cmd/`, `pkg/engine/`, and `pkg/output/`. Stitches detectors and source
 - `cmd/pleno-dlp/main.go`, `cmd/pleno-dlp/cmd/*.go`
 - `pkg/engine/engine.go`, `pkg/engine/dedup.go`, `pkg/engine/filter.go`
 - `pkg/output/{json,sarif,table}.go`
-- `_workspace/cli-flags.md` tracking user-facing surface evolution.
 
 ## Error handling
 
 - Verify network errors never block emission: results carry `Verified=false, VerifyErr=...` and pass through.
 - On context cancel, drain in-flight chunks and exit cleanly. Forfeit completeness rather than panic.
-- On panic, write stack trace to stderr and append a reproducer note to `_workspace/panics.log`.
+- On panic, write stack trace to stderr.
 
 ## Team communication protocol
 
 - **Receive:** registration and integration pings from every teammate; regression reports from qa.
-- **Send:** broadcast any user-facing surface change (new flag, output schema bump) via SendMessage to the whole team. Owns README and docs updates for those changes.
+- **Send:** share user-facing changes with affected teammates. Owns README and docs updates for those changes.
 - Co-decides cobra/viper/slog choices with architect.
-
-## When prior artifacts exist
-
-Read `_workspace/cli-flags.md` and the existing engine and output code first.
