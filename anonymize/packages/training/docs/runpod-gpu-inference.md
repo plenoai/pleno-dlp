@@ -111,7 +111,7 @@ Monitor(
 
 ### Critical: SSH host key 検証の bypass フラグを絶対に使わない
 
-CPU runbook (`runpod-training.md`) には SSH host key 検証 bypass フラグ (`-o StrictHostKeyChecking` を `no` に設定する形) の記載があるが、本 GPU runbook では **MITM 対策のため使用禁止** (peer-review item P1-8)。理由は RunPod pod の IP/PORT が deploy ごとに変わり、TOFU すら成立しないため。
+SSH host key 検証 bypass フラグ (`-o StrictHostKeyChecking` を `no` に設定する形) は、CPU runbook (`runpod-training.md`) と本 GPU runbook の両方で **MITM 対策のため使用禁止** (peer-review item P1-8)。理由は RunPod pod の IP/PORT が deploy ごとに変わり、TOFU すら成立しないため。
 
 ### Approach 1: known_hosts pre-population (推奨)
 
