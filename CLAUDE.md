@@ -9,15 +9,14 @@ covering 600+ secret detectors + PII detectors (using pleno-anonymize or
 openai/privacy-filter, selected via `--pii-engine`) over filesystem, git,
 stdin, and SaaS sources.
 
-**Trigger:** invoke the `secret-scanner-orchestrator` skill when a
-request involves any of:
+**Coordination:** the `secret-scanner-orchestrator` skill helps when one
+request spans several of these areas:
 - adding or modifying detectors or sources
 - engine, CLI, output-format, or CI changes
 - detector / source interface changes (high blast radius)
 - SaaS connector ports
 
-Single-file greps and trivial questions should be answered directly
-without invoking the orchestrator.
+A change within one area, a single-file grep or a question does not need it.
 
 ## Workflow rules
 
