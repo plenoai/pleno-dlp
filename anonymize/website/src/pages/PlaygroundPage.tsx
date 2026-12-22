@@ -13,8 +13,8 @@ import {
 import GithubIcon from '../components/GithubIcon';
 import { Link } from 'react-router-dom';
 import Footer from '../components/Footer';
+import { GITHUB_URL, fetchStarCount } from '../github';
 
-const GITHUB_URL = 'https://github.com/HikaruEgashira/pleno-anonymize';
 const API_BASE = 'https://anonymize.plenoai.com';
 
 interface AnalyzeResult {
@@ -188,10 +188,9 @@ const Header = memo(function Header() {
   const [starCount, setStarCount] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('https://api.github.com/repos/HikaruEgashira/pleno-anonymize')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.stargazers_count !== undefined) setStarCount(data.stargazers_count);
+    fetchStarCount()
+      .then((count) => {
+        if (count !== undefined) setStarCount(count);
       })
       .catch(() => {});
   }, []);

@@ -68,8 +68,16 @@ function assertFields(markup, schema) {
     for (const [, type] of types) {
       assert.ok(row.includes(type.split('/').pop()), `${name}: type ${type}`);
     }
-    for (const type of [property, ...(property.anyOf ?? [])]) {
-      for (const [key, unit] of [['minLength', '文字以上'], ['maxLength', '文字以下']]) {
+    const options = [property, ...(property.anyOf ?? [])];
+    for (const type of [...options, ...options.flatMap(({ items }) => items ?? [])]) {
+      for (const [key, unit] of [
+        ['minLength', '文字以上'],
+        ['maxLength', '文字以下'],
+        ['minimum', '以上'],
+        ['maximum', '以下'],
+        ['minItems', '個以上'],
+        ['maxItems', '個以下'],
+      ]) {
         const limit = `${type[key]?.toLocaleString('ja-JP')} ${unit}`;
         if (key in type) assert.ok(row.includes(limit), `${name}: ${key}`);
       }
@@ -177,6 +185,7 @@ const unsupported = {
   'security scheme': (s) => (s.components.securitySchemes = { Key: { type: 'apiKey' } }),
   'schema keyword': (s) => (textField(s).format = 'email'),
   'keyword value': (s) => (textField(s).maxLength = '5'),
+  'keyword of another type': (s) => (textField(s).minimum = 1),
   'schema composition': (s) => {
     const field = textField(s);
     delete field.type;
