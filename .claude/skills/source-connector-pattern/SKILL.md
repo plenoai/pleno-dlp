@@ -17,7 +17,9 @@ Use `Source`, `Chunk`, and `Metadata` from [`pkg/sources/sources.go`](../../../p
 
 ## Adding a new source
 
-Add `pkg/sources/<name>/<name>.go`. Follow the [filesystem source](../../../pkg/sources/filesystem/filesystem.go) for the interface guard, cancellation, metadata, and lazy reads.
+For a direct `sources.Source` implementation, add `pkg/sources/<name>/<name>.go`. Follow the [filesystem source](../../../pkg/sources/filesystem/filesystem.go) for the interface guard, cancellation, metadata, and lazy reads.
+
+For a SaaS handler, follow [GitHub](../../../pkg/connectors/github.go) in `pkg/connectors/<name>.go`. The [adapter](../../../pkg/connectors/connectors.go) supplies `sources.Source`. Pass bytes and metadata to `emit` in `Scan` and propagate errors, including cancellation.
 
 ## Core rules
 
@@ -50,7 +52,8 @@ Add `pkg/sources/<name>/<name>.go`. Follow the [filesystem source](../../../pkg/
 
 ## Registration
 
-Register the factory with `sources.Register` in the source package's `init` and add a blank import in [`pkg/sources/all/all.go`](../../../pkg/sources/all/all.go).
+- Direct source: register the factory with `sources.Register` in the source package's `init` and add a blank import in [`pkg/sources/all/all.go`](../../../pkg/sources/all/all.go).
+- SaaS handler: call `Register(name, Connector{...})` in `init` inside package `connectors`. This registry is separate from `sources.Register`.
 
 ## Tests
 

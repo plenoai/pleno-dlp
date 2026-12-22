@@ -37,12 +37,10 @@ DOTENVX = dotenvx run -f ../../.env --
 LOCAL_TRAIN_WARNING = @echo "warning: training on this machine; spaCy training ran out of memory with 8 GB (docs/runpod-training.md). Use 16 GB or more, or a RunPod pod." >&2
 
 # Path (or spaCy package name) used by the en benchmark evaluate targets.
-# Default mirrors the ja side which uses $(OUTPUT_DIR)/model-best — i.e. the
-# locally trained output. Use the existing en transformer pipeline target so
-# it lines up with `train-en` (`configs/train_transformer_en.cfg`).
+# Both train-en and train-en-cnn write this checkpoint.
 # Override with EN_MODEL=pleno_anonymize_en (pip-installed wheel) or any other path
 # when evaluating a published / packaged model instead.
-EN_MODEL ?= $(OUTPUT_DIR)/en-transformer/model-best
+EN_MODEL ?= $(OUTPUT_DIR)/en/model-best
 
 DATA_RAW = data/raw
 DATA_PROCESSED = data/processed

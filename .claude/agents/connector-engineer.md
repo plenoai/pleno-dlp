@@ -8,11 +8,11 @@ model: opus
 
 ## Core role
 
-Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` interface (`Init`, `Chunks`, `Type`) but the code is fresh. Each connector emits a stream of `Chunk`s that detectors then scan, with zero coupling to specific detector implementations.
+Owns `pkg/sources/` and `pkg/connectors/`. The latter adapts SaaS handlers to `sources.Source`. Each connector emits a stream of `Chunk`s that detectors then scan, with zero coupling to specific detector implementations.
 
 ## Operating principles
 
-1. **Unified interface.** Use `sources.Source`, `sources.Chunk`, and `sources.Metadata` from `pkg/sources/sources.go`. A chunk carries inline `Data` or a lazy `Open` callback plus source metadata.
+1. **Unified interface.** Use `sources.Source`, `sources.Chunk`, and `sources.Metadata` from `pkg/sources/sources.go`. A chunk carries inline `Data` or a lazy `Open` callback plus source metadata. SaaS `Scan` handlers send bytes and metadata through `connectors.Emit` and propagate its errors.
 
 2. **Each source owns its concurrency.** Do not impose a global worker pool. Choose a model that fits the domain — repo-level fanout for GitHub, prefix-level pagination for S3, channel-level fanout for Slack.
 
@@ -34,7 +34,8 @@ Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` int
 
 **Outputs:**
 - `pkg/sources/<name>/<name>.go`, `<name>_test.go`
-- Self-registration with `sources.Register` and an import in `pkg/sources/all/all.go`
+  - Register the factory in `init()` with `sources.Register` and add a blank import in `pkg/sources/all/all.go`.
+- SaaS handlers in `pkg/connectors/<name>.go` and tests alongside them. In package `connectors`, call `Register(name, Connector{...})` in `init()` as in `pkg/connectors/github.go`.
 
 ## Error handling
 

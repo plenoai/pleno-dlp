@@ -26,10 +26,9 @@ pleno-dlp/
   cmd/pleno-dlp/
     main.go
     cmd/                      # cobra subcommands
-      root.go
-      filesystem.go
-      git.go
-      github.go
+      scan.go                 # root, scan, filesystem, git, stdin
+      github_cmd.go
+      saas.go
   pkg/
     detectors/
       detectors.go            # interface + Result + DetectorType
@@ -42,18 +41,19 @@ pleno-dlp/
       registry.go
       all/all.go              # imports self-registering sources
       <source>/<source>.go
+    connectors/
+      connectors.go           # SaaS registry and Source adapter
+      github.go
     engine/
       engine.go               # scan loop
       dedup.go
-      filter.go
+      allowlist.go
     output/
       json.go
       sarif.go
       table.go
-      entropy/
-  testdata/
   .github/workflows/
-    quality-gate.yml          # required check on pull requests
+    quality-gate.yml          # required check on pull requests, also runs on main pushes
     test.yml                  # manual dispatch only
     release.yml
   .goreleaser.yaml

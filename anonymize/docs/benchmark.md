@@ -342,14 +342,14 @@ recommendation is:
 
 ## 7. Reproducibility
 
-All artifacts (script, raw output JSON, this document) live in this
-repository. To re-run on the same dataset and configuration:
+From `anonymize/` in `plenoai/pleno-dlp`, run the evaluator with the local
+SDK, datasets and OPF installed together in an isolated environment. OPF is
+a separate dependency (see [the SDK manifest](../packages/sdk/pyproject.toml)).
 
 ```bash
-pip install "pleno-anonymize[openai] @ git+https://github.com/plenoai/pleno-anonymize"
-pip install datasets
-
-uv run --with datasets python packages/sdk/scripts/eval_pii_masking_300k.py \
+uv run --isolated --no-project --python 3.12 --with ./packages/sdk --with datasets \
+  --with 'opf @ git+https://github.com/openai/privacy-filter@main' \
+  python packages/sdk/scripts/eval_pii_masking_300k.py \
   --engines builtin openai-privacy-filter \
   --language English \
   --pleno-language en \

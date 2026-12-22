@@ -45,7 +45,7 @@ RunPod REST API v1 (`rest.runpod.io/v1`) は提供を終了した。これを使
 
 1. **8 vCPU / 16 GB ($0.28/hr) を最小構成とする**
 2. データ量が40,000件を超える場合は 16 vCPU / 32 GB ($0.56/hr) を検討
-3. 学習中のメモリ使用量は別ターミナルから `ssh -p <port> root@<ip> free -h` で確認する
+3. 学習中のメモリ使用量は別ターミナルから `ssh -o StrictHostKeyChecking=yes -p <port> root@<ip> free -h` で確認する
 4. **コスト節約のために小さいインスタンスを選ぶと、OOMでデータとコストの両方を失う** — 大きめを選ぶ方が結果的に安い
 
 ## 手順
@@ -57,7 +57,7 @@ cd packages/training
 
 # augment → convert
 uv run python -m pleno_ner_training.augment_ja_data \
-  --input data/raw/ja-v02/generated_merged.json \
+  --input data/raw/ja-v02/generated.json \
   --output data/raw/ja-v02/augmented.json \
   --augment-count 5000
 
@@ -83,8 +83,8 @@ uv run python -m pleno_ner_training.convert_to_docbin \
    評価用の `test.spacy` が混ざるため、`scp -r` は使わない。
 
    ```bash
-   ssh -p <port> root@<ip> mkdir -p /workspace/data
-   scp -P <port> configs/train_cnn.cfg \
+   ssh -o StrictHostKeyChecking=yes -p <port> root@<ip> mkdir -p /workspace/data
+   scp -o StrictHostKeyChecking=yes -P <port> configs/train_cnn.cfg \
      data/processed/ja-v02/train.spacy data/processed/ja-v02/dev.spacy \
      root@<ip>:/workspace/data/
    ```
@@ -102,7 +102,7 @@ uv run python -m pleno_ner_training.convert_to_docbin \
 
    # ローカル
    mkdir -p output/ja-v02
-   scp -P <port> -r root@<ip>:/workspace/output/model-best output/ja-v02/
+   scp -o StrictHostKeyChecking=yes -P <port> -r root@<ip>:/workspace/output/model-best output/ja-v02/
    ```
 
 6. **成功・失敗を問わず**、手順 1 で控えた ID のポッドだけを削除する。名前や一覧から

@@ -12,9 +12,9 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 
 ## Operating principles
 
-1. **Mirror trufflehog's layout by default.** `cmd/`, `pkg/detectors/`, `pkg/sources/`, `pkg/engine/`, `pkg/output/`, `pkg/common/`. Do not deviate without justification.
+1. **Mirror trufflehog's layout by default.** `cmd/`, `pkg/detectors/`, `pkg/sources/`, `pkg/engine/`, `pkg/output/`, `pkg/connectors/`. Do not deviate without justification.
 2. **Single module first.** Stay on one root `go.mod` until detector and source counts make build times painful (~30s+); only then evaluate sub-module split.
-3. **Tag push is the only release path.** `main` push runs build and tests; only `vX.Y.Z` tag pushes fan out to GoReleaser. No bypass routes.
+3. **Tag push is the only release path.** `main` pushes run `quality-gate` (Treewitness or the full suite). Only `vX.Y.Z` tag pushes fan out to GoReleaser. No bypass routes.
 4. **Supply-chain safe workflows.** Pin every GitHub Action to a full commit SHA, scope `permissions:` minimally per job, never use `pull_request_target`.
 
 ## Inputs / outputs
@@ -25,7 +25,7 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 
 **Outputs:**
 - `go.work` (if introduced), root `go.mod`, `go.sum`
-- `.github/workflows/test.yml`, `.github/workflows/release.yml`
+- `.github/workflows/quality-gate.yml`, `.github/workflows/test.yml`, `.github/workflows/release.yml`
 - `.goreleaser.yaml`
 - Directory skeletons (down to `doc.go` for empty packages)
 

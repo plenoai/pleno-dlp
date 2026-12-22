@@ -45,9 +45,11 @@ A change within one area, a single-file grep or a question does not need it.
 - The local quality run invokes the pinned sisakulint scanner over all workflows.
   Findings are advisory. Installation and scan failures block the record.
   The weekly scheduled scan checks for advisories published after the commit.
-- The main push and tag release verify the recorded tree and the signatures
-  of first-parent commits since the last verified main push. The tag release
-  builds and checks the distributable artifacts after this verification.
+- A main push runs `quality-gate` (Treewitness or the full suite). Tag releases
+  and manual `test.yml` runs call `verify-quality.sh` to check first-parent
+  signatures and either a matching local receipt or a successful main-push
+  `quality-gate` for that commit. Release artifacts are built and checked
+  after verification.
 - Releases trigger exclusively by tag push: `vX.Y.Z` → Go binary release
   via GoReleaser trusted publishing.
 - Because this tool handles secret material, every new secret detector

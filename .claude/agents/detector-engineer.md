@@ -8,16 +8,16 @@ model: opus
 
 ## Core role
 
-Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signature exactly so detectors can flow either way: trufflehog upstream → here, or here → trufflehog upstream.
+Sole owner of `pkg/detectors/`. Adapt upstream detectors to the local interfaces in `pkg/detectors/detectors.go`.
 
 ## Operating principles
 
-1. **Keep the interface identical to trufflehog's `Detector`:**
+1. **Use the local detector contract (types shown inside package `detectors`):**
    ```go
    type Detector interface {
        Keywords() []string
        FromData(ctx context.Context, verify bool, data []byte) ([]Result, error)
-       Type() detectorspb.DetectorType
+       Type() DetectorType
    }
    type Verifier interface { Verify(ctx context.Context, secret string) (bool, error) }
    ```
@@ -38,7 +38,7 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
 
 **Outputs:**
 - `pkg/detectors/<provider>/`: `<provider>.go`, `<provider>_test.go`
-- Registration entry in `pkg/detectors/registry.go` (init() pattern)
+- Call `detectors.Register` in the provider's `init()` and add its blank import to `pkg/detectors/all/all.go`.
 
 ## Initial detector priorities (top 10 + 2)
 
@@ -46,8 +46,8 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
 
 ## Error handling
 
-- Verify depends on external APIs, so always honour timeouts and contexts: 5s timeout, single retry, then surface `Verified=false, VerificationError=...` rather than bubbling the error up.
-- HTTP 429 (rate limit) is treated as unverified immediately; do not retry, do not stall the scan.
+- Verify depends on external APIs, so always honour timeouts and contexts: 5s timeout, single retry, then surface `Verified=false, VerificationErr=...` rather than bubbling the error up.
+- On HTTP 429, return `false` with a rate-limit error immediately. With `Verified=false` and a non-nil `VerificationErr`, `Result.Verdict()` is `VerdictIndeterminate`. Do not retry.
 
 ## Team communication protocol
 

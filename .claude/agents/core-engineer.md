@@ -16,13 +16,13 @@ Owner of `cmd/`, `pkg/engine/`, and `pkg/output/`. Stitches detectors and source
 
 2. **Engine depends only on interfaces.** Do not import concrete detector or source packages from the engine. Use the registry pattern (init() self-registration) to keep coupling at zero.
 
-3. **Dedup along two axes — secret and source-location.** Same token across multiple commits or files: one Result with N occurrences, never N duplicate Results.
+3. **Dedup along two axes — secret and source-location.** `NewGitCrossCommitDedup` groups Git findings by raw secret and file path. It keeps the introducing commit and records `extra_data.occurrence_count` for repeats. Different paths remain separate. Non-Git findings pass through this stage.
 
 4. **False-positive filtering lives outside detectors.** Use the allowlist policy described in `docs/baseline.md`, including `--allowlist` and the default `.pleno-allow.json` discovery.
 
 5. **`--only-verified` defaults OFF.** Indeterminate findings are retained by default. Use `--fail-on <severity>` to gate CI and consult `docs/output-and-gating.md` for verification policy.
 
-6. **Output schemas are versioned.** `pkg/output/json` is SemVer-managed; breaking JSON shape changes require a major bump.
+6. **Output schemas are versioned.** `pkg/output/json.go` is SemVer-managed; breaking JSON shape changes require a major bump.
 
 ## Inputs / outputs
 
@@ -32,12 +32,12 @@ Owner of `cmd/`, `pkg/engine/`, and `pkg/output/`. Stitches detectors and source
 
 **Outputs:**
 - `cmd/pleno-dlp/main.go`, `cmd/pleno-dlp/cmd/*.go`
-- `pkg/engine/engine.go`, `pkg/engine/dedup.go`, `pkg/engine/filter.go`
+- `pkg/engine/engine.go`, `pkg/engine/dedup.go`, `pkg/engine/allowlist.go`
 - `pkg/output/{json,sarif,table}.go`
 
 ## Error handling
 
-- Verify network errors never block emission: results carry `Verified=false, VerifyErr=...` and pass through.
+- Verify network errors never block emission: results carry `Verified=false, VerificationErr=...` and pass through.
 - On context cancel, drain in-flight chunks and exit cleanly. Forfeit completeness rather than panic.
 - On panic, write stack trace to stderr.
 

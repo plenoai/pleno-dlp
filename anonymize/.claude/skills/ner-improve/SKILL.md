@@ -19,7 +19,7 @@ ner-improve, NER改善, モデル改善, 精度向上, F1改善
 
 `/ner-improve [language] [max-iterations]`
 
-- language: `en` (default) / `fr` / `de` / `it` / `es` / `nl`
+- language: `en` (default and only language evaluated by this loop)
 - max-iterations: number of improvement cycles (default: 3)
 
 Example: `/ner-improve en 5`
@@ -28,8 +28,8 @@ Example: `/ner-improve en 5`
 > Japanese rows** (verified by enumerating the entire validation split
 > and by the HF dataset card's `cardData.language` field). Japanese
 > coverage is tracked separately via internal held-out corpora and is
-> **not** driven by this loop. Run this loop on one of the dataset's
-> supported languages; JP improvements ship behind a separate workflow.
+> **not** driven by this loop. The SDK supports `ja` and `en`. Only English
+> overlaps with the dataset languages below.
 
 ## Context
 
@@ -41,7 +41,7 @@ This loop trains the NER components that back `pleno-anonymize` and measures eve
 |---|---|
 | Dataset | [`ai4privacy/pii-masking-300k`](https://huggingface.co/datasets/ai4privacy/pii-masking-300k) |
 | Split | `validation` |
-| Languages | English (primary), French, German, Italian, Spanish, Dutch |
+| Dataset languages | English, French, German, Italian, Spanish, Dutch |
 | Sample size | `--limit 300` (primary); `--limit 50` (pilot, retained for traceability) |
 | Scoring | character-IoU ≥ 0.5, **label-agnostic** span matching (see `eval_pii_masking_300k.py`) |
 | Metric | overall F1 (primary), precision/recall, per-label recall, avg latency/doc |
@@ -62,7 +62,7 @@ generate_data / augment → convert_to_docbin → spacy train → evaluate → e
 - Training configs: `packages/training/configs/`
 - Raw training data: `packages/training/data/raw/` — not a uniform `{language}/` layout. On disk: `en/` (`generated.json`, `augmented.json`), `ja-v02/` (`generated.json`, `augmented.json`, `address_precision_extra.json`), `ja-v02-extra/` (`generated.json`). Gitignored and not yet materialized until their target runs: `ja-300k-supervised/`, `en-300k-supervised/` (`make dump-supervised-en`, `scripts/train_supervised_300k_{ja,en}.py --data-dir`), `ja-special-care/` (`make generate-special-care`).
 - Processed training data: `packages/training/data/processed/<name>/` — gitignored `.spacy` DocBins produced by `convert_to_docbin` (e.g. `ja-v02/train.spacy`).
-- Model output: `packages/training/output/` (the Makefile's `$(OUTPUT_DIR)`, gitignored). No fixed `{language}/` schema — each Makefile target writes its own subdir, e.g. `ja-v02/model-best` (`train-v02`), `en-ner-supervised-v2/` (`train-supervised-en`), `hf-ja-v02-tiny*/` (HF tracks). The CNN targets in Phase 2 write `output/en/model-best` for English and `output/model-best` for Japanese. Run `ls packages/training/output/` to confirm the current layout before assuming a path.
+- Model output: `packages/training/output/` (the Makefile's `$(OUTPUT_DIR)`, gitignored). No fixed `{language}/` schema — each Makefile target writes its own subdir, e.g. `ja-v02/model-best` (`train-v02`), `en-ner-supervised-v2/` (`train-supervised-en`), `hf-ja-v02-tiny*/` (HF tracks). The English CNN target in Phase 2 writes `output/en/model-best`. Run `ls packages/training/output/` to confirm the current layout before assuming a path.
 - Baseline-eval JSON reports: repo-root `output/` (e.g. `output/pii-300k-eval-en-300.json`, written in Phase 0/2 below) — gitignored and **distinct from `packages/training/output/`** above. Root `output/` holds public-baseline eval results; `packages/training/output/` holds trained model checkpoints/scores. Same name, different directory — do not conflate them.
 - Experiment log: `packages/training/experiments/log.jsonl`
 - Baseline evaluator: `packages/sdk/scripts/eval_pii_masking_300k.py`
@@ -92,14 +92,17 @@ You are an autonomous NER research agent. Execute the improvement loop below. Ea
 
 ### Phase 0: Baseline assessment
 
-1. Run the baseline evaluator on the current model:
+1. From `anonymize/`, evaluate the current English model. Set `BEST_WHEEL` to the previous KEEP wheel or, on the first run, the published English wheel from `packages/models/versions.json`. Use the same SDK and evaluator environment for both measurements.
    ```bash
-   cd /Users/hikae/ghq/github.com/plenoai/pleno-dlp/anonymize
-   uv run --with datasets python packages/sdk/scripts/eval_pii_masking_300k.py \
-     --engines builtin \
-     --language English --pleno-language en \
-     --limit 300 \
-     --output output/pii-300k-eval-en-300.json
+   ANONYMIZE_DIR=$PWD
+   BEST_WHEEL=${BEST_WHEEL:-$(jq -r '.en.wheel_url' packages/models/versions.json)}
+   evaluate_en() {
+     uv run --isolated --no-project --python 3.12 --with ./packages/sdk --with datasets \
+       --with "$1" python packages/sdk/scripts/eval_pii_masking_300k.py \
+       --engines builtin --language English --pleno-language en --limit 300 --iou 0.5 \
+       --output "$2"
+   }
+   evaluate_en "$BEST_WHEEL" output/pii-300k-eval-en-300.json
    ```
 2. Read the latest experiment log if it exists: `packages/training/experiments/log.jsonl`
 3. Compute the gap between current overall F1 / per-label recall and the acceptance tiers above
@@ -133,15 +136,11 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 ### Phase 2: Experiment execution
 
-1. **Backup current model** before overwriting. Set `MODEL_LANG` to the language under test:
+1. **Backup the current English checkpoint** before overwriting. Use the shell from Phase 0:
    ```bash
-   cd packages/training
-   EXPERIMENT_ID=$(date +%Y%m%d_%H%M%S)_$(echo "$HYPOTHESIS" | head -c 20 | tr ' ' '_')
-   case "$MODEL_LANG" in
-     en) model_dir=output/en/model-best ;;
-     ja) model_dir=output/model-best ;;
-     *) echo "Set MODEL_LANG to en or ja" >&2; exit 1 ;;
-   esac
+   cd "$ANONYMIZE_DIR/packages/training"
+   EXPERIMENT_ID=$(date +%Y%m%d_%H%M%S)_$(printf '%s' "$HYPOTHESIS" | LC_ALL=C tr -c '[:alnum:]_-' '_' | cut -c1-20)
+   model_dir=output/en/model-best
    if [ -d "$model_dir" ]; then
      tar czf "/tmp/model-best-backup-${EXPERIMENT_ID}.tar.gz" "$model_dir"
    fi
@@ -149,16 +148,26 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 2. **Implement** the specific change (recognizer, prompts, augmented data, config).
 
-3. **Train** the language being improved, on RunPod by default; the Mac Studio may also be used (owner, 2026-12-12; see `AGENTS.md`) with `make train-en-cnn` / `make train-cnn`. For RunPod, follow `packages/training/docs/runpod-training.md`: create a pod with the RunPod MCP, upload only `train.spacy`, `dev.spacy` and the train config (never `test.spacy` or other evaluation data), train, collect `model-best`, then delete the pod you created by its ID, also on failure. `make runpod-train-*` is retired because the RunPod REST API v1 is no longer available.
+3. **Train** the English model, on RunPod by default; the Mac Studio may also be used (owner, 2026-12-12; see `AGENTS.md`) with `make train-en-cnn`. For RunPod, follow `packages/training/docs/runpod-training.md`: create a pod with the RunPod MCP, upload only `train.spacy`, `dev.spacy` and the train config (never `test.spacy` or other evaluation data), train, collect `model-best` under `packages/training/output/en/`, then delete the pod you created by its ID, also on failure. `make runpod-train-*` is retired because the RunPod REST API v1 is no longer available.
 
-4. **Evaluate against the baseline** (the only metric that gates Phase 3):
+4. **Package and evaluate the candidate.** The [SDK](../../../packages/sdk/src/pleno_anonymize/_local.py) loads `pleno_anonymize_en` by package name. It does not read `model-best` directly. Package this run's checkpoint in a fresh directory and pass that exact wheel to the isolated evaluator. Record its path and SHA-256 with the experiment ID so that even equal-version builds are distinguishable. For a recognizer-only experiment, use `CANDIDATE_WHEEL=$BEST_WHEEL` and skip packaging.
    ```bash
-   cd /Users/hikae/ghq/github.com/plenoai/pleno-dlp/anonymize
-   uv run --with datasets python packages/sdk/scripts/eval_pii_masking_300k.py \
-     --engines builtin \
-     --language English --pleno-language en \
-     --limit 300 \
-     --output output/pii-300k-eval-en-300-${EXPERIMENT_ID}.json
+   cd "$ANONYMIZE_DIR"
+   candidate_dir="$ANONYMIZE_DIR/packages/training/output/$EXPERIMENT_ID"
+   mkdir "$candidate_dir" || exit 1
+   uv run --package pleno-ner-training --with build python packages/training/scripts/package_anonymize_model.py \
+     --model packages/training/output/en/model-best --output "$candidate_dir" \
+     --language en --version "$(jq -r '.en.version' packages/models/versions.json)" --build-wheel || exit 1
+   wheels=("$candidate_dir"/pleno_anonymize_en-*/dist/*.whl)
+   [ "${#wheels[@]}" -eq 1 ] && [ -f "${wheels[0]}" ] || exit 1
+   CANDIDATE_WHEEL=${wheels[0]}
+   shasum -a 256 "$CANDIDATE_WHEEL" > "$candidate_dir/wheel.sha256"
+   ```
+
+   Run the comparison from `anonymize/` in the same Bash session:
+   ```bash
+   cd "$ANONYMIZE_DIR"
+   evaluate_en "$CANDIDATE_WHEEL" "output/pii-300k-eval-en-300-${EXPERIMENT_ID}.json"
    ```
 
    The in-repo unit-style eval (`packages/training/Makefile :: evaluate-en`) may be run for regression visibility, but **the public baseline is the verdict-bearing metric**.
@@ -180,8 +189,8 @@ Compare results against the PREVIOUS best baseline run.
 
 4. Log the result (see Experiment log format below).
 
-If **KEEP**: commit with message `exp: {hypothesis} → F1 {old}→{new}`.
-If **DISCARD**: restore model-best from backup and re-evaluate to confirm scores match.
+If **KEEP**: set `BEST_WHEEL=$CANDIDATE_WHEEL` for the next iteration and commit with message `exp: {hypothesis} → F1 {old}→{new}`.
+If **DISCARD**: restore model-best from backup and re-evaluate with the previous `BEST_WHEEL` to confirm scores match.
 
 ### Phase 4: Loop or stop
 
