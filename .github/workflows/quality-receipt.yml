@@ -16,7 +16,7 @@ concurrency:
 jobs:
   suite:
     if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: blacksmith-4vcpu-ubuntu-2404-arm
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 120
     permissions:
       contents: read
@@ -53,6 +53,9 @@ jobs:
           enable-cache: false
       - name: Run local quality suite
         if: steps.receipt.outputs.needed == 'true'
+        env:
+          # The suite needs only LFS pointers, as in checkouts without git-lfs.
+          GIT_LFS_SKIP_SMUDGE: '1'
         run: |
           bash .github/scripts/local-run.sh run
           git rev-parse HEAD > "$RUNNER_TEMP/quality-receipt-sha"
