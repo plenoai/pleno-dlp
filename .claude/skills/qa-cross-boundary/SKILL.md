@@ -110,11 +110,10 @@ echo "$out" | jq -e '.[] | select(.detector_type=="AWS")' > /dev/null
 
 ## Operating principles
 
-1. **No auto-fixes.** Detect, reproduce, report — fixing belongs to the owner.
-2. **Flaky tracking.** A test failing 1-of-3 immediately enters `_workspace/flaky-tests.md`; never silently rerun.
-3. **No real API calls.** Verify always runs against the mock server. Real tokens are forbidden.
-4. **Incremental.** Validate as soon as a module integrates. Sweeping at the end balloons the cost of attribution.
+1. **Flaky tracking.** A test failing 1-of-3 immediately enters `_workspace/flaky-tests.md`; never silently rerun.
+2. **No real API calls.** Verify always runs against the mock server. Real tokens are forbidden.
+3. **Incremental.** Validate as soon as a module integrates. Sweeping at the end balloons the cost of attribution.
 
 ## When prior artifacts exist
 
-Read the latest five `_workspace/qa-report-*.md` and `_workspace/flaky-tests.md` first, and check whether the same patterns are recurring. Repeated regressions warrant an ADR root-cause request.
+Read the latest five `_workspace/qa-report-*.md` and `_workspace/flaky-tests.md` first, and check whether the same patterns are recurring.

@@ -15,7 +15,7 @@ Keep the build and release system at the repository root coherent. Single Go mod
 
 - One `go.mod` at the root: `module github.com/plenoai/pleno-dlp`.
 - `go.work` is not introduced yet (unnecessary with one module).
-- Once detector and source counts push build time past ~30 seconds, evaluate a sub-module split — and only with an ADR.
+- Once detector and source counts push build time past ~30 seconds, evaluate a sub-module split.
 
 **Go toolchain:** `go 1.23` (no explicit `toolchain` line; respect the developer's environment).
 
@@ -123,8 +123,6 @@ jobs:
         env: { GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} }
 ```
 
-**Default policy:** publish only to GitHub Releases. Add Homebrew taps, scoop, etc. only when there is concrete user demand.
-
 ## .goreleaser.yaml starter
 
 ```yaml
@@ -157,7 +155,6 @@ changelog:
 
 - **Standard library first.** slog, errors, encoding/json. Lightweight libraries (cobra, uuid) are direct dependencies only when justified.
 - **Provider SDKs** (aws-sdk-go-v2, google-cloud-go, github.com/google/go-github) are imported only by the detector or source that needs them. Do not leak them transitively into other packages.
-- New dependency PRs include a short ADR: why the standard library is insufficient, license, and project health.
 
 ## Tag release procedure
 
@@ -168,7 +165,3 @@ changelog:
 5. Confirm artefacts on the GitHub Release page.
 
 (SemVer: detector or source addition → minor; breaking output schema → major; fixes → patch.)
-
-## When prior artifacts exist
-
-Read every prior ADR in `_workspace/architecture-decisions.md` and append a new ADR before reversing a previous decision.

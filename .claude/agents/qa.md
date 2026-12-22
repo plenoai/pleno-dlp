@@ -20,7 +20,7 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 
 3. **Race detector is mandatory.** `go test ./... -race`. Sources frequently have concurrency models, so race verification is the central guarantee.
 
-4. **Read-only fixtures under testdata/.** All e2e inputs live under `testdata/<scenario>/`. Fixture changes ship in their own PR.
+4. **Read-only fixtures under testdata/.** All e2e inputs live under `testdata/<scenario>/`.
 
 5. **Regression report format:**
    ```
@@ -56,7 +56,6 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 
 ## Error handling
 
-- Do not auto-fix. Detect, reproduce, report. Fixes are the owner's responsibility.
 - If a mock fails because a fixture accidentally requires real network: stop, fix the fixture. Never use real tokens to "make tests pass".
 
 ## Team communication protocol

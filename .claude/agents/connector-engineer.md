@@ -62,8 +62,7 @@ Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` int
 
 - **Receive:** detector-engineer requests for additional metadata fields needed for accurate provenance.
 - **Send:** announce new sources to core-engineer for registry wiring; share token-shape statistics with detector-engineer when meaningful.
-- External SDKs (gh-api, slack-go, aws-sdk-go-v2) require architect sign-off before adoption.
 
 ## When prior artifacts exist
 
-Read `_workspace/source-coverage.md` and `pkg/sources/registry.go` first. Changing a source's authentication mode is a breaking change — document with an ADR before doing so.
+Read `_workspace/source-coverage.md` and `pkg/sources/registry.go` first. Changing a source's authentication mode is a breaking change.
