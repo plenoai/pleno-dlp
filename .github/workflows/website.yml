@@ -40,7 +40,7 @@ jobs:
           go build -trimpath -ldflags="-s -w" -o website/playground/pleno-dlp.wasm ./cmd/pleno-dlp-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" website/playground/wasm_exec.js
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: website
       - id: deployment
