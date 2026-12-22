@@ -8,7 +8,13 @@ if [[ ${GITHUB_REF:?} == refs/tags/* ]]; then
   [[ $tagged == "$sha" ]]
   git merge-base --is-ancestor "$tagged" refs/remotes/origin/main
 fi
-bash .github/scripts/local-run.sh verify "$sha"
+# Accept either proof: the local receipt in the tree, or a successful
+# quality-gate run for the push of this commit to main. Pull request runs do not
+# count, because the pull request controls their workflow file.
+if ! bash .github/scripts/local-run.sh verify "$sha"; then
+  passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/quality-gate.yml/runs?branch=main&event=push&status=success&head_sha=$sha&per_page=1" --jq '.total_count')
+  [[ $passed =~ ^[1-9][0-9]*$ ]] || { echo "no local receipt and no successful quality-gate run on main for $sha" >&2; exit 1; }
+fi
 
 # The last main commit before adoption is the initial trust boundary. A tag or
 # rerun may be older than the latest successful push, so use it only if it is

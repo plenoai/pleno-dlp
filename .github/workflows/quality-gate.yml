@@ -1,0 +1,67 @@
+name: quality-gate
+# The required status check on main. Treewitness is the fast path: a signed
+# receipt from a local run passes in seconds. When Treewitness fails or does
+# not report, the same suite runs here and decides the result.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  # Pull requests opened with GITHUB_TOKEN fire no pull_request event, so
+  # dogfooding-bump dispatches this workflow on its branch.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: quality-gate-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The job must have no `if`: GitHub counts a skipped required check as passed.
+  quality-gate:
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 120
+    permissions:
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check Treewitness
+        id: treewitness
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if bash .github/scripts/treewitness-status.sh "$HEAD_SHA"; then
+            echo 'passed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'passed=false' >> "$GITHUB_OUTPUT"
+            echo '::notice title=quality-gate::Treewitness did not pass; running the suite on Actions.'
+          fi
+      - if: steps.treewitness.outputs.passed != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - if: steps.treewitness.outputs.passed != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - if: steps.treewitness.outputs.passed != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - if: steps.treewitness.outputs.passed != 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Run quality suite
+        if: steps.treewitness.outputs.passed != 'true'
+        env:
+          # The suite needs only LFS pointers, as in checkouts without git-lfs.
+          GIT_LFS_SKIP_SMUDGE: '1'
+        run: bash .github/scripts/local-run.sh run

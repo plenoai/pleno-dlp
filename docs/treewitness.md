@@ -5,23 +5,26 @@ Treewitness validates the signed history and receipt and reports
 `Treewitness / local-quality` on the commit. The production installation is
 189286639 on repository 1230766107.
 
-Treewitness reports quality on pushes to main. The Actions test workflow
-remains available for manual verification. Tag releases check main ancestry,
-the local quality receipt, and commit signatures. The verifier uses the last
-successful automatic verification run as a checkpoint when it belongs to
-the tagged commit's first-parent history.
+`quality-gate` is the required status check on main. It accepts either proof:
 
-Same-repository pull request branches that cannot run the suite or sign
-commits, such as `hikaevi/*` automation branches, get the receipt from CI.
-The `quality-receipt` workflow runs on `pull_request` with a read-only
-token. It skips the suite when the head already carries a matching receipt.
-Otherwise it runs `local-run.sh run` and uploads the tested commit ID as an
-artifact. The `quality-receipt-commit` workflow then runs from the default
-branch on `workflow_run` with `contents: write`. It confirms that the
-artifact names the run's head commit and that the branch has not moved. It
-fetches the commit objects without checking them out and computes the digest
-with the default-branch `local-run.sh digest`. It creates the receipt commit
-through the Git Data API, and GitHub signs that commit as verified. Pull
-requests from forks are skipped. GitHub gives Dependabot-triggered
-`workflow_run` jobs a read-only token, so Dependabot branches still need a
-receipt recorded by a maintainer.
+| Path | When | Cost |
+| --- | --- | --- |
+| Treewitness | The head has a verified signature and a matching receipt | Seconds |
+| Actions | Treewitness fails, or does not report within two minutes | One full suite run |
+
+The workflow reads the official `Treewitness` check (App 6070083) on the head
+commit. If that check did not succeed, the job runs `local-run.sh run` itself.
+An API error counts as a failed Treewitness check, never as a pass. The Actions
+path needs only a read-only token and commits nothing, so it also covers
+Dependabot, fork and `hikaevi/*` branches. The job has no `if` condition because
+GitHub treats a skipped required check as passed. `dogfooding-bump` dispatches
+the workflow on its branch because `GITHUB_TOKEN` pushes fire no
+`pull_request` event.
+
+`quality-gate` also runs on pushes to main. Tag releases check main ancestry,
+commit signatures, and either the local receipt or a successful `quality-gate`
+run for the push of the tagged commit to main. If a release fails because that
+run has not finished, rerun the release job after it succeeds. The verifier uses
+the last successful automatic verification run as a checkpoint when it belongs
+to the tagged commit's first-parent history. The Actions `test` workflow remains
+available for manual verification.

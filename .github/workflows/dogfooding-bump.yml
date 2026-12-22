@@ -26,6 +26,7 @@ jobs:
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -65,3 +66,6 @@ jobs:
               --title "chore(aqua): dogfood pleno-dlp ${version}" \
               --body "Automated by .github/workflows/dogfooding-bump.yml: moves aqua/aqua.yaml to ${version} and the latest plenoai/aqua-registry commit, with refreshed aqua/aqua-checksums.json."
           fi
+          # GITHUB_TOKEN pushes fire no pull_request event; workflow_dispatch is
+          # exempt from that rule and attaches the required check to the head.
+          gh workflow run quality-gate.yml --ref "$branch"

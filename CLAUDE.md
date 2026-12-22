@@ -41,6 +41,8 @@ without invoking the orchestrator.
   `bash .github/scripts/local-run.sh verify HEAD`. Repeat after a rebase or
   merge that changes the checked inputs. Sign commits with a GitHub-verified
   key or merge using GitHub's signed merge.
+  Without a receipt, the required `quality-gate` check runs the same suite on
+  Actions (`docs/treewitness.md`); never write a receipt by hand.
 - The local quality run invokes the pinned sisakulint scanner over all workflows.
   Findings are advisory. Installation and scan failures block the record.
   The weekly scheduled scan checks for advisories published after the commit.
