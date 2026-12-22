@@ -85,6 +85,17 @@ func buildShardRepo(t *testing.T) string {
 	return dir
 }
 
+func TestNativeShardCountLeavesRoomForDetectors(t *testing.T) {
+	old := nativeShardCPUs
+	defer func() { nativeShardCPUs = old }()
+	for cpus, want := range map[int]int{1: 1, 2: 1, 4: 3, 8: 4} {
+		nativeShardCPUs = func() int { return cpus }
+		if got := (&Source{concurrency: 4}).nativeShardCount(); got != want {
+			t.Errorf("%d CPUs: %d shards, want %d", cpus, got, want)
+		}
+	}
+}
+
 func chunkKeys(t *testing.T, dir string, minCommits int) []string {
 	t.Helper()
 	old := nativeShardMinCommits

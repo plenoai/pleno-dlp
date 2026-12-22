@@ -20,11 +20,8 @@ case ${1:-} in
     printf '%s\n' "$expected" > "$scratch/record"
     mv "$scratch/record" "$record"
     ;;
-  digest)
-    printf '%s\n' "$expected"
-    ;;
   verify)
     git show "$sha:$record" | cmp - <(printf '%s\n' "$expected")
     ;;
-  *) echo 'usage: local-run.sh run|verify|digest [commit]' >&2; exit 2 ;;
+  *) echo 'usage: local-run.sh run|verify [commit]' >&2; exit 2 ;;
 esac
