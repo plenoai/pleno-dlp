@@ -27,9 +27,9 @@ VRAM 要件:
 
 ## 2. CUDA driver / Python 互換性
 
-- **Base image**: `runpod/pytorch:2.4.0-py3.11-cuda12.1-devel-ubuntu22.04`
+- **Base image**: `runpod/pytorch:1.0.3-cu1290-torch290-ubuntu2204`
 - **Python**: pod 起動後 `mise` または `uv` で 3.12 系を install (本リポジトリの pyproject に合わせる)
-- **PyTorch**: CUDA 12.1 build。`spacy-transformers` (`thinc-pytorch`) と互換
+- **PyTorch**: 2.9.0 の CUDA 12.9 build (image に同梱)。`spacy-transformers` との組み合わせは未確認のため、下の互換性確認コマンドで確かめる
 - **spaCy**: `ja_core_news_trf` (3.8.x) は CUDA pipeline (`spacy.require_gpu()`) で動作
 
 互換性確認コマンド (pod 内):
