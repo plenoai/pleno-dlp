@@ -82,13 +82,16 @@ func (s *Source) runNativePatchLog(ctx context.Context, repo *gogit.Repository, 
 	return s.runNativeSingleStream(ctx, repo, gitBin, starts, stops, wantMerges, ch)
 }
 
+// nativeShardCPUs is a variable so tests render in shards on any host.
+var nativeShardCPUs = runtime.NumCPU
+
 func (s *Source) nativeShardCount() int {
 	n := s.concurrency
 	// Each shard is a git process plus a parser goroutine, and the engine
 	// runs its own concurrency-sized worker pool on the same cores. Capping
 	// shards at three quarters of the CPUs leaves room for the detectors
 	// instead of oversubscribing (#995).
-	if cpus := max(1, runtime.NumCPU()*3/4); n > cpus {
+	if cpus := max(1, nativeShardCPUs()*3/4); n > cpus {
 		n = cpus
 	}
 	return n
