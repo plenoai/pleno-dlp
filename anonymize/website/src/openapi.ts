@@ -1,12 +1,12 @@
 // Turns public/openapi.json into the model that DocsPage renders. It accepts
-// only the syntax the current specification uses and throws on anything else,
-// so a new construct fails the tests instead of disappearing from the page.
+// only the syntax the page can show and throws on anything else, so a new
+// construct fails the tests instead of disappearing from the page.
 
 type Json = Record<string, unknown>;
 
 export type SchemaType =
   | { kind: 'any' }
-  | { kind: 'primitive'; name: string }
+  | { kind: 'primitive'; name: string; minLength?: number; maxLength?: number; pattern?: string }
   | { kind: 'array'; items: SchemaType }
   | { kind: 'map'; values: SchemaType }
   | { kind: 'ref'; name: string }
@@ -87,6 +87,10 @@ function optionalString(value: unknown, where: string): string | undefined {
   return value === undefined ? undefined : string(value, where);
 }
 
+function optionalNumber(value: unknown, where: string): number | undefined {
+  return value === undefined || typeof value === 'number' ? value : fail(where, 'expected a number');
+}
+
 function boolean(value: unknown, where: string): boolean {
   if (value === undefined) return false;
   return typeof value === 'boolean' ? value : fail(where, 'expected a boolean');
@@ -134,15 +138,26 @@ function parseType(value: unknown, where: string, schemas: Json): SchemaType {
     return {
       kind: 'map',
       values:
-        values === true
+        // JSON Schema allows any value when the keyword is absent.
+        values === true || values === undefined
           ? { kind: 'any' }
           : parseType(values, `${where}.additionalProperties`, schemas),
     };
   }
   const name = string(schema.type, `${where}.type`);
   if (!PRIMITIVES.includes(name)) fail(where, `unsupported type ${name}`);
-  allow('type');
-  return { kind: 'primitive', name };
+  if (name !== 'string') {
+    allow('type');
+    return { kind: 'primitive', name };
+  }
+  allow('type', 'minLength', 'maxLength', 'pattern');
+  return {
+    kind: 'primitive',
+    name,
+    minLength: optionalNumber(schema.minLength, `${where}.minLength`),
+    maxLength: optionalNumber(schema.maxLength, `${where}.maxLength`),
+    pattern: optionalString(schema.pattern, `${where}.pattern`),
+  };
 }
 
 function parseField(
@@ -267,7 +282,7 @@ export function parseSpec(input: unknown): ApiReference {
   const rawSchemas = object(components.schemas, 'components.schemas');
   const schemas = Object.keys(rawSchemas).map((name) => parseObjectSchema(name, rawSchemas));
 
-  const securitySchemes = object(components.securitySchemes, 'components.securitySchemes');
+  const securitySchemes = object(components.securitySchemes ?? {}, 'components.securitySchemes');
   for (const [name, value] of Object.entries(securitySchemes)) {
     const where = `components.securitySchemes.${name}`;
     const scheme = object(value, where, ['type', 'scheme', 'description']);

@@ -117,7 +117,7 @@ export default function Markdown({
             return (
               <Heading
                 key={i}
-                className="pt-4 text-xl font-medium text-[#171717] dark:text-[#ededed]"
+                className={`font-medium text-[#171717] dark:text-[#ededed] ${block.level === top ? 'pt-4 text-xl' : 'text-lg'}`}
               >
                 {inline(block.text)}
               </Heading>

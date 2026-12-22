@@ -31,3 +31,6 @@ a bare `vX.Y.Z` tag for this workspace: that releases the pleno-dlp Go binary.
 The website under `website/` is built and tested only; it is not deployed from
 this repository. `/docs` is generated from `website/public/openapi.json`; syntax
 the parser does not support fails `pnpm test`.
+`openapi.json` is generated from the server: after changing the API, run
+`uv run python -m src.openapi_spec` in `server/`. A stale file fails the server
+tests.
