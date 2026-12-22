@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { ShieldCheck, Lock, ArrowRight, Eye, UserX, Zap, Server, Github, Star, Code } from 'lucide-react';
+import { ShieldCheck, Lock, ArrowRight, Eye, UserX, Zap, Server, Star, Code } from 'lucide-react';
+import GithubIcon from '../components/GithubIcon';
 import Footer from '../components/Footer';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -116,7 +117,7 @@ const Header = () => {
               rel="noopener noreferrer"
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#eaeaea] dark:border-[#333] bg-white dark:bg-[#171717] hover:bg-[#f5f5f5] dark:hover:bg-[#2a2a2a] transition-colors"
             >
-            <Github className="h-4 w-4 text-[#171717] dark:text-[#ededed]" />
+            <GithubIcon className="h-4 w-4 text-[#171717] dark:text-[#ededed]" />
             <span className="text-sm font-medium text-[#171717] dark:text-[#ededed]">GitHub</span>
             {starCount !== null && (
               <span className="flex items-center gap-1 text-sm text-[#666] dark:text-[#8f8f8f]">
