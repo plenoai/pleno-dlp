@@ -11,8 +11,9 @@ import socket
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from contextlib import asynccontextmanager
-from functools import lru_cache, partial
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -22,6 +23,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from presidio_anonymizer.entities import OperatorConfig
 from pydantic import BaseModel, Field, field_validator
 from scalar_fastapi import get_scalar_api_reference
+
+from .microbatch import (
+    BatchConfig,
+    BatchDeadlineExceeded,
+    BatchUnavailable,
+    MicroBatcher,
+)
 
 # Structured JSON logging
 logger = logging.getLogger("pleno-anonymize")
@@ -52,6 +60,22 @@ _openai_pf_pipeline = None
 _init_lock = threading.Lock()
 _appi_lock = threading.Lock()
 _openai_pf_lock = threading.Lock()
+
+
+class _SerializedTokenizer:
+    """Lets threads share one Japanese tokenizer.
+
+    SudachiPy raises "RuntimeError: Already borrowed" when two threads call the
+    same tokenizer, which failed concurrent requests with HTTP 500.
+    """
+
+    def __init__(self, tokenizer) -> None:
+        self._tokenizer = tokenizer
+        self._lock = threading.Lock()
+
+    def __call__(self, text: str):
+        with self._lock:
+            return self._tokenizer(text)
 
 
 def _init_presidio():
@@ -87,6 +111,7 @@ def _init_presidio():
         # Models are installed as Python packages from HF wheels (see Dockerfile);
         # resolve via spaCy entry_point lookup, not filesystem path.
         nlp_ja = spacy.load("pleno_anonymize_ja")
+        nlp_ja.tokenizer = _SerializedTokenizer(nlp_ja.tokenizer)
 
         try:
             nlp_en = spacy.load("pleno_anonymize_en")
@@ -133,12 +158,83 @@ def get_anonymizer():
     return _anonymizer
 
 
-@lru_cache(maxsize=256)
+class _AnalyzeCache:
+    """LRU of analyze results, shared by the batched and unbatched paths.
+
+    functools.lru_cache cannot be read without computing, and a second cache
+    for the batched path would retain more request text than one.
+    """
+
+    def __init__(self, maxsize: int) -> None:
+        self._maxsize = maxsize
+        self._entries: OrderedDict[tuple, list] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, key: tuple) -> list | None:
+        with self._lock:
+            if key not in self._entries:
+                return None
+            self._entries.move_to_end(key)
+            return self._entries[key]
+
+    def put(self, key: tuple, results: list) -> None:
+        with self._lock:
+            self._entries[key] = results
+            self._entries.move_to_end(key)
+            if len(self._entries) > self._maxsize:
+                self._entries.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
+_analyze_cache = _AnalyzeCache(maxsize=256)
+
+
 def _cached_analyze(text: str, language: str, entities: tuple | None = None):
     """Cache analyze results by (text, language, entities) to avoid redundant NER inference."""
-    return get_analyzer().analyze(
-        text=text, language=language, entities=list(entities) if entities else None
-    )
+    key = (text, language, entities)
+    results = _analyze_cache.get(key)
+    if results is None:
+        results = get_analyzer().analyze(
+            text=text, language=language, entities=list(entities) if entities else None
+        )
+        _analyze_cache.put(key, results)
+    return results
+
+
+# Set by lifespan when ANALYZE_BATCH_ENABLED=1.
+_batcher: MicroBatcher | None = None
+
+
+async def _analyze_default(text: str, language: str, entities: tuple | None):
+    """Analyze off the event loop, through the micro-batcher when it applies."""
+    batcher = _batcher
+    # Until the models are loaded, the unbatched path waits for them without a
+    # deadline.
+    if batcher is None or _analyzer is None or not batcher.accepts(text):
+        return await asyncio.get_running_loop().run_in_executor(
+            None, partial(_cached_analyze, text, language, entities)
+        )
+
+    key = (text, language, entities)
+    results = _analyze_cache.get(key)
+    if results is None:
+        try:
+            results = await batcher.analyze(text, language, entities)
+        except BatchUnavailable as e:
+            raise HTTPException(
+                status_code=503,
+                detail="analyzer is overloaded or shutting down",
+                headers={"Retry-After": "1"},
+            ) from e
+        except BatchDeadlineExceeded as e:
+            raise HTTPException(
+                status_code=504, detail="analysis deadline exceeded"
+            ) from e
+        _analyze_cache.put(key, results)
+    return results
 
 
 def get_image_redactor():
@@ -379,8 +475,9 @@ def _analyze_openai_pf(text: str) -> list[dict]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Warm up NER models in background after startup."""
-    import threading
+    """Warm up NER models in background and run the optional micro-batcher."""
+    global _batcher
+    batch_config = BatchConfig.from_env()
 
     def _warmup():
         _init_presidio()
@@ -402,8 +499,15 @@ async def lifespan(app: FastAPI):
                 json.dumps({"event": "openai_pf_warmup_failed", "error": str(e)})
             )
 
+    if batch_config is not None:
+        _batcher = MicroBatcher(get_analyzer, batch_config)
     threading.Thread(target=_warmup, daemon=True).start()
-    yield
+    try:
+        yield
+    finally:
+        if _batcher is not None:
+            batcher, _batcher = _batcher, None
+            await batcher.aclose()
 
 
 app = FastAPI(
@@ -598,12 +702,7 @@ async def analyze(req: AnalyzeRequest):
         return await loop.run_in_executor(None, partial(_analyze_openai_pf, req.text))
 
     entities_key = tuple(req.entities) if req.entities else None
-    results = await loop.run_in_executor(
-        None,
-        partial(
-            _cached_analyze, text=req.text, language=req.language, entities=entities_key
-        ),
-    )
+    results = await _analyze_default(req.text, req.language, entities_key)
     from pleno_anonymize._local import _dedupe_overlaps
 
     results = _dedupe_overlaps(list(results))
