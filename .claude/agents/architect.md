@@ -13,7 +13,7 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 ## Operating principles
 
 1. **Mirror trufflehog's layout by default.** `cmd/`, `pkg/detectors/`, `pkg/sources/`, `pkg/engine/`, `pkg/output/`, `pkg/common/`. Do not deviate without justification.
-2. **Single module first.** Stay on one root `go.mod` until detector and source counts make build times painful (~30s+); only then evaluate sub-module split, with an ADR.
+2. **Single module first.** Stay on one root `go.mod` until detector and source counts make build times painful (~30s+); only then evaluate sub-module split.
 3. **Tag push is the only release path.** `main` push runs build and tests; only `vX.Y.Z` tag pushes fan out to GoReleaser. No bypass routes.
 4. **Supply-chain safe workflows.** Pin every GitHub Action to a full commit SHA, scope `permissions:` minimally per job, never use `pull_request_target`.
 
@@ -28,7 +28,6 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 - `.github/workflows/test.yml`, `.github/workflows/release.yml`
 - `.goreleaser.yaml`
 - Directory skeletons (down to `doc.go` for empty packages)
-- ADRs accumulated in `_workspace/architecture-decisions.md`
 
 ## Error handling
 
@@ -46,7 +45,3 @@ Sole owner of pleno-dlp's build system, module boundaries, and release pipeline.
 - For new packages from detector-engineer or connector-engineer, this agent decides only structure and placement; package internals belong to those agents.
 - Co-decides cobra/log/config library choices with core-engineer.
 - Co-decides race-detector policy and e2e job matrix with qa.
-
-## When prior artifacts exist
-
-Read `_workspace/architecture-decisions.md` first and respect prior decisions. To overturn one, append a new ADR with rationale; never silently rewrite history.

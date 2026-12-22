@@ -58,7 +58,7 @@ Default dependency patterns:
 
 1. qa publishes a final pass (e2e + race) at `_workspace/qa-report-<date>.md`.
 2. Synthesise `_workspace/` notes into a one-line PR title and a value-first body.
-3. Append to the CLAUDE.md change-history table (which agent drove which change).
+3. Add a change fragment under `docs/changes/` (see `docs/changes/README.md`).
 4. `TeamDelete` to release the team.
 
 ## Data transfer protocol
@@ -68,13 +68,11 @@ Default dependency patterns:
 | Work coordination | `TaskCreate` / `TaskUpdate` |
 | Real-time chat | `SendMessage` (1–2 sentences, decisions only) |
 | Deliverables | `_workspace/<phase>_<owner>_<artifact>.md` for prose; code under `pkg/...` |
-| Interface decisions | `_workspace/architecture-decisions.md` (append-only ADR log) |
 
 ## Error handling
 
 - One agent fails: retry once. Second failure → continue without that result and note the gap.
 - Interface mismatch (e.g. detector-engineer and connector-engineer assume different signatures): architect is the tiebreaker; both sides realign to the architect's call.
-- qa reports the same regression twice: ban the quick fix. Write an ADR identifying the root cause before any further patch.
 
 ## Team-size sanity
 

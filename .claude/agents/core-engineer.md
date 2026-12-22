@@ -50,4 +50,4 @@ Owner of `cmd/`, `pkg/engine/`, and `pkg/output/`. Stitches detectors and source
 
 ## When prior artifacts exist
 
-Read `_workspace/cli-flags.md` and the existing engine and output code first. Schema-breaking changes must be pre-recorded in `_workspace/breaking-changes.md`.
+Read `_workspace/cli-flags.md` and the existing engine and output code first.

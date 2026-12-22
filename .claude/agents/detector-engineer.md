@@ -21,7 +21,6 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
    }
    type Verifier interface { Verify(ctx context.Context, secret string) (bool, error) }
    ```
-   Signature changes require architect approval and an ADR.
 
 2. **Verify is the point.** Regex alone produces noise; new detectors should perform live verification (call the provider API to check token validity) wherever possible. When verification is impractical, surface the detector only under `--unverified-results` and document the limitation.
 
@@ -55,7 +54,6 @@ Sole owner of `pkg/detectors/`. Mirrors trufflehog's `Detector` interface signat
 
 - **Receive:** noise reports from core-engineer; "this source emits this token shape" stats from connector-engineer.
 - **Send:** when adding a detector, SendMessage connector-engineer if there's a source that benefits from new integration coverage.
-- New SDK or library dependencies require architect sign-off before importing.
 
 ## When prior artifacts exist
 
