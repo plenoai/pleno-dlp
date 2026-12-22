@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Github } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
+import GithubIcon from './GithubIcon';
 
 const GITHUB_URL = 'https://github.com/HikaruEgashira/pleno-anonymize';
 
@@ -20,7 +21,7 @@ export default function Footer() {
               className="p-2 rounded-lg hover:bg-[#f5f5f5] dark:hover:bg-[#2a2a2a] transition-colors"
               aria-label="GitHub"
             >
-              <Github className="h-5 w-5 text-[#666] dark:text-[#8f8f8f] hover:text-[#171717] dark:hover:text-[#ededed]" />
+              <GithubIcon className="h-5 w-5 text-[#666] dark:text-[#8f8f8f] hover:text-[#171717] dark:hover:text-[#ededed]" />
             </a>
           </div>
           <div className="flex items-center gap-6 text-sm text-[#666] dark:text-[#8f8f8f]">

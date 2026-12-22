@@ -85,15 +85,11 @@ func buildShardRepo(t *testing.T) string {
 	return dir
 }
 
-// The shard count is capped by the CPU count, so on a two-CPU runner the
-// sharded side of these tests would silently render the single stream.
-func init() { nativeNumCPU = func() int { return 8 } }
-
 func TestNativeShardCountLeavesRoomForDetectors(t *testing.T) {
-	old := nativeNumCPU
-	defer func() { nativeNumCPU = old }()
+	old := nativeShardCPUs
+	defer func() { nativeShardCPUs = old }()
 	for cpus, want := range map[int]int{1: 1, 2: 1, 4: 3, 8: 4} {
-		nativeNumCPU = func() int { return cpus }
+		nativeShardCPUs = func() int { return cpus }
 		if got := (&Source{concurrency: 4}).nativeShardCount(); got != want {
 			t.Errorf("%d CPUs: %d shards, want %d", cpus, got, want)
 		}
