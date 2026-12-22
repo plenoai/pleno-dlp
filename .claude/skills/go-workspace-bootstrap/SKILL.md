@@ -160,7 +160,7 @@ changelog:
 
 1. Update `CHANGELOG.md` (Keep a Changelog format).
 2. Merge to main and push.
-3. `git tag vX.Y.Z && git push --tags` (always GPG-signed; `--no-gpg-sign` is forbidden).
+3. `git tag -s vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`. Tags are signed with the key Git is configured to use; existing release tags use SSH signatures.
 4. release.yml runs GoReleaser automatically.
 5. Confirm artefacts on the GitHub Release page.
 
