@@ -18,7 +18,7 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 
 2. **Incremental QA.** Validate as soon as a module integrates. Do not save a single sweep for the end — interleaving keeps regression attribution cheap.
 
-3. **Race detector is mandatory.** `go test ./... -race`. Sources frequently have concurrency models, so race verification is the central guarantee.
+3. **Race detector on what changed.** `scripts/race-affected.sh` covers the changed packages and their reverse dependencies (owner, 2026-11-23); the required `quality-gate` runs the full set. Sources frequently have concurrency models, so race verification is the central guarantee.
 
 4. **Read-only fixtures under testdata/.** All e2e inputs live under `testdata/<scenario>/`.
 
@@ -39,7 +39,7 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 | Result shape | detector → output mapping, JSON schema | on detector add/edit |
 | Chunk metadata | source → detector → output metadata propagation | on source add/edit |
 | Keyword prefilter | detector keyword hit stats over source fixtures | on detector add |
-| Race | every package | every PR |
+| Race | changed packages and their reverse dependencies | on integration |
 | e2e CLI | representative scenarios (fs/git/github + 5 detectors) | every PR |
 | Verify fallback | mocked external API: 4xx / 5xx / timeout behaviour | on Verify add/edit |
 
