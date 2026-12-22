@@ -195,7 +195,7 @@ jobs:
         working-directory: anonymize/packages/training
         run: uv run --locked --with datasets --with transformers pytest -q
 
-  # Build-only check for anonymize/website. The site is not deployed from this
+  # Build and test check for anonymize/website. The site is not deployed from this
   # repository: pleno-dlp's own website.yml owns GitHub Pages, and the archived
   # plenoai/pleno-anonymize repository keeps serving plenoai.com/pleno-anonymize/.
   website:
@@ -210,7 +210,8 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
-          version: 9
+          # The version comes from packageManager, which Dependabot also follows.
+          package_json_file: anonymize/website/package.json
       # No `cache: pnpm`: this workflow is reachable through workflow_dispatch,
       # so a shared dependency cache could be poisoned (sisakulint
       # cache-poisoning).
@@ -219,3 +220,4 @@ jobs:
           node-version: 22
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm test

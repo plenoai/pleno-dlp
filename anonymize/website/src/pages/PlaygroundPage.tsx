@@ -362,7 +362,7 @@ export default function PlaygroundPage() {
   const selectedModel = MODELS[modelIndex];
   const engine = selectedModel.engine;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const scanInterval = useRef<ReturnType<typeof setInterval>>();
+  const scanInterval = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
   useEffect(() => {
     return () => clearInterval(scanInterval.current);
