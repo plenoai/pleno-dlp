@@ -13,14 +13,14 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from functools import lru_cache, partial
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from presidio_anonymizer.entities import OperatorConfig
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, WithJsonSchema, field_validator
 from scalar_fastapi import get_scalar_api_reference
 
 # Structured JSON logging
@@ -423,13 +423,13 @@ PII (Personal Information) anonymization server with Japanese support.
 - `PERSON` - Person names (人名)
 - `ADDRESS` - Addresses (住所)
 - `ORGANIZATION` - Organization names (組織名)
-- `DATE_OF_BIRTH` - Date of birth (生��月日)
+- `DATE_OF_BIRTH` - Date of birth (生年月日)
 - `BANK_ACCOUNT` - Bank account info (銀行口座)
 
 ### Pattern-based
 - `EMAIL_ADDRESS` - Email addresses
 - `PHONE_NUMBER` - Phone numbers (全角/半角)
-- `MY_NUMBER` - My Number (マイナンバ���)
+- `MY_NUMBER` - My Number (マイナンバー)
 - `CREDIT_CARD` - Credit card numbers
 - `PASSPORT` - Passport numbers
 - `DRIVER_LICENSE` - Driver license numbers
@@ -448,11 +448,44 @@ and restore original values in the response.
     version="1.0.0",
     contact={
         "name": "pleno-anonymize",
-        "url": "https://github.com/HikaruEgashira/pleno-anonymize",
+        "url": "https://github.com/plenoai/pleno-dlp",
     },
     docs_url=None,  # Disable default Swagger UI
     redoc_url=None,  # Disable ReDoc
 )
+
+# The order of the Path Item Object fields in the OpenAPI specification.
+_OPENAPI_METHODS = (
+    "get",
+    "put",
+    "post",
+    "delete",
+    "options",
+    "head",
+    "patch",
+    "trace",
+)
+_generate_openapi = app.openapi
+
+
+def _openapi() -> dict[str, Any]:
+    """Return the specification with one operationId per method.
+
+    FastAPI keeps the methods of a route in a set and gives all of them the
+    operationId of the first one, so both the ID and the order of the methods
+    change with the hash seed.
+    """
+    spec = _generate_openapi()
+    for path, item in spec["paths"].items():
+        for method, operation in item.items():
+            name, _, suffix = operation["operationId"].rpartition("_")
+            if suffix in item:
+                operation["operationId"] = f"{name}_{method}"
+        spec["paths"][path] = {m: item[m] for m in _OPENAPI_METHODS if m in item}
+    return spec
+
+
+app.openapi = _openapi
 
 app.add_middleware(
     CORSMiddleware,
@@ -492,7 +525,17 @@ async def health():
     return {"status": "ok"}
 
 
-@app.get("/ready", tags=["Operations"])
+class ReadinessError(BaseModel):
+    status: str = Field(description="Always not_ready")
+
+
+@app.get(
+    "/ready",
+    tags=["Operations"],
+    responses={
+        503: {"model": ReadinessError, "description": "NLP models failed to load"}
+    },
+)
 async def readiness():
     """Readiness probe. Returns 200 only when NLP models are loaded."""
     try:
@@ -534,13 +577,32 @@ class AnalyzeRequest(BaseModel):
     )
 
 
+class ErrorResponse(BaseModel):
+    detail: str
+
+
 class RedactRequest(BaseModel):
     text: str | None = Field(default=None, max_length=100_000)
     image: str | None = None  # base64 encoded image or data URL
     language: str = Field(default="ja", pattern=r"^(ja|en)$")
     entities: list[str] | None = None
     operators: dict[str, dict[str, Any]] | None = None
-    fill_color: list[int] | None = [0, 0, 0]  # RGB for image redaction
+    # The schema only documents _validate_fill_color. Field constraints would
+    # replace its error message in the 422 response.
+    fill_color: (
+        Annotated[
+            list[int],
+            WithJsonSchema(
+                {
+                    "type": "array",
+                    "items": {"type": "integer", "minimum": 0, "maximum": 255},
+                    "minItems": 3,
+                    "maxItems": 3,
+                }
+            ),
+        ]
+        | None
+    ) = Field(default=[0, 0, 0], description="RGB color that covers PII in images")
     engine: str = Field(
         default="default",
         pattern=r"^(default|appi|openai-privacy-filter)$",
@@ -619,7 +681,16 @@ async def analyze(req: AnalyzeRequest):
     ]
 
 
-@app.post("/api/redact", tags=["PII Redaction"])
+@app.post(
+    "/api/redact",
+    tags=["PII Redaction"],
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "Neither text nor image is given, or the image is invalid",
+        }
+    },
+)
 async def redact(req: RedactRequest):
     """
     Redact (anonymize) PII in text and/or images.

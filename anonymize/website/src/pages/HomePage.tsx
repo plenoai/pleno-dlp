@@ -2,10 +2,9 @@ import { motion } from 'framer-motion';
 import { ShieldCheck, Lock, ArrowRight, Eye, UserX, Zap, Server, Star, Code } from 'lucide-react';
 import GithubIcon from '../components/GithubIcon';
 import Footer from '../components/Footer';
+import { GITHUB_URL, fetchStarCount } from '../github';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-
-const GITHUB_URL = 'https://github.com/HikaruEgashira/pleno-anonymize';
 
 const Button = ({
   variant = 'primary',
@@ -86,12 +85,9 @@ const Header = () => {
   const [starCount, setStarCount] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch('https://api.github.com/repos/HikaruEgashira/pleno-anonymize')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.stargazers_count !== undefined) {
-          setStarCount(data.stargazers_count);
-        }
+    fetchStarCount()
+      .then((count) => {
+        if (count !== undefined) setStarCount(count);
       })
       .catch(() => { });
   }, []);
