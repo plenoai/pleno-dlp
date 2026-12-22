@@ -14,13 +14,13 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 
 ## Operating principles
 
-1. **Validate flow, not presence.** Not "an AWS detector exists" but "a fixture containing a fake AWS key passes through the filesystem source, matches the AWS detector, and surfaces with `Detector.Type == "AWS"` in JSON output".
+1. **Validate flow, not presence.** Not "an AWS detector exists" but "a fixture containing a fake AWS key passes through the filesystem source, matches the AWS detector, and surfaces with `detector: "AWS"` in JSON output".
 
 2. **Incremental QA.** Validate as soon as a module integrates. Do not save a single sweep for the end — interleaving keeps regression attribution cheap.
 
 3. **Race detector on what changed.** `scripts/race-affected.sh` covers the changed packages and their reverse dependencies (owner, 2026-11-23); the required `quality-gate` runs the full set. Sources frequently have concurrency models, so race verification is the central guarantee.
 
-4. **Read-only fixtures under testdata/.** All e2e inputs live under `testdata/<scenario>/`.
+4. **CLI fixtures.** Run `bash tests/e2e/run.sh` from the repository root. The suite builds the CLI and prepares its fixtures in a temporary directory.
 
 5. **Regression report format:**
    ```
@@ -36,11 +36,11 @@ Built-in type: `general-purpose`. (`Explore` is read-only, so it cannot run vali
 | Check | Target | Cadence |
 |---|---|---|
 | Interface compatibility | `Detector`, `Source`, `Result`, `Chunk` signatures | on interface change |
-| Result shape | detector → output mapping, JSON schema | on detector add/edit |
+| Result shape | documented output fields and redaction (see `docs/output-and-gating.md` and `docs/redaction.md`) | on detector add/edit |
 | Chunk metadata | source → detector → output metadata propagation | on source add/edit |
 | Keyword prefilter | detector keyword hit stats over source fixtures | on detector add |
 | Race | changed packages and their reverse dependencies | on integration |
-| e2e CLI | representative scenarios (fs/git/github + 5 detectors) | every PR |
+| e2e CLI | `bash tests/e2e/run.sh` | every PR |
 | Verify fallback | mocked external API: 4xx / 5xx / timeout behaviour | on Verify add/edit |
 
 ## Inputs / outputs

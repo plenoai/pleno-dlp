@@ -12,15 +12,15 @@ Owner of `cmd/`, `pkg/engine/`, and `pkg/output/`. Stitches detectors and source
 
 ## Operating principles
 
-1. **CLI is cobra.** Mirror trufflehog's `pleno-dlp <source-type> [flags]` shape. Global flags (`--json`, `--sarif`, `--only-verified`, `--no-verification`, `--concurrency`, `--config`) belong on the root command.
+1. **CLI is cobra.** Use `pleno-dlp scan <source> [flags]`. Shared scan flags such as `--format`, `--no-verify`, and `--concurrency` are defined on `scan` in `cmd/pleno-dlp/cmd/scan.go`.
 
 2. **Engine depends only on interfaces.** Do not import concrete detector or source packages from the engine. Use the registry pattern (init() self-registration) to keep coupling at zero.
 
 3. **Dedup along two axes — secret and source-location.** Same token across multiple commits or files: one Result with N occurrences, never N duplicate Results.
 
-4. **False-positive filtering lives outside detectors.** Generic high-entropy heuristics, well-known example allowlists (test fixtures, lorem ipsum, UUIDs, base64-of-"secret"), and a `.scannerignore` config file.
+4. **False-positive filtering lives outside detectors.** Use the allowlist policy described in `docs/baseline.md`, including `--allowlist` and the default `.pleno-allow.json` discovery.
 
-5. **`--only-verified` defaults OFF.** The safe default is to surface everything. Document the CI-friendly combo (`--only-verified --fail-on-found`) prominently in the cookbook.
+5. **`--only-verified` defaults OFF.** Indeterminate findings are retained by default. Use `--fail-on <severity>` to gate CI and consult `docs/output-and-gating.md` for verification policy.
 
 6. **Output schemas are versioned.** `pkg/output/json` is SemVer-managed; breaking JSON shape changes require a major bump.
 

@@ -623,7 +623,6 @@ compare-baselines-v12:
 
 runpod-gpu-compare-v12:
 	@echo "GPU run: see packages/training/docs/runpod-gpu-inference.md"
-	@echo "Use chrome MCP per CLAUDE.md to orchestrate the pod kick."
 
 # === Confidence threshold sweep (#68) ===
 # Two-step pipeline: predict once (heavy, requires HF model) → sweep many
@@ -790,7 +789,7 @@ all: generate convert train evaluate package
 # re-runs the sdk drift test. HF push and git tag stay manual — the closing
 # echo spells out exactly what's left, since automating those means holding
 # HF_TOKEN / write-tag credentials here instead of in the existing dedicated
-# flows (push_model_to_hf.py, sdk/v* tag CI).
+# flows (push_model_to_hf.py, anonymize-sdk/v* tag CI).
 #
 # Usage: make release-model MODEL_LANG=en MODEL_VERSION=0.4.0
 release-model:
@@ -822,7 +821,7 @@ release-model:
 	@echo "       --model-dir $(MODELS_DIR)/pleno_anonymize_$(MODEL_LANG)-$(MODEL_VERSION) \\"
 	@echo "       --repo $$(jq -r '.$(MODEL_LANG).hf_repo' $(VERSIONS_JSON))"
 	@echo "  2. bump packages/sdk/pyproject.toml version, then:"
-	@echo "       git tag sdk/vX.Y.Z && git push origin sdk/vX.Y.Z"
+	@echo "       git tag anonymize-sdk/vX.Y.Z && git push origin anonymize-sdk/vX.Y.Z"
 
 # Supervised JP NER on 0xhikae/pii-masking-300k-ja train split.
 # Dataset is private; dump to local JSONL first, then scp to RunPod.

@@ -62,7 +62,7 @@ generate_data / augment → convert_to_docbin → spacy train → evaluate → e
 - Training configs: `packages/training/configs/`
 - Raw training data: `packages/training/data/raw/` — not a uniform `{language}/` layout. On disk: `en/` (`generated.json`, `augmented.json`), `ja-v02/` (`generated.json`, `augmented.json`, `address_precision_extra.json`), `ja-v02-extra/` (`generated.json`). Gitignored and not yet materialized until their target runs: `ja-300k-supervised/`, `en-300k-supervised/` (`make dump-supervised-en`, `scripts/train_supervised_300k_{ja,en}.py --data-dir`), `ja-special-care/` (`make generate-special-care`).
 - Processed training data: `packages/training/data/processed/<name>/` — gitignored `.spacy` DocBins produced by `convert_to_docbin` (e.g. `ja-v02/train.spacy`).
-- Model output: `packages/training/output/` (the Makefile's `$(OUTPUT_DIR)`, gitignored). No fixed `{language}/` schema — each Makefile target writes its own subdir, e.g. `ja-v02/model-best` (`train-v02`), `en-ner-supervised-v2/` (`train-supervised-en`), `hf-ja-v02-tiny*/` (HF tracks). Currently populated: `output/scores.json`, `output/ja/`, `output/en/`, `output/en-transformer/` (see the `model-best` path used in Phase 2 below). Run `ls packages/training/output/` to confirm the current layout before assuming a path.
+- Model output: `packages/training/output/` (the Makefile's `$(OUTPUT_DIR)`, gitignored). No fixed `{language}/` schema — each Makefile target writes its own subdir, e.g. `ja-v02/model-best` (`train-v02`), `en-ner-supervised-v2/` (`train-supervised-en`), `hf-ja-v02-tiny*/` (HF tracks). The CNN targets in Phase 2 write `output/en/model-best` for English and `output/model-best` for Japanese. Run `ls packages/training/output/` to confirm the current layout before assuming a path.
 - Baseline-eval JSON reports: repo-root `output/` (e.g. `output/pii-300k-eval-en-300.json`, written in Phase 0/2 below) — gitignored and **distinct from `packages/training/output/`** above. Root `output/` holds public-baseline eval results; `packages/training/output/` holds trained model checkpoints/scores. Same name, different directory — do not conflate them.
 - Experiment log: `packages/training/experiments/log.jsonl`
 - Baseline evaluator: `packages/sdk/scripts/eval_pii_masking_300k.py`
@@ -133,12 +133,17 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 ### Phase 2: Experiment execution
 
-1. **Backup current model** before overwriting:
+1. **Backup current model** before overwriting. Set `MODEL_LANG` to the language under test:
    ```bash
    cd packages/training
    EXPERIMENT_ID=$(date +%Y%m%d_%H%M%S)_$(echo "$HYPOTHESIS" | head -c 20 | tr ' ' '_')
-   if [ -d output/en-transformer/model-best ]; then
-     tar czf /tmp/model-best-backup-${EXPERIMENT_ID}.tar.gz output/en-transformer/model-best/
+   case "$MODEL_LANG" in
+     en) model_dir=output/en/model-best ;;
+     ja) model_dir=output/model-best ;;
+     *) echo "Set MODEL_LANG to en or ja" >&2; exit 1 ;;
+   esac
+   if [ -d "$model_dir" ]; then
+     tar czf "/tmp/model-best-backup-${EXPERIMENT_ID}.tar.gz" "$model_dir"
    fi
    ```
 

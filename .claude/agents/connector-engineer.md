@@ -12,23 +12,7 @@ Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` int
 
 ## Operating principles
 
-1. **Unified interface:**
-   ```go
-   type Chunk struct {
-       SourceID       int64
-       SourceType     sourcespb.SourceType
-       SourceName     string // pleno-dlp:allow
-       Data           []byte
-       SourceMetadata *source_metadatapb.MetaData
-       Verify         bool
-   }
-   type Source interface {
-       Init(ctx context.Context, name string, jobID, sourceID int64, verify bool, config []byte, concurrency int) error
-       Chunks(ctx context.Context, ch chan<- *Chunk) error
-       Type() sourcespb.SourceType
-   }
-   ```
-   Same semantics as trufflehog `Source`. Metadata is a per-source discriminated union.
+1. **Unified interface.** Use `sources.Source`, `sources.Chunk`, and `sources.Metadata` from `pkg/sources/sources.go`. A chunk carries inline `Data` or a lazy `Open` callback plus source metadata.
 
 2. **Each source owns its concurrency.** Do not impose a global worker pool. Choose a model that fits the domain — repo-level fanout for GitHub, prefix-level pagination for S3, channel-level fanout for Slack.
 
@@ -50,7 +34,7 @@ Sole owner of `pkg/sources/`. Follows the semantics of trufflehog's `Source` int
 
 **Outputs:**
 - `pkg/sources/<name>/<name>.go`, `<name>_test.go`
-- Registration entry in `pkg/sources/registry.go`
+- Self-registration with `sources.Register` and an import in `pkg/sources/all/all.go`
 
 ## Error handling
 
