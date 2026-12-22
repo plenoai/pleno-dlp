@@ -30,17 +30,11 @@ MAX_WORKERS ?= 5
 GPU_ID ?= 0
 DOTENVX = dotenvx run -f ../../.env --
 
-# RunPod (`make runpod-train-en` / `make runpod-train-ja`) is the default
-# training host; the Mac Studio may also be used (owner, 2026-12-12). The four
-# in-process spaCy train targets below (train, train-cnn, train-en,
-# train-en-cnn) run on this machine, so they first warn about memory.
-LOCAL_TRAIN_WARNING = @echo "warning: training on this machine; spaCy training ran out of memory with 8 GB (docs/runpod-training.md). Use 16 GB or more, or \`make runpod-train-*\`." >&2
-
-# Set DRY_RUN=1 to have the runpod-train-* targets print their execution
-# plan (pod spec, upload paths, remote commands) and exit without calling
-# the RunPod API or spending money.
-DRY_RUN ?=
-RUNPOD_DRY_RUN_FLAG = $(if $(DRY_RUN),--dry-run,)
+# RunPod (docs/runpod-training.md) is the default training host; the Mac
+# Studio may also be used (owner, 2026-12-12). The four in-process spaCy train
+# targets below (train, train-cnn, train-en, train-en-cnn) run on this machine,
+# so they first warn about memory.
+LOCAL_TRAIN_WARNING = @echo "warning: training on this machine; spaCy training ran out of memory with 8 GB (docs/runpod-training.md). Use 16 GB or more, or a RunPod pod." >&2
 
 # Path (or spaCy package name) used by the en benchmark evaluate targets.
 # Default mirrors the ja side which uses $(OUTPUT_DIR)/model-best — i.e. the
@@ -210,23 +204,12 @@ train-en-cnn:
 		--paths.train $(DATA_PROCESSED)/en/train.spacy \
 		--paths.dev $(DATA_PROCESSED)/en/dev.spacy
 
-runpod-train-ja:
-	uv run --extra training python scripts/runpod_train.py \
-		--language ja \
-		--train-config configs/train_cnn.cfg \
-		--data-dir $(DATA_PROCESSED)/ja \
-		--remote-output-dir $(OUTPUT_DIR) \
-		--local-output-dir $(OUTPUT_DIR)/model-best \
-		$(RUNPOD_DRY_RUN_FLAG)
-
-runpod-train-en:
-	uv run --extra training python scripts/runpod_train.py \
-		--language en \
-		--train-config configs/train_cnn_en.cfg \
-		--data-dir $(DATA_PROCESSED)/en \
-		--remote-output-dir $(OUTPUT_DIR)/en \
-		--local-output-dir $(OUTPUT_DIR)/en/model-best \
-		$(RUNPOD_DRY_RUN_FLAG)
+# Retired: the orchestrator behind these targets used the RunPod REST API v1,
+# which RunPod has shut down. They fail without any network call so that old
+# instructions do not look like a training run (DRY_RUN=1 included).
+runpod-train-ja runpod-train-en:
+	@echo "error: make $@ is retired: the RunPod REST API v1 is no longer available. Follow docs/runpod-training.md." >&2
+	@exit 1
 
 evaluate-en:
 	uv run python -m pleno_ner_training.evaluate \

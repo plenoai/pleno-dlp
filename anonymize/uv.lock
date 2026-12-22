@@ -2919,7 +2919,6 @@ hf = [
 training = [
     { name = "openai" },
     { name = "pyyaml" },
-    { name = "requests" },
     { name = "spacy-transformers" },
 ]
 
@@ -2946,7 +2945,6 @@ requires-dist = [
     { name = "presidio-analyzer", marker = "extra == 'bench'", specifier = ">=2.2.364" },
     { name = "presidio-anonymizer", marker = "extra == 'bench'", specifier = ">=2.2.363" },
     { name = "pyyaml", marker = "extra == 'training'", specifier = ">=6.0.3" },
-    { name = "requests", marker = "extra == 'training'", specifier = ">=2.34.2" },
     { name = "scipy", marker = "extra == 'bench'", specifier = ">=1.18.1" },
     { name = "sentencepiece", marker = "extra == 'hf'", specifier = ">=0.2.2" },
     { name = "seqeval", marker = "extra == 'hf'", specifier = ">=1.2" },

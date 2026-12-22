@@ -144,12 +144,7 @@ Log the hypothesis to the experiment log, then proceed immediately. Do NOT ask f
 
 2. **Implement** the specific change (recognizer, prompts, augmented data, config).
 
-3. **Train** the language being improved, on RunPod by default; the Mac Studio may also be used (owner, 2026-12-12; see `AGENTS.md`) with `make train-en-cnn` / `make train-cnn`. For RunPod, use `make runpod-train-en` / `make runpod-train-ja` — it wraps `scripts/runpod_train.py`, which does create-pod → upload → train (CNN config, ~5–10 min) → collect `model-best` → delete-pod as one command, deleting the pod even on failure:
-   ```bash
-   cd packages/training
-   RUNPOD_API_KEY=... make runpod-train-en   # or runpod-train-ja
-   ```
-   To see the pod spec / upload list / train command without spending anything, run `make runpod-train-en DRY_RUN=1` first. See `packages/training/docs/runpod-training.md` for details.
+3. **Train** the language being improved, on RunPod by default; the Mac Studio may also be used (owner, 2026-12-12; see `AGENTS.md`) with `make train-en-cnn` / `make train-cnn`. For RunPod, follow `packages/training/docs/runpod-training.md`: create a pod with the RunPod MCP, upload only `train.spacy`, `dev.spacy` and the train config (never `test.spacy` or other evaluation data), train, collect `model-best`, then delete the pod you created by its ID, also on failure. `make runpod-train-*` is retired because the RunPod REST API v1 is no longer available.
 
 4. **Evaluate against the baseline** (the only metric that gates Phase 3):
    ```bash
