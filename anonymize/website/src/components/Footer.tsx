@@ -24,7 +24,7 @@ export default function Footer() {
               <GithubIcon className="h-5 w-5 text-[#666] dark:text-[#8f8f8f] hover:text-[#171717] dark:hover:text-[#ededed]" />
             </a>
           </div>
-          <div className="flex items-center gap-6 text-sm text-[#666] dark:text-[#8f8f8f]">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-[#666] dark:text-[#8f8f8f]">
             <Link
               to="/docs"
               className="hover:text-[#171717] dark:hover:text-[#ededed] transition-colors"

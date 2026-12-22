@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/* Match the token overrides below: the OS setting applies unless `.light` opts out. */
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not(.light, .light *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -19,6 +29,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: #ffffff;
   --foreground: #111111;
@@ -32,6 +43,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0a0a0a;
   --foreground: #e5e5e5;
   --primary: #ffffff;
@@ -65,6 +77,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
+    color-scheme: dark;
     --background: #0a0a0a;
     --foreground: #e5e5e5;
     --primary: #ffffff;

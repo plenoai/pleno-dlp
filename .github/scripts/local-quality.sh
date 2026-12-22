@@ -16,6 +16,16 @@ export RUNNER_TEMP
 trap 'rm -rf "$RUNNER_TEMP"' EXIT
 unset RACE_BASE
 
+# anonymize website (first because it takes seconds). The website CI job is not
+# a required check, so a broken lockfile or build must fail here.
+(
+  cd anonymize/website
+  pnpm=$(node -p 'require("./package.json").packageManager')
+  npx --yes "$pnpm" install --frozen-lockfile
+  npx --yes "$pnpm" build
+  npx --yes "$pnpm" test
+)
+
 # test
 bash tests/ci/full-race.sh
 go test ./pkg/connectors -run '^TestSourceFixtureDetectorKeywordMatrix$' -race -count=1
