@@ -308,6 +308,10 @@ func locationOf(f Finding) (string, int) {
 		return md.Git.Repository + "@" + md.Git.Commit + ":" + md.Git.File, md.Git.Line
 	case md.GitHub != nil:
 		return md.GitHub.Repository + "@" + md.GitHub.Commit + ":" + md.GitHub.File, md.GitHub.Line
+	case md.DockerImage != nil:
+		// The layer digest is the location: line is left out because the
+		// layer-paths listing repeats one credential on many lines.
+		return "docker:" + md.DockerImage.Layer + ":" + dockerConfigImage(md.DockerImage) + md.DockerImage.File, 0
 	case md.S3 != nil:
 		return "s3://" + md.S3.Bucket + "/" + md.S3.Key, 0
 	case md.GCS != nil:
@@ -335,4 +339,12 @@ func locationOf(f Finding) (string, int) {
 	default:
 		return f.Chunk.SourceType.String(), 0
 	}
+}
+
+// dockerConfigImage separates image configs, whose Layer is always "config".
+func dockerConfigImage(d *sources.DockerImageMeta) string {
+	if d.Layer == "config" {
+		return d.Digest
+	}
+	return ""
 }

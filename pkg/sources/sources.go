@@ -370,7 +370,10 @@ func (m OffsetMap) at(offset int) int {
 // output formatters can render where the secret was found without
 // re-fetching the image.
 type DockerImageMeta struct {
-	Image  string // full image reference (e.g., "docker.io/library/alpine:3.20")
+	Image string // full image reference (e.g., "docker.io/library/alpine:3.20")
+	// Images lists every scanned reference that contains Layer, Image first.
+	// The layer is scanned once, so a finding applies to all of them.
+	Images []string
 	Digest string // image manifest digest (sha256:...)
 	Layer  string // layer digest (sha256:...) or "config" for the image config blob
 	File   string // path within the layer (empty for the config blob)
