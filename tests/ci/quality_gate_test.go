@@ -12,14 +12,15 @@ import (
 
 const gateSHA = "0123456789012345678901234567890123456789"
 
-// fakeGH puts a gh stub on PATH that prints out and exits with code.
+// fakeGH puts a gh stub on PATH that prints out and exits with code. The
+// stub rejects a query that does not name the check the Treewitness App posts.
 func fakeGH(t *testing.T, out, code string) []string {
 	t.Helper()
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "out"), []byte(out), 0600); err != nil {
 		t.Fatal(err)
 	}
-	stub := "#!/bin/sh\ncat '" + filepath.Join(bin, "out") + "'\nexit " + code + "\n"
+	stub := "#!/bin/sh\ncase \"$*\" in *'check_name=Treewitness%20%2F%20local-quality&'*) ;; *) exit 1 ;; esac\ncat '" + filepath.Join(bin, "out") + "'\nexit " + code + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(stub), 0755); err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +29,7 @@ func fakeGH(t *testing.T, out, code string) []string {
 }
 
 func TestTreewitnessStatusPassesOnlyOnOfficialSuccess(t *testing.T) {
-	run := `{"id":1,"name":"Treewitness","app":{"id":6070083},"head_sha":"` + gateSHA + `","status":"completed","conclusion":"success"}`
+	run := `{"id":1,"name":"Treewitness / local-quality","app":{"id":6070083},"head_sha":"` + gateSHA + `","status":"completed","conclusion":"success"}`
 	newer := strings.Replace(run, `"id":1,`, `"id":2,`, 1)
 	for name, tc := range map[string]struct {
 		runs, code string
@@ -40,6 +41,7 @@ func TestTreewitnessStatusPassesOnlyOnOfficialSuccess(t *testing.T) {
 		"pending":       {strings.Replace(run, `"completed","conclusion":"success"`, `"queued","conclusion":null`, 1), "0", false},
 		"missing":       {"", "0", false},
 		"wrong app":     {strings.Replace(run, "6070083", "15368", 1), "0", false},
+		"wrong name":    {strings.Replace(run, "Treewitness / local-quality", "Treewitness", 1), "0", false},
 		"wrong commit":  {strings.Replace(run, gateSHA, strings.Repeat("a", 40), 1), "0", false},
 		"api error":     {run, "1", false},
 	} {
