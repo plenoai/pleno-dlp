@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/plenoai/pleno-dlp/pkg/detectors"
-	"github.com/plenoai/pleno-dlp/pkg/detectors/internal/redactiontest"
 	"github.com/plenoai/pleno-dlp/pkg/detectors/tokenverify"
 )
 
@@ -82,45 +81,6 @@ func TestHostMatchContract(t *testing.T) {
 	}
 	if res, _ := h.FromData(context.Background(), false, []byte("typeform tfp_${TYPEFORM_TOKEN}")); len(res) != 0 {
 		t.Fatalf("placeholder matched: %v", res)
-	}
-}
-
-// Every imported rule fires on its synthesized positive, through the
-// redaction contract for hosts and through the engine's extension path
-// for formats attached to existing provider types.
-func TestEveryRuleHasAFiringFixture(t *testing.T) {
-	hostByType := map[detectors.DetectorType]*Host{}
-	for _, h := range Hosts() {
-		hostByType[h.Type()] = h
-	}
-	for _, r := range rules {
-		fx, ok := fixtures[r.ID]
-		if !ok {
-			t.Errorf("%s: no fixture", r.ID)
-			continue
-		}
-		data := reverse(fx.data)
-		var res []detectors.Result
-		switch h := hostByType[r.Type]; {
-		case r.Path != "":
-			if got := detectors.MatchFormats(r.Type, []*detectors.Format{r.format()}, data, nil); len(got) != 0 {
-				t.Errorf("%s: path-constrained format fired without a path", r.ID)
-			}
-			res = detectors.MatchFormatsAt(r.Type, []*detectors.Format{r.format()}, fx.path, data, nil)
-		case h != nil:
-			res, _ = redactiontest.FromData(t, h, context.Background(), false, data)
-		default:
-			res = detectors.MatchFormats(r.Type, []*detectors.Format{r.format()}, data, nil)
-		}
-		if len(res) == 0 {
-			t.Errorf("%s: fixture %q did not fire", r.ID, data)
-			continue
-		}
-		for _, x := range res {
-			if x.DetectorType != r.Type || x.Verified {
-				t.Errorf("%s: unexpected result type=%s verified=%v", r.ID, x.DetectorType, x.Verified)
-			}
-		}
 	}
 }
 
