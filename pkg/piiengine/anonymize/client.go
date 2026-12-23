@@ -7,7 +7,16 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 )
+
+// errorBodyScanLimit bounds how much of a failed response is read to
+// classify it.
+const errorBodyScanLimit = 8192
+
+// alreadyBorrowedMarker is the message of the error a legacy Japanese
+// pipeline raises when two threads enter its tokenizer at once.
+const alreadyBorrowedMarker = "Already borrowed"
 
 // analyzeOnce posts text to {baseURL}/api/analyze and decodes findings.
 //
@@ -48,11 +57,16 @@ func analyzeOnce(ctx context.Context, hc *http.Client, baseURL, text, language s
 	defer resp.Body.Close()
 
 	if resp.StatusCode/100 != 2 {
-		// Truncate the body to keep log lines bounded; 512 bytes is
-		// enough to surface a Python traceback summary without
-		// flooding the log on a misbehaving engine.
-		preview, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return nil, fmt.Errorf("%w: status=%d body=%q", ErrEngineFailed, resp.StatusCode, string(preview))
+		// The response body is never copied into the error. A legacy
+		// engine can echo the request text there (validation errors
+		// do), and this error reaches the scan log. Only the status,
+		// the body size and a fixed failure class are reported.
+		preview, _ := io.ReadAll(io.LimitReader(resp.Body, errorBodyScanLimit))
+		detail := "status=" + strconv.Itoa(resp.StatusCode) + " body_bytes=" + strconv.Itoa(len(preview))
+		if bytes.Contains(preview, []byte(alreadyBorrowedMarker)) {
+			return nil, fmt.Errorf("%w: %w: %s", ErrEngineFailed, ErrEngineConcurrency, detail)
+		}
+		return nil, fmt.Errorf("%w: %s", ErrEngineFailed, detail)
 	}
 
 	var findings []Finding

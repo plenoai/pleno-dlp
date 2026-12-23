@@ -166,8 +166,14 @@ func TestAnalyze_EngineFailure(t *testing.T) {
 	if !errors.Is(err, ErrEngineFailed) {
 		t.Fatalf("expected ErrEngineFailed, got %v", err)
 	}
-	if !strings.Contains(err.Error(), "boom") {
-		t.Errorf("error should preview body, got %v", err)
+	if strings.Contains(err.Error(), "boom") {
+		t.Errorf("error must not copy the response body, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "status=500") {
+		t.Errorf("error should name the status, got %v", err)
+	}
+	if errors.Is(err, ErrEngineConcurrency) {
+		t.Errorf("unrelated failure classified as ErrEngineConcurrency: %v", err)
 	}
 }
 
