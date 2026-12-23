@@ -665,6 +665,11 @@ async def scalar_docs():
 
 SUPPORTED_LANGUAGES = {"ja", "en"}
 
+# Upper bound for one image, fetched or inline. The production VM has 2 GB.
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+# The same bound as base64 text, plus room for a `data:<mime>;base64,` prefix.
+MAX_IMAGE_FIELD_LENGTH = (MAX_IMAGE_BYTES + 2) // 3 * 4 + 128
+
 
 class AnalyzeRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=100_000)
@@ -687,7 +692,8 @@ class ErrorResponse(BaseModel):
 
 class RedactRequest(BaseModel):
     text: str | None = Field(default=None, max_length=100_000)
-    image: str | None = None  # base64 encoded image or data URL
+    # base64 encoded image or data URL
+    image: str | None = Field(default=None, max_length=MAX_IMAGE_FIELD_LENGTH)
     language: str = Field(default="ja", pattern=r"^(ja|en)$")
     entities: list[str] | None = None
     operators: dict[str, dict[str, Any]] | None = None
@@ -1008,7 +1014,10 @@ def _safe_response_headers(headers) -> dict:
 def _is_disallowed_ip(ip: ipaddress._BaseAddress) -> bool:
     """Reject any address that could reach internal/cloud-metadata infrastructure."""
     return (
-        ip.is_private
+        # Also covers ranges that no flag below reports, such as the RFC 6598 shared
+        # address space (100.64.0.0/10). Multicast can be "global", so the flags stay.
+        not ip.is_global
+        or ip.is_private
         or ip.is_loopback
         or ip.is_link_local
         or ip.is_multicast
@@ -1023,13 +1032,13 @@ def _is_disallowed_ip(ip: ipaddress._BaseAddress) -> bool:
     )
 
 
-def _assert_fetchable_url(image_url: str) -> None:
+def _assert_fetchable_url(image_url: str) -> list[str]:
     """SSRF guard: only allow http(s) URLs whose every resolved IP is public.
 
-    Raises HTTPException(400) on any violation. Validating *all* getaddrinfo
-    results blocks direct internal targets (localhost, RFC1918, 169.254.169.254,
-    etc.). httpx clients here use the default follow_redirects=False, so a
-    validated host cannot be bounced to an internal one via a 3xx redirect.
+    Returns the validated addresses in resolver order; the caller must connect to
+    one of them instead of resolving the host again. Raises HTTPException(400) on
+    any violation. Validating *all* getaddrinfo results blocks direct internal
+    targets (localhost, RFC1918, 169.254.169.254, etc.).
     """
     parts = urlsplit(image_url)
     if parts.scheme not in ("http", "https"):
@@ -1046,7 +1055,7 @@ def _assert_fetchable_url(image_url: str) -> None:
             status_code=400, detail="Image URL host could not be resolved"
         )
 
-    addrs = {info[4][0] for info in infos}
+    addrs = list(dict.fromkeys(info[4][0] for info in infos))
     if not addrs:
         raise HTTPException(
             status_code=400, detail="Image URL host could not be resolved"
@@ -1064,19 +1073,106 @@ def _assert_fetchable_url(image_url: str) -> None:
                 status_code=400, detail="Image URL resolves to a disallowed address"
             )
 
+    return addrs
 
-async def redact_image(image_url: str, http_client: httpx.AsyncClient) -> str:
+
+class _PinnedImageTransport(httpx.AsyncBaseTransport):
+    """Connects only to the addresses that `_assert_fetchable_url` validated.
+
+    Handing the hostname to httpx would resolve it a second time, and a
+    short-TTL record can answer with an internal address then (DNS rebinding).
+    The URL host is therefore replaced by a validated IP. The Host header still
+    carries the original name, and `sni_hostname` keeps TLS SNI and certificate
+    verification bound to it.
+    """
+
+    def __init__(self) -> None:
+        self._inner = httpx.AsyncHTTPTransport(trust_env=False)
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        # getaddrinfo blocks, so keep it off the event loop.
+        addrs = await asyncio.to_thread(_assert_fetchable_url, str(request.url))
+        extensions = {
+            **request.extensions,
+            "sni_hostname": request.url.raw_host.decode("ascii"),
+        }
+        for i, addr in enumerate(addrs):
+            pinned = httpx.Request(
+                method=request.method,
+                url=request.url.copy_with(host=addr),
+                headers=request.headers,
+                stream=request.stream,
+                extensions=extensions,
+            )
+            try:
+                return await self._inner.handle_async_request(pinned)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                # e.g. an AAAA record on a host without IPv6: try the next one.
+                if i == len(addrs) - 1:
+                    raise
+        raise httpx.ConnectError("no validated address", request=request)
+
+    async def aclose(self) -> None:
+        await self._inner.aclose()
+
+
+def _image_too_large() -> HTTPException:
+    return HTTPException(
+        status_code=413, detail=f"Image exceeds {MAX_IMAGE_BYTES} bytes"
+    )
+
+
+async def _fetch_image(image_url: str) -> tuple[bytes, str]:
+    """Download a remote image through the SSRF guard, up to MAX_IMAGE_BYTES."""
+    # trust_env=False: an environment proxy would resolve the host by itself and
+    # bypass the pinned address.
+    async with httpx.AsyncClient(
+        transport=_PinnedImageTransport(),
+        timeout=120.0,
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        try:
+            # The raw body is read, so ask for one without content coding.
+            # Decoding would let a small compressed body expand past the limit.
+            request = client.build_request(
+                "GET", image_url, headers={"accept-encoding": "identity"}
+            )
+        except httpx.InvalidURL:
+            raise HTTPException(status_code=400, detail="Invalid image URL")
+
+        response = await client.send(request, stream=True)
+        try:
+            response.raise_for_status()
+            if response.headers.get("content-encoding", "identity") != "identity":
+                raise HTTPException(
+                    status_code=400, detail="Unsupported image content encoding"
+                )
+            content_length = response.headers.get("content-length", "")
+            if content_length.isdecimal() and int(content_length) > MAX_IMAGE_BYTES:
+                raise _image_too_large()
+
+            data = bytearray()
+            async for chunk in response.aiter_raw():
+                if len(data) + len(chunk) > MAX_IMAGE_BYTES:
+                    raise _image_too_large()
+                data += chunk
+        finally:
+            await response.aclose()
+
+    content_type = response.headers.get("content-type", "image/png")
+    return bytes(data), content_type.split(";")[0]
+
+
+async def redact_image(image_url: str) -> str:
     if image_url.startswith("data:"):
+        if len(image_url) > MAX_IMAGE_FIELD_LENGTH:
+            raise _image_too_large()
         header, data = image_url.split(",", 1)
         image_bytes = base64.b64decode(data)
         mime_type = header.split(";")[0].split(":")[1] if ":" in header else "image/png"
     else:
-        _assert_fetchable_url(image_url)
-        response = await http_client.get(image_url)
-        response.raise_for_status()
-        image_bytes = response.content
-        content_type = response.headers.get("content-type", "image/png")
-        mime_type = content_type.split(";")[0]
+        image_bytes, mime_type = await _fetch_image(image_url)
 
     from PIL import Image
 
@@ -1101,9 +1197,7 @@ async def redact_image(image_url: str, http_client: httpx.AsyncClient) -> str:
     return f"data:{mime_type};base64,{encoded}"
 
 
-async def redact_openai_request(
-    body: dict, http_client: httpx.AsyncClient
-) -> tuple[dict, dict[str, str]]:
+async def redact_openai_request(body: dict) -> tuple[dict, dict[str, str]]:
     combined_mapping = {}
 
     if "messages" not in body:
@@ -1142,7 +1236,7 @@ async def redact_openai_request(
                     )
                     if url:
                         try:
-                            redacted_url = await redact_image(url, http_client)
+                            redacted_url = await redact_image(url)
                             redacted_part = part.copy()
                             redacted_part["image_url"] = {"url": redacted_url}
                             if (
@@ -1153,6 +1247,8 @@ async def redact_openai_request(
                                     "detail"
                                 ]
                             redacted_parts.append(redacted_part)
+                        except HTTPException:
+                            raise
                         except Exception as e:  # noqa: BLE001 - re-raised as HTTPException
                             logger.error(
                                 json.dumps(
@@ -1209,9 +1305,7 @@ def deanonymize_openai_response(body: dict, mapping: dict[str, str]) -> dict:
 # --- Anthropic Messages API ---
 
 
-async def redact_anthropic_request(
-    body: dict, http_client: httpx.AsyncClient
-) -> tuple[dict, dict[str, str]]:
+async def redact_anthropic_request(body: dict) -> tuple[dict, dict[str, str]]:
     """Redact PII from Anthropic Messages API request."""
     combined_mapping = {}
 
@@ -1250,7 +1344,7 @@ async def redact_anthropic_request(
                         if data:
                             try:
                                 data_url = f"data:{media_type};base64,{data}"
-                                redacted_url = await redact_image(data_url, http_client)
+                                redacted_url = await redact_image(data_url)
                                 _, redacted_data = redacted_url.split(",", 1)
                                 redacted_part = part.copy()
                                 redacted_part["source"] = {
@@ -1259,6 +1353,8 @@ async def redact_anthropic_request(
                                     "data": redacted_data,
                                 }
                                 redacted_parts.append(redacted_part)
+                            except HTTPException:
+                                raise
                             except Exception as e:  # noqa: BLE001 - re-raised as HTTPException
                                 logger.error(
                                     json.dumps(
@@ -1345,9 +1441,7 @@ def deanonymize_anthropic_response(body: dict, mapping: dict[str, str]) -> dict:
 # --- OpenAI Responses API ---
 
 
-async def redact_responses_api_request(
-    body: dict, http_client: httpx.AsyncClient
-) -> tuple[dict, dict[str, str]]:
+async def redact_responses_api_request(body: dict) -> tuple[dict, dict[str, str]]:
     """Redact PII from OpenAI Responses API request."""
     combined_mapping = {}
 
@@ -1395,12 +1489,12 @@ async def redact_responses_api_request(
                             image_url = part.get("image_url", "")
                             if image_url:
                                 try:
-                                    redacted_url = await redact_image(
-                                        image_url, http_client
-                                    )
+                                    redacted_url = await redact_image(image_url)
                                     redacted_part = part.copy()
                                     redacted_part["image_url"] = redacted_url
                                     redacted_parts.append(redacted_part)
+                                except HTTPException:
+                                    raise
                                 except Exception as e:  # noqa: BLE001 - re-raised as HTTPException
                                     logger.error(
                                         json.dumps(
@@ -1479,9 +1573,7 @@ def deanonymize_responses_api_response(body: dict, mapping: dict[str, str]) -> d
 # --- Gemini API ---
 
 
-async def redact_gemini_request(
-    body: dict, http_client: httpx.AsyncClient
-) -> tuple[dict, dict[str, str]]:
+async def redact_gemini_request(body: dict) -> tuple[dict, dict[str, str]]:
     """Redact PII from Gemini API request."""
     combined_mapping = {}
 
@@ -1516,7 +1608,7 @@ async def redact_gemini_request(
                         if data and mime_type.startswith("image/"):
                             try:
                                 data_url = f"data:{mime_type};base64,{data}"
-                                redacted_url = await redact_image(data_url, http_client)
+                                redacted_url = await redact_image(data_url)
                                 _, redacted_data = redacted_url.split(",", 1)
                                 redacted_part = part.copy()
                                 redacted_part["inline_data"] = {
@@ -1524,6 +1616,8 @@ async def redact_gemini_request(
                                     "data": redacted_data,
                                 }
                                 redacted_parts.append(redacted_part)
+                            except HTTPException:
+                                raise
                             except Exception as e:  # noqa: BLE001 - re-raised as HTTPException
                                 logger.error(
                                     json.dumps(
@@ -1655,15 +1749,13 @@ async def openai_proxy(request: Request, path: str):
                 body_json = json.loads(body)
                 # Chat Completions API (messages key)
                 if "messages" in body_json:
-                    redacted_body, mapping = await redact_openai_request(
-                        body_json, client
-                    )
+                    redacted_body, mapping = await redact_openai_request(body_json)
                     body = json.dumps(redacted_body).encode("utf-8")
                 # Responses API (input key)
                 elif "input" in body_json:
                     is_responses_api = True
                     redacted_body, mapping = await redact_responses_api_request(
-                        body_json, client
+                        body_json
                     )
                     body = json.dumps(redacted_body).encode("utf-8")
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -1737,9 +1829,7 @@ async def anthropic_proxy(request: Request, path: str):
             try:
                 body_json = json.loads(body)
                 if "messages" in body_json:
-                    redacted_body, mapping = await redact_anthropic_request(
-                        body_json, client
-                    )
+                    redacted_body, mapping = await redact_anthropic_request(body_json)
                     body = json.dumps(redacted_body).encode("utf-8")
             except (json.JSONDecodeError, UnicodeDecodeError):
                 pass
@@ -1804,9 +1894,7 @@ async def gemini_proxy(request: Request, path: str):
             try:
                 body_json = json.loads(body)
                 if "contents" in body_json:
-                    redacted_body, mapping = await redact_gemini_request(
-                        body_json, client
-                    )
+                    redacted_body, mapping = await redact_gemini_request(body_json)
                     body = json.dumps(redacted_body).encode("utf-8")
             except (json.JSONDecodeError, UnicodeDecodeError):
                 pass

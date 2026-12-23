@@ -33,6 +33,11 @@ def _patch_resolve(monkeypatch, ip: str) -> None:
         "::1",  # IPv6 loopback
         "::ffff:127.0.0.1",  # IPv4-mapped IPv6 loopback
         "0.0.0.0",  # unspecified
+        "100.64.0.1",  # RFC 6598 shared address space (CGNAT)
+        "100.100.100.200",  # cloud metadata inside 100.64.0.0/10
+        "::ffff:100.64.0.1",  # IPv4-mapped IPv6 shared address space
+        "224.0.1.1",  # multicast that Python reports as global
+        "fdaa::3",  # Fly.io 6PN (unique local)
     ],
 )
 def test_rejects_private_and_internal_targets(monkeypatch, ip) -> None:
@@ -52,7 +57,8 @@ def test_rejects_non_http_schemes(monkeypatch, url) -> None:
 
 def test_allows_public_address(monkeypatch) -> None:
     _patch_resolve(monkeypatch, "1.1.1.1")  # public, globally routable
-    app_module._assert_fetchable_url("https://images.example.com/cat.png")
+    addrs = app_module._assert_fetchable_url("https://images.example.com/cat.png")
+    assert addrs == ["1.1.1.1"]
 
 
 def test_rejects_unresolvable_host(monkeypatch) -> None:

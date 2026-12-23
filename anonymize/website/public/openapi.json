@@ -843,7 +843,8 @@
           "image": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 13981144
               },
               {
                 "type": "null"
