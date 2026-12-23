@@ -29,7 +29,7 @@ permissions:
 jobs:
   build:
     # Build-only check (dispatch or tag push): no id-token, no upload.
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     permissions:
       contents: read
     steps:
@@ -58,7 +58,8 @@ jobs:
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/anonymize-sdk/v')
     needs: build
-    runs-on: ubuntu-latest
+    # x86-64: pypa/gh-action-pypi-publish runs an amd64-only container.
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     permissions:
       # Required for PyPI trusted publishing (OIDC). Only this job has it.
       id-token: write

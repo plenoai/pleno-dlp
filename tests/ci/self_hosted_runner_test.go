@@ -15,6 +15,10 @@ import (
 const smallRunnerLabel = "blacksmith-2vcpu-ubuntu-2404-arm"
 const largeRunnerLabel = "blacksmith-4vcpu-ubuntu-2404-arm"
 
+// amd64RunnerLabel is only for the anonymize PyPI publish jobs:
+// pypa/gh-action-pypi-publish runs an amd64-only container.
+const amd64RunnerLabel = "blacksmith-2vcpu-ubuntu-2404"
+
 var (
 	runnerLine = regexp.MustCompile(`^(\s*)runs-on:\s*(.*)$`)
 	jobLine    = regexp.MustCompile(`^  ([a-zA-Z0-9_-]+):\s*$`)
@@ -59,7 +63,7 @@ func TestWorkflowsUsePinnedRunnerPolicy(t *testing.T) {
 				continue
 			}
 			found = true
-			if !strings.HasPrefix(value, "blacksmith-") && hostedOS.MatchString(value) && !(name == "release.yml" && githubHostedRunners[job] == value) && !isAnonymizeWorkflow(name) {
+			if !strings.HasPrefix(value, "blacksmith-") && hostedOS.MatchString(value) && !(name == "release.yml" && githubHostedRunners[job] == value) {
 				t.Errorf("%s:%d: runs-on must not select a GitHub-hosted runner: %q", name, i+1, value)
 			}
 			if !runnerMatchesPolicy(name, job, value) {
@@ -81,19 +85,9 @@ var githubHostedRunners = map[string]string{
 	"bindings-smoke-windows-arm64": "windows-11-arm",
 }
 
-// anonymizeRunnerLabel is the runner for the anonymize/ Python workspace
-// workflows imported from plenoai/pleno-anonymize. They keep the GitHub-hosted
-// runner they ran on before the import; anonymize/packages/sdk/tests/
-// test_ci_security.py enforces the same label from the Python side.
-const anonymizeRunnerLabel = "ubuntu-latest"
-
-func isAnonymizeWorkflow(name string) bool {
-	return strings.HasPrefix(name, "anonymize-")
-}
-
 func expectedRunnerLabels(workflow, job string) string {
-	if isAnonymizeWorkflow(workflow) {
-		return anonymizeRunnerLabel
+	if strings.HasPrefix(workflow, "anonymize-release-") && job == "publish" {
+		return amd64RunnerLabel
 	}
 	if workflow == "release.yml" {
 		if label, ok := githubHostedRunners[job]; ok {
@@ -115,6 +109,17 @@ func TestRunnerPolicyRejectsUnvalidatedMatrixExpressions(t *testing.T) {
 		if runnerMatchesPolicy("release.yml", "native", value) {
 			t.Errorf("matrix expression %q bypasses the pinned runner policy", value)
 		}
+	}
+}
+
+func TestRunnerPolicyRejectsHostedAndPersistentRunnersForAnonymize(t *testing.T) {
+	for _, value := range []string{"ubuntu-latest", "self-hosted", "[self-hosted, linux]", "hikae-flash", amd64RunnerLabel} {
+		if runnerMatchesPolicy("anonymize-ci.yml", "test", value) {
+			t.Errorf("anonymize-ci.yml accepts runner %q", value)
+		}
+	}
+	if !runnerMatchesPolicy("anonymize-ci.yml", "test", smallRunnerLabel) {
+		t.Errorf("anonymize-ci.yml rejects %q", smallRunnerLabel)
 	}
 }
 

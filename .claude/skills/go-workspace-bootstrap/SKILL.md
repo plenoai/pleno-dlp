@@ -88,7 +88,8 @@ and 2026-12-22); test locally with `scripts/race-affected.sh`.
 - plenoai uses Blacksmith runners (owner, 2026-11-22). Use the labels that
   `tests/ci/self_hosted_runner_test.go` pins: `blacksmith-2vcpu-ubuntu-2404-arm`
   by default and `blacksmith-4vcpu-ubuntu-2404-arm` for `quality-gate.yml` and
-  the `native` release job. The test also lists the current GitHub-hosted
+  the `native` release job. The anonymize PyPI publish jobs use the x86-64
+  `blacksmith-2vcpu-ubuntu-2404`. The test also lists the current GitHub-hosted
   exceptions.
 - Pin every action to a full commit SHA (Dependabot keeps them current).
 - Keep `permissions: contents: read` minimal; widen per job only when required.

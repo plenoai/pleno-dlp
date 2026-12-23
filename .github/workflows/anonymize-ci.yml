@@ -25,15 +25,16 @@ permissions:
 # `cache-suffix` per job namespaces the key so exactly one writer exists per
 # key, while still restoring per-job caches across runs.
 #
-# Runners: this repository is public, so every job runs on a GitHub-hosted
-# runner. Persistent self-managed runners in a public repo let any pull request
-# execute arbitrary code on infrastructure that survives between runs (reported
-# by sisakulint's runner rule). Keep the labels GitHub-hosted when adding jobs.
+# Runners: plenoai runs on Blacksmith, whose runners are discarded after each
+# job. This repository is public, so never use persistent self-managed runners:
+# any pull request could execute arbitrary code on infrastructure that survives
+# between runs. Allowed labels are pinned in packages/sdk/tests/test_ci_security.py
+# and tests/ci/self_hosted_runner_test.go.
 
 jobs:
   check:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize
@@ -73,7 +74,7 @@ jobs:
 
   test:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize
@@ -116,7 +117,7 @@ jobs:
 
   sdk:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize
@@ -144,7 +145,7 @@ jobs:
 
   extras:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize
@@ -172,7 +173,7 @@ jobs:
 
   training:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize
@@ -200,7 +201,7 @@ jobs:
   # plenoai/pleno-anonymize repository keeps serving plenoai.com/pleno-anonymize/.
   website:
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     defaults:
       run:
         working-directory: anonymize/website
