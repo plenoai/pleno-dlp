@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"sort"
 	"sync"
 )
 
@@ -331,6 +332,37 @@ type Chunk struct {
 	Data           []byte
 	Open           ChunkReaderAtOpener
 	SourceMetadata Metadata
+	// InputOffsets is set when the source scans a reduced form of its input,
+	// as stdin does for a unified diff. It converts body offsets to offsets in
+	// the input the caller supplied. Nil means the two are the same.
+	InputOffsets OffsetMap
+}
+
+// OffsetSegment says that the bytes from Body onward, up to the next segment,
+// were copied from the input starting at Input.
+type OffsetSegment struct {
+	Body  int
+	Input int
+}
+
+// OffsetMap converts byte offsets in a scanned body to offsets in the input it
+// was reduced from. Segments are sorted by Body and the first Body is 0.
+type OffsetMap []OffsetSegment
+
+// Span converts the body span [start, end) to the input span from its first
+// byte to its last. When the body span crosses segments, the input span also
+// covers the bytes the reduction dropped between them. A nil map returns the
+// span unchanged.
+func (m OffsetMap) Span(start, end int) (int, int) {
+	if len(m) == 0 || start < 0 || end <= start {
+		return start, end
+	}
+	return m.at(start), m.at(end-1) + 1
+}
+
+func (m OffsetMap) at(offset int) int {
+	i := sort.Search(len(m), func(i int) bool { return m[i].Body > offset }) - 1
+	return m[i].Input + offset - m[i].Body
 }
 
 // DockerImageMeta is populated by the docker-image source. It captures

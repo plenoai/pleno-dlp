@@ -104,9 +104,10 @@ func (s *Source) Chunks(ctx context.Context, ch chan<- *sources.Chunk) error {
 	current := incrementalState{Version: 2, Hash: hashData(data), ConfigHash: s.configHash, Label: s.cfg.Label, Diff: s.cfg.Diff}
 	s.nextState = &current
 	locations := s.cfg.Locations
+	var offsets sources.OffsetMap
 	if s.cfg.Diff {
 		var locs []sources.LineLocation
-		data, locs = ParseDiff(data)
+		data, locs, offsets = parseDiff(data)
 		locations = LocationMap(locs)
 	}
 	if s.hasPreviousState && s.previousState != nil && *s.previousState == current {
@@ -124,6 +125,7 @@ func (s *Source) Chunks(ctx context.Context, ch chan<- *sources.Chunk) error {
 		SourceMetadata: sources.Metadata{
 			Stdin: &sources.StdinMeta{Label: s.cfg.Label, Locations: locations},
 		},
+		InputOffsets: offsets,
 	}
 	select {
 	case ch <- chunk:

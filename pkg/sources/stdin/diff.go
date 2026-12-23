@@ -28,15 +28,32 @@ var hunkNewStartRe = regexp.MustCompile(`^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
 // and give the file and new-side line each buffer line came from; Line is
 // 0 for a "+++" header. A diff with no added lines returns nil, nil.
 func ParseDiff(diff []byte) ([]byte, []sources.LineLocation) {
+	buf, locs, _ := parseDiff(diff)
+	return buf, locs
+}
+
+// parseDiff is ParseDiff plus the map from buffer offsets to diff offsets,
+// with one segment per buffer line.
+func parseDiff(diff []byte) ([]byte, []sources.LineLocation, sources.OffsetMap) {
 	var out bytes.Buffer
 	var locs []sources.LineLocation
+	var offsets sources.OffsetMap
 	path, newLine, inHunk := "", 0, false
+	next := 0 // diff offset of the line after the current one
 	emit := func(text string, loc sources.LineLocation) {
+		// text is always a suffix of the current line.
+		offsets = append(offsets, sources.OffsetSegment{Body: out.Len(), Input: next - 1 - len(text)})
 		out.WriteString(text)
+		if next > len(diff) {
+			// The diff ends without a newline; the one added below stands
+			// for its last byte, so no span ends past the input.
+			offsets = append(offsets, sources.OffsetSegment{Body: out.Len(), Input: len(diff) - 1})
+		}
 		out.WriteByte('\n')
 		locs = append(locs, loc)
 	}
 	for _, line := range strings.Split(string(diff), "\n") {
+		next += len(line) + 1
 		switch {
 		case strings.HasPrefix(line, "diff --git "):
 			inHunk = false
@@ -59,10 +76,10 @@ func ParseDiff(diff []byte) ([]byte, []sources.LineLocation) {
 	}
 	for _, l := range locs {
 		if l.Line > 0 {
-			return out.Bytes(), locs
+			return out.Bytes(), locs, offsets
 		}
 	}
-	return nil, nil
+	return nil, nil, nil
 }
 
 // LocationMap converts ParseDiff's per-buffer-line slice into the 1-based

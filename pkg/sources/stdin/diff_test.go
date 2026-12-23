@@ -1,6 +1,7 @@
 package stdin
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/plenoai/pleno-dlp/pkg/sources"
@@ -65,5 +66,39 @@ func TestDiffFilePath(t *testing.T) {
 		if got := diffFilePath(in); got != want {
 			t.Errorf("diffFilePath(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestParseDiffOffsets(t *testing.T) {
+	header := "diff --git a/a b/a\n--- a/a\n+++ b/a\n"
+	for name, diff := range map[string]string{
+		"hunks":            header + "@@ -1,2 +1,2 @@\n 文脈\n-old\n+鍵=one\n+\n@@ -9 +9 @@\n+++two\r\n",
+		"no final newline": header + "@@ -0,0 +1 @@\n+last",
+		"empty last line":  header + "@@ -0,0 +1,2 @@\n+x\n+",
+	} {
+		t.Run(name, func(t *testing.T) {
+			buf, _, offsets := parseDiff([]byte(diff))
+			for i, b := range buf {
+				start, end := offsets.Span(i, i+1)
+				if start < 0 || end != start+1 || end > len(diff) {
+					t.Fatalf("byte %d maps to [%d, %d) of %d", i, start, end, len(diff))
+				}
+				// Only the newline added to an unterminated diff has no
+				// counterpart; it maps to the diff's last byte.
+				if diff[start] != b && (i != len(buf)-1 || end != len(diff)) {
+					t.Errorf("byte %d is %q, input %d is %q", i, b, start, diff[start])
+				}
+			}
+		})
+	}
+
+	diff := header + "@@ -1,2 +1,2 @@\n+one\n-gone\n+two\n"
+	buf, _, offsets := parseDiff([]byte(diff))
+	start, end := offsets.Span(strings.Index(string(buf), "one"), strings.Index(string(buf), "two")+3)
+	if got := diff[start:end]; got != "one\n-gone\n+two" {
+		t.Errorf("multi-line span = %q", got)
+	}
+	if start, end := sources.OffsetMap(nil).Span(3, 7); start != 3 || end != 7 {
+		t.Errorf("nil map = [%d, %d), want [3, 7)", start, end)
 	}
 }

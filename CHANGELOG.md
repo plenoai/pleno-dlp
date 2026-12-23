@@ -21,6 +21,7 @@ publishing, archives, SLSA provenance, and SBOM generation.
 
 ### Changed
 
+- `scan stdin --diff`: JSON and JSONL `start`/`end` index the patch as supplied on stdin instead of an internal buffer of added lines and headers. See `docs/output-and-gating.md`.
 - With crash reports enabled, pleno-dlp no longer runs the CLI in a re-executed child behind a stderr-teeing supervisor; it runs in-process and a separate crash monitor receives the Go runtime's crash output, reporting each crash exactly once.
 
 ### Removed
