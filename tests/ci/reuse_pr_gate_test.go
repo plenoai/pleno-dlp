@@ -75,8 +75,10 @@ func TestReusePRGateRequiresSuiteOnSameTree(t *testing.T) {
 		"unknown main time":  {with(func(a *api) { a.push = noRuns }), false},
 		"no run":             {with(func(a *api) { a.prRun = noRuns }), false},
 		"other head":         {with(func(a *api) { a.prRun = strings.Replace(prRun, "HEAD", base, 1) }), false},
-		"treewitness only":   {with(func(a *api) { a.jobs = strings.Replace(jobs, `suite","conclusion":"success"`, `suite","conclusion":"skipped"`, 1) }), false},
-		"api error":          {with(func(a *api) { a.jobs = "" }), false},
+		"treewitness only": {with(func(a *api) {
+			a.jobs = strings.Replace(jobs, `suite","conclusion":"success"`, `suite","conclusion":"skipped"`, 1)
+		}), false},
+		"api error": {with(func(a *api) { a.jobs = "" }), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := t.TempDir()
