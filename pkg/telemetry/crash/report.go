@@ -183,7 +183,7 @@ type Meta struct {
 
 // Build assembles a redacted, fingerprinted, size-bounded report.
 func Build(kind Kind, message, stack string, meta Meta, red *Redactor, now time.Time) Report {
-	msg := red.Redact(message)
+	msg := red.redact(message, false)
 	stk := red.Redact(stack)
 	flags := meta.Flags
 	if flags == nil {

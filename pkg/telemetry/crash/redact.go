@@ -32,13 +32,9 @@ var (
 	ipv4Re      = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
 	// Three or more colon-separated hex groups, or any "::" compression,
 	// distinguishes IPv6 from hh:mm:ss timestamps.
-	ipv6Re = regexp.MustCompile(`\b(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}\b|\b(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}::(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{1,4}\b`)
-	// Unix and Windows absolute paths left after the known-prefix rewrite.
-	// A leading "//" is a URL authority, not a path.
-	unixPathRe = regexp.MustCompile(`(^|[\s"'=:(])(/[^/\s"':()][^\s"':()]*)`)
-	winPathRe  = regexp.MustCompile(`\b[A-Za-z]:\\[^\s"':()]+`)
-	tokenRe    = regexp.MustCompile(`[A-Za-z0-9+_=\-]{20,}`)
-	hexRunRe   = regexp.MustCompile(`^[0-9a-fA-F]+$`)
+	ipv6Re   = regexp.MustCompile(`\b(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}\b|\b(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{0,4}::(?:[0-9A-Fa-f]{1,4}:)*[0-9A-Fa-f]{1,4}\b`)
+	tokenRe  = regexp.MustCompile(`[A-Za-z0-9+_=\-]{20,}`)
+	hexRunRe = regexp.MustCompile(`^[0-9a-fA-F]+$`)
 )
 
 // Redactor removes environment-specific and potentially sensitive content
@@ -95,30 +91,41 @@ func EnvPrefixes(getenv func(string) string, home string) map[string]string {
 // Redact applies the full pipeline: frame normalization, path rewriting,
 // PII/URL/token patterns, the secret-detector pass, and PII analysis.
 // s is untrusted as a whole: a label inside it is never exempt from masking,
-// because "/label:" cannot be told apart from an absolute path.
+// because "/label:" cannot be told apart from an absolute path. Lines shaped
+// like stack frames keep their package-relative source path.
 func (r *Redactor) Redact(s string) string {
+	return r.redact(s, true)
+}
+
+// redact implements Redact. keepFrames is false for text that is not a
+// goroutine dump, where a frame-shaped line proves nothing about its path.
+func (r *Redactor) redact(s string, keepFrames bool) string {
 	if s == "" {
 		return s
 	}
 	s = normalizeFrames(s)
 	s = redactURLs(s)
-	s = moduleRelative(s)
-	s = r.replacePrefixes(s)
+	s = r.rewriteKnownPaths(s, keepFrames)
 	s = emailRe.ReplaceAllString(s, "[EMAIL]")
 	s = ipv6Re.ReplaceAllString(s, "[IP]")
 	s = ipv4Re.ReplaceAllString(s, "[IP]")
 	builtin := r.PII == nil && r.builtinPII != nil
 	field := redactionText{value: s}
-	unixPaths := unixPathRe.FindAllStringIndex(s, -1)
-	if builtin && len(unixPaths) > 0 {
+	var paths [][]int
+	for _, span := range r.findPaths(s) {
+		// Anchored paths and frames were already rewritten.
+		if span.anchor == "" {
+			paths = append(paths, []int{span.start, span.end})
+		}
+	}
+	if builtin && len(paths) > 0 {
 		field.source = s
 		field.offsets = make([]int, len(s))
 		for offset := range field.offsets {
 			field.offsets[offset] = offset
 		}
 	}
-	field.replace(unixPaths, redactUnixPath)
-	field.replacePattern(winPathRe, func(string) string { return "[PATH]" })
+	field.replace(paths, func(string) string { return pathPlaceholder })
 	field.replacePattern(tokenRe, redactToken)
 	r.scrubSecrets(&field)
 	if builtin && field.value != "" {
@@ -173,33 +180,6 @@ func normalizeFrames(s string) string {
 	return inGorRe.ReplaceAllString(s, "in goroutine N")
 }
 
-// moduleRelative cuts everything before the module path on any line that
-// contains it, so a non-trimpath build's checkout location never leaks.
-func moduleRelative(s string) string {
-	lines := strings.Split(s, "\n")
-	for i, l := range lines {
-		j := strings.Index(l, ModulePath)
-		if j <= 0 {
-			continue
-		}
-		k := strings.LastIndexAny(l[:j], " \t\"'=(")
-		lines[i] = l[:k+1] + l[j:]
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (r *Redactor) replacePrefixes(s string) string {
-	keys := make([]string, 0, len(r.Prefixes))
-	for k := range r.Prefixes {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
-	for _, k := range keys {
-		s = strings.ReplaceAll(s, k, r.Prefixes[k])
-	}
-	return s
-}
-
 // redactURLs keeps only first-party project links recognizable.
 func redactURLs(s string) string {
 	return urlRe.ReplaceAllStringFunc(s, func(m string) string {
@@ -210,13 +190,6 @@ func redactURLs(s string) string {
 		}
 		return "[URL]"
 	})
-}
-
-// redactUnixPath replaces absolute paths that were not already rewritten to
-// a placeholder or module-relative form.
-func redactUnixPath(m string) string {
-	i := strings.IndexByte(m, '/')
-	return m[:i] + "[PATH]"
 }
 
 // redactToken flags runs that look like credentials or identifiers: long

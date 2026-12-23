@@ -101,9 +101,13 @@ func (rt *Runtime) handle(kind Kind, message, stack string, args []string) Outco
 		return out
 	}
 	path, err := Spool(cfg.SpoolDir(), out.Report)
-	if err != nil {
+	if path == "" {
 		fmt.Fprintf(rt.Stderr, "pleno-dlp crashed; crash report not saved: %v\n", err)
 		return out
+	}
+	if err != nil {
+		// The per-crash file exists; only last.json or pruning failed.
+		fmt.Fprintf(rt.Stderr, "pleno-dlp: crash report spool not fully updated: %v\n", err)
 	}
 	out.Path = path
 	if cfgErr != nil || !cfg.Enabled {
