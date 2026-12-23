@@ -1,7 +1,7 @@
 """Guard against the setup-uv cache-key collision warning in CI.
 
 `.github/workflows/ci.yml` runs five jobs (`check`, `test`, `sdk`, `extras`,
-`training`) in parallel on identical `ubuntu-latest` runners, all restoring
+`training`) in parallel on identical runners, all restoring
 and saving the uv cache from the same root `uv.lock`. `astral-sh/setup-uv`
 derives its cache key from OS + arch + Python version + a hash of that
 lockfile, so without a per-job `cache-suffix` every job computes the *same*

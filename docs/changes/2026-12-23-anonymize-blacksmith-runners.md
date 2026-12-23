@@ -1,0 +1,3 @@
+Owners: architect, qa
+
+Move the `anonymize-*.yml` jobs from GitHub-hosted runners to Blacksmith, whose runners are discarded after each job. They use `blacksmith-2vcpu-ubuntu-2404-arm`; the two PyPI `publish` jobs use the x86-64 `blacksmith-2vcpu-ubuntu-2404` because `pypa/gh-action-pypi-publish` ships an amd64-only container. The Go and Python runner policy tests pin these labels and still reject `self-hosted`, runner groups, and unknown labels. Estimated added Blacksmith time, extrapolated from sandbox timings rather than past runs: 10 to 20 job-minutes per `anonymize CI` run (pull requests touching `anonymize/**` or its workflows, and manual dispatch; main pushes skip every job) and 2 to 4 job-minutes per package release.

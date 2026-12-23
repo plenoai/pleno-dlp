@@ -3,9 +3,10 @@
 Two warnings used to be emitted by the ``sisakulint`` scan job:
 
 * ``self-hosted-runner`` for every job in every workflow. This repository is
-  public, so a self-hosted runner lets any pull request execute arbitrary code
-  on persistent infrastructure. Every job must therefore select a
-  GitHub-hosted runner.
+  public, so a persistent self-hosted runner lets any pull request execute
+  arbitrary code on infrastructure that survives between runs. Blacksmith
+  discards its runner after each job, so every job must select one of the
+  pinned Blacksmith labels.
 * ``cache-poisoning`` (cache hierarchy exploitation) on ``website.yml``. That
   workflow can run from an external trigger (``workflow_dispatch``) and on
   pushes to the default branch, so a persistent dependency cache written there
@@ -23,11 +24,18 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 import yaml
 
 WORKFLOW_DIR = Path(__file__).resolve().parents[4] / ".github" / "workflows"
 
-GITHUB_HOSTED_PREFIXES = ("ubuntu-", "windows-", "macos-")
+# Exact labels, so a persistent runner cannot pass by sharing a prefix.
+# tests/ci/self_hosted_runner_test.go pins which job uses which label.
+EPHEMERAL_RUNNERS = {
+    "blacksmith-2vcpu-ubuntu-2404-arm",
+    # x86-64, for pypa/gh-action-pypi-publish's amd64-only container.
+    "blacksmith-2vcpu-ubuntu-2404",
+}
 EXTERNAL_TRIGGERS = {"workflow_dispatch", "schedule", "repository_dispatch"}
 # Cache-writing actions recognised by sisakulint's cache-poisoning rule.
 CACHE_ACTIONS = {"actions/cache", "actions/cache/save", "actions/cache/restore"}
@@ -103,31 +111,56 @@ def _is_cache_step(step: dict) -> bool:
     return False
 
 
-def test_every_job_uses_a_github_hosted_runner() -> None:
+def _runner_offense(runs_on: object) -> str | None:
+    """Return why ``runs-on`` is not an allowed ephemeral runner, or None."""
+    if isinstance(runs_on, dict):
+        # A runner group normally contains self-hosted runners and is
+        # reported by the same sisakulint rule.
+        return "selects a runner group"
+    labels = _labels(runs_on)
+    if any(label.lower() == "self-hosted" for label in labels):
+        return "requests self-hosted"
+    if len(labels) != 1 or labels[0] not in EPHEMERAL_RUNNERS:
+        return f"is not on an allowed Blacksmith runner: {runs_on!r}"
+    return None
+
+
+def test_every_job_uses_an_ephemeral_blacksmith_runner() -> None:
     offenders: list[str] = []
     for path, workflow in _iter_workflows():
         for job_name, job in (workflow.get("jobs") or {}).items():
-            runs_on = job.get("runs-on")
-            if isinstance(runs_on, dict):
-                # A runner group normally contains self-hosted runners and is
-                # reported by the same sisakulint rule.
-                offenders.append(f"{path.name}:{job_name} selects a runner group")
-                continue
-            labels = _labels(runs_on)
-            if any(label.lower() == "self-hosted" for label in labels):
-                offenders.append(f"{path.name}:{job_name} requests self-hosted")
-                continue
-            if not any(label.startswith(GITHUB_HOSTED_PREFIXES) for label in labels):
-                offenders.append(
-                    f"{path.name}:{job_name} is not on a GitHub-hosted runner: "
-                    f"{runs_on!r}"
-                )
+            offense = _runner_offense(job.get("runs-on"))
+            if offense:
+                offenders.append(f"{path.name}:{job_name} {offense}")
 
     assert not offenders, (
-        "public workflows must run on GitHub-hosted runners; self-hosted "
-        "runners let pull requests execute arbitrary code on persistent "
-        f"infrastructure (sisakulint self-hosted-runner): {offenders}"
+        "public workflows must run on ephemeral Blacksmith runners; persistent "
+        "self-hosted runners let pull requests execute arbitrary code on "
+        f"infrastructure that survives between runs: {offenders}"
     )
+
+
+@pytest.mark.parametrize("label", sorted(EPHEMERAL_RUNNERS))
+def test_runner_policy_allows_blacksmith(label: str) -> None:
+    assert _runner_offense(label) is None
+
+
+@pytest.mark.parametrize(
+    "runs_on",
+    [
+        "self-hosted",
+        ["self-hosted", "linux", "arm64"],
+        ["self-hosted", "blacksmith-2vcpu-ubuntu-2404-arm"],
+        {"group": "default"},
+        "hikae-flash",
+        "blacksmith-unknown",
+        "ubuntu-latest",
+        "${{ matrix.runner }}",
+        None,
+    ],
+)
+def test_runner_policy_rejects_other_runners(runs_on: object) -> None:
+    assert _runner_offense(runs_on) is not None
 
 
 def test_no_dependency_cache_in_externally_triggered_default_branch_workflows() -> None:
