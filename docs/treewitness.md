@@ -2,7 +2,7 @@ The local suite writes the existing quality-v1 receipt when
 `bash .github/scripts/local-run.sh run` passes in an isolated checkout.
 Commit the receipt with the tested changes using a verified signature.
 Treewitness validates the signed history and receipt and reports
-`Treewitness` on the commit. The production installation is
+`Treewitness / local-quality` on the commit. The production installation is
 189286639 on repository 1230766107.
 
 `quality-gate` is the required status check on main. It accepts either proof:
@@ -12,8 +12,11 @@ Treewitness validates the signed history and receipt and reports
 | Treewitness | The head has a verified signature and a matching receipt | Seconds |
 | Actions | Treewitness fails, or does not report within two minutes | One full suite run |
 
-The workflow reads the official `Treewitness` check (App 6070083) on the head
+The workflow reads the official `Treewitness / local-quality` check (App 6070083) on the head
 commit. If that check did not succeed, the job runs `local-run.sh run` itself.
+A commit without a receipt, such as a bot squash merge, gets a failed
+`Treewitness / local-quality` check by design; the `quality-gate` result for the
+same commit decides whether main is healthy.
 An API error counts as a failed Treewitness check, never as a pass. The Actions
 path needs only a read-only token and commits nothing, so it also covers
 Dependabot, fork and `hikaevi/*` branches. The job has no `if` condition because
