@@ -21,6 +21,28 @@
 // content (basicauth already claims "://" via its own Keywords()), this
 // detector implements detectors.FullChunkDetector.
 //
+// Ambiguity policy. The fallback split takes the last `@` after the scheme as
+// the userinfo boundary, so that a password may hold raw `#`, `/`, `?` or `@`.
+// A URL with no userinfo at all can also carry `:` and `@` in its path, query
+// or fragment, and the two readings cannot always be told apart:
+//
+//   - No userinfo, not reported: the last `@` comes after the first `/`, `?`
+//     or `#`, and the text before that delimiter is a complete authority on
+//     its own — a host (DNS-style name, IPv4 address or bracketed IPv6
+//     literal) optionally followed by `:` and a decimal port in 0-65535.
+//     `https://files.example.com:8443/pkg:v1@sha256` is such a line.
+//   - Credential-store context, split as before: an `@` already precedes the
+//     first `/`, `?` or `#`, or the line has none of those delimiters, so the
+//     authority itself carries userinfo.
+//   - Ambiguous, split as before: the text before the first delimiter is not
+//     a complete host or host:port, for example
+//     `https://deploy:Kq9/Vt2@git.example.com`, where `Kq9` is not a port.
+//
+// The cost of the first rule is a credential-store line whose text before its
+// first raw `/`, `?` or `#` happens to be a valid host or host:port, such as
+// a host-like user with a password that starts with a port number and a
+// slash (`deploy:8080/x@host`). That line reads as a plain URL and is dropped.
+//
 // Verify is deliberately not implemented (class b), same rationale as
 // basicauth: the host is data-controlled and arbitrary.
 package gitcredentialsurl
@@ -29,6 +51,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -209,6 +232,11 @@ func splitUserinfo(uri string) (user, pass, host string, ok bool) {
 	if lastAt < 0 {
 		return "", "", "", false
 	}
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 && end < lastAt && isHostPort(rest[:end]) {
+		// The authority is complete without userinfo; the `@` belongs to
+		// the path, query or fragment (see the package ambiguity policy).
+		return "", "", "", false
+	}
 	authority := rest[:lastAt]
 	hostAndPath := rest[lastAt+1:]
 	if hostAndPath == "" {
@@ -232,6 +260,79 @@ func splitUserinfo(uri string) (user, pass, host string, ok bool) {
 		return "", "", "", false
 	}
 	return user, pass, host, true
+}
+
+// isHostPort reports whether s is a complete authority without userinfo: a
+// host, optionally followed by `:` and a decimal port in 0-65535.
+func isHostPort(s string) bool {
+	host := s
+	if strings.HasPrefix(s, "[") {
+		end := strings.IndexByte(s, ']')
+		if end < 0 {
+			return false
+		}
+		addr, err := netip.ParseAddr(s[1:end])
+		if err != nil || !addr.Is6() || addr.Zone() != "" {
+			return false
+		}
+		if s[end+1:] == "" {
+			return true
+		}
+		return s[end+1] == ':' && isPort(s[end+2:])
+	}
+	if colon := strings.LastIndexByte(s, ':'); colon >= 0 {
+		if !isPort(s[colon+1:]) {
+			return false
+		}
+		host = s[:colon]
+	}
+	return isHostName(host)
+}
+
+// isPort reports whether s is a decimal port number in 0-65535.
+func isPort(s string) bool {
+	if s == "" || len(s) > 5 {
+		return false
+	}
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+		n = n*10 + int(s[i]-'0')
+	}
+	return n <= 65535
+}
+
+// isHostName reports whether s is a DNS-style name or IPv4 address: labels of
+// ASCII letters, digits, `-` and `_` separated by `.`, with no empty label
+// except after one trailing dot and no label starting or ending with `-`.
+func isHostName(s string) bool {
+	s = strings.TrimSuffix(s, ".")
+	if s == "" || len(s) > 253 {
+		return false
+	}
+	for len(s) > 0 {
+		label := s
+		if dot := strings.IndexByte(s, '.'); dot >= 0 {
+			label, s = s[:dot], s[dot+1:]
+			if s == "" {
+				return false
+			}
+		} else {
+			s = ""
+		}
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func redact(s string) string {
