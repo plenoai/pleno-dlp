@@ -147,6 +147,29 @@ default before writing to the spool or `--crash-report` path. Explicit
    identifier fields. If this pass fails, is cancelled, or times out,
    replace the entire affected field with `[PII:UNAVAILABLE]`.
 
+#### Field boundaries
+
+Only the report's own field names, registered subcommand words, and registered
+flag names are trusted labels. They are kept apart from user-controlled values
+until the report is encoded. `message` and `stack` are untrusted free text, and
+a label inside them gets no exemption. For example, ` /contact: ` may be
+punctuation before a label or a valid absolute path, so it becomes
+` [PATH]: `. This can hide a harmless label.
+
+No current caller has separate labels and values for the text inside `message`
+or `stack`:
+
+| Source | What the caller has |
+|---|---|
+| Recovered panic, `--crash-report` | the constant `panic: ` and one opaque panic value |
+| Crash monitor | runtime output as text |
+| Stack | runtime output as text |
+| `feedback` | the operator's message as text |
+
+There is therefore no API for marking part of a string as trusted. A future
+caller that does hold separate values must redact each value before joining it
+with constant labels, not recover the labels by parsing the joined text.
+
 The marshalled report is capped at 32 KiB; the stack tail is truncated with
 a `...[truncated]` marker.
 

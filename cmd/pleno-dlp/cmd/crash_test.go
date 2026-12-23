@@ -35,6 +35,16 @@ func TestDescribeInvocation_RecordsPreSubcommandFlags(t *testing.T) {
 	}
 }
 
+func TestDescribeInvocation_DoesNotPromoteUnregisteredLabels(t *testing.T) {
+	resetCommandFlags(t)
+
+	args := []string{"scan", "filesystem", "--owner=Kestrel Quill", "/contact: Indigo Vale", "--format=json", "--", "--rules"}
+	command, flags := DescribeInvocation(args)
+	if command != "scan filesystem" || strings.Join(flags, " ") != "format" {
+		t.Errorf("DescribeInvocation(%q) = %q, %q; want only registered names", args, command, flags)
+	}
+}
+
 func TestCrashReport_WriteFileSchemaAndPerms(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "nested", "crash.json")
