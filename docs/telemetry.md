@@ -135,11 +135,14 @@ default before writing to the spool or `--crash-report` path. Explicit
    rewrite `goroutine 17 [running]:` to `goroutine [running]:`.
 2. Replace URLs with `[URL]`, except `github.com/plenoai/...`, which keeps
    only `https://github.com/plenoai`.
-3. Rewrite frames to module-relative paths (`github.com/plenoai/pleno-dlp/…`),
-   then `$HOME`, `$GOPATH`, `$GOMODCACHE`, and `$GOROOT` prefixes.
+3. Rewrite stack frames of this module, versioned modules, and the standard
+   library to package-relative sources (`github.com/plenoai/pleno-dlp/…`,
+   `$GOMODCACHE/…`, `$GOROOT/src/…`). Any other path below a known directory
+   keeps only the placeholder, for example `$HOME/[PATH]`: the rest can name
+   a project or a file. In `message`, frame-shaped lines get no exemption.
 4. Replace emails (`[EMAIL]`), IPv4/IPv6 addresses (`[IP]`), remaining
-   absolute paths (`[PATH]`), and long hex or high-entropy alphanumeric
-   runs of 20+ characters (`[TOKEN]`).
+   absolute or `../`-style paths (`[PATH]`), and long hex or high-entropy
+   alphanumeric runs of 20+ characters (`[TOKEN]`).
 5. Run every built-in secret detector offline (never verified) over the
    result and replace each match with `[REDACTED:<Detector>]`.
 6. Apply the [built-in PII rules](pii-detection.md#builtin) locally to
@@ -170,6 +173,20 @@ There is therefore no API for marking part of a string as trusted. A future
 caller that does hold separate values must redact each value before joining it
 with constant labels, not recover the labels by parsing the joined text.
 
+#### Path boundaries
+
+POSIX, drive-letter, UNC, `~/`, and `$VAR/` paths are masked through their last
+component. An unquoted path with spaces has no certain end, so the redactor
+extends it to a closing quote, to the `: <error>` of an operating-system error,
+or over following words that contain a separator or a file extension. This can
+hide a few harmless words. It does not recognize:
+
+- a last component with spaces but no quote, extension, or error text after it
+  (`using /srv/My Files` leaves `Files`);
+- a bare file name or a relative path without `./` or `../`;
+- a path attached to a preceding letter or digit (`-I/srv/include`);
+- a file name that contains a line break, or `: ` in an unquoted error.
+
 The marshalled report is capped at 32 KiB; the stack tail is truncated with
 a `...[truncated]` marker.
 
@@ -191,6 +208,22 @@ a `...[truncated]` marker.
   the main goroutine is recovered, spooled, and re-printed, and the process
   exits 2. Panics in other goroutines and runtime fatal errors are not
   captured in this mode.
+
+### Panic output on stderr
+
+| Output | Written by | Paths |
+|---|---|---|
+| Panic on the main goroutine | pleno-dlp | the redacted `message` and `stack` of the report |
+| `internal error: …` with `--crash-report` | pleno-dlp | the redacted `message` |
+| Write notice | pleno-dlp | the save destination, shown on purpose |
+| Panic in another goroutine, runtime fatal error | Go runtime | not redacted |
+
+pleno-dlp cannot rewrite what the Go runtime prints: the panic value appears
+as is, and source paths are the ones compiled into the binary. Release
+binaries and `make build` use `-trimpath`, which removes the build machine's
+directories from those frames. A plain `go build` or `go install` keeps them,
+so review stderr before sharing it. `-trimpath` does not affect the panic
+value, and redaction does not depend on it.
 
 ## Spool
 
