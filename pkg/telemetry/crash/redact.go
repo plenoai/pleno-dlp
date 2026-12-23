@@ -94,6 +94,8 @@ func EnvPrefixes(getenv func(string) string, home string) map[string]string {
 
 // Redact applies the full pipeline: frame normalization, path rewriting,
 // PII/URL/token patterns, the secret-detector pass, and PII analysis.
+// s is untrusted as a whole: a label inside it is never exempt from masking,
+// because "/label:" cannot be told apart from an absolute path.
 func (r *Redactor) Redact(s string) string {
 	if s == "" {
 		return s
