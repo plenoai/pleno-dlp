@@ -142,3 +142,8 @@ func loadCorpus(path string) ([]sequence.Example, error) {
 	}
 	return readCorpus(file)
 }
+
+type record struct {
+	Text     string          `json:"text"`
+	Entities []sequence.Span `json:"entities"`
+}
