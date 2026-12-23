@@ -810,6 +810,13 @@ func (scan *nameScanner) japaneseNameAt(text []byte, pos int, left []byte, befor
 			lead = nameContextBefore(left, before)
 		}
 		candidate := text[pos:end]
+		if ending == nameCopula && (lead == nameUnmarked || lead == nameIntroduction) && followsJapaneseFirstPerson(left) {
+			if lead == nameUnmarked && startsWithJapaneseSurname(candidate) {
+				lead = nameIntroduction
+			} else if excludedJapaneseSelfPredicate(candidate) {
+				return 0
+			}
+		}
 		evidence := ending == nameHonorific || ending.isPredicate() && firstScript != nameHiragana
 		if lead == nameExcluded || lead == nameUnmarked && !evidence || excludedJapaneseName(candidate) {
 			return 0

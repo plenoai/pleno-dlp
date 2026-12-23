@@ -58,7 +58,7 @@ The built-in rules recognize:
 | `US_SSN` | Hyphenated SSNs or labeled compact/space-separated forms, excluding invalid area, group, and serial ranges. |
 | `JP_MY_NUMBER` | Twelve digits with a check digit, grouped in fours or introduced by a label such as `個人番号`. |
 | `CREDIT_CARD` | Common issuer prefixes and lengths, with a Luhn check. |
-| `PERSON` | Japanese and capitalized Latin-script names with cues such as `氏名:`, `Name:`, `My name is`, honorifics, or recognized actions in prose. |
+| `PERSON` | Japanese and capitalized Latin-script names with cues such as `氏名:`, `Name:`, `My name is`, honorifics, or recognized actions in prose. First-person introductions such as `私は江頭です` require a surname from a built-in list. |
 | `ADDRESS` | Contextual patterns such as `住所は`, `Address:`, `I live at`, and a Japanese postal mark followed by an address. |
 
 The Japanese and English name rules distinguish personal names from
