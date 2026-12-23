@@ -339,6 +339,7 @@ def write_fixtures(kp, rules, want, path, meta):
            "package catalog", "", "// fixtures maps rule id to a reversed positive sample and, for",
            "// path-constrained rules, a source path satisfying the constraint.",
            "var fixtures = map[string]struct{ data, path string }{"]
+    missing = []
     for rid in sorted(want):
         r = rules.get(rid)
         if r is None or not r["visible"] or rid in EXCLUDE:
@@ -353,10 +354,13 @@ def write_fixtures(kp, rules, want, path, meta):
                 sample = cand
                 break
         if sample is None:
+            missing.append(rid)
             continue
         # No trailing newline: RE2's $ is end-of-text, unlike Python's.
         text = "# " + " ".join(r["kw"][:3]) + "\n" + sample
         out.append(f'\t"{rid}": {{{go_bytes(text.encode()[::-1])}, "{"fixture" + kp.path_suffix(r["path"]) if r["path"] else ""}"}},')
+    if missing:
+        sys.exit("no positive fixture synthesized for: " + ", ".join(missing))
     out += ["}", ""]
     open(path, "w").write("\n".join(out))
 
