@@ -258,6 +258,9 @@ func jsonSourceOf(c *sources.Chunk) jsonSource {
 	case c.SourceMetadata.DockerImage != nil:
 		d := c.SourceMetadata.DockerImage
 		md["image"] = d.Image
+		if len(d.Images) > 1 {
+			md["images"] = d.Images
+		}
 		md["digest"] = d.Digest
 		md["layer"] = d.Layer
 		md["file"] = d.File

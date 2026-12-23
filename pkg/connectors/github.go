@@ -50,6 +50,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,6 +98,12 @@ func init() {
 //   - event_lookback_hours only scan events newer than this many hours (0 = all)
 //   - repo          owner/name single-repo scope
 //   - api_base      override https://api.github.com
+//   - include_packages scan every version of container packages (ghcr.io);
+//     container_registry overrides the registry host
+//   - include_package_binaries also scan binary files in container layers
+//   - include_releases scan release notes and uploaded assets up to
+//     release_asset_max_bytes each
+//   - skip_history scan only the other selected surfaces, without cloning
 //   - include_comments scan issue comments and pull review comments
 //   - clone_url_template advanced/test-only override for the clone URL; see
 //     deriveCloneURL. Use "{owner}" and "{repo}" placeholders, or a bare local
@@ -139,12 +146,35 @@ func scanGitHub(ctx context.Context, cfg Config, emit Emit) error {
 		return err
 	}
 	var historyErr error
-	if org != "" || repo != "" || len(users) > 0 {
+	hasOwner := org != "" || repo != "" || len(users) > 0
+	packages, releases := parseBool(cfg["include_packages"]), parseBool(cfg["include_releases"])
+	if (packages || releases) && !hasOwner {
+		return errors.New("github: include_packages and include_releases require org, repo, or user")
+	}
+	skipHistory := parseBool(cfg["skip_history"])
+	if skipHistory {
+		for _, key := range []string{"include_comments", "include_issues", "include_pull_requests", "include_wikis"} {
+			if parseBool(cfg[key]) {
+				return fmt.Errorf("github: skip_history cannot be combined with %s, which runs with the repository history", key)
+			}
+		}
+		if !packages && !releases && !hasGists && !parseBool(cfg["include_user_events"]) {
+			return errors.New("github: skip_history leaves nothing to scan; select include_packages or include_releases")
+		}
+	}
+	if hasOwner && !skipHistory {
 		historyErr = scanGitHubHistory(ctx, cfg, auth, apiBase, org, repo, emit)
 	}
 	var gistErr error
 	if hasGists {
 		gistErr = scanGitHubGists(ctx, cfg, auth, apiBase, emit)
+	}
+	var packagesErr, releasesErr error
+	if packages {
+		packagesErr = scanGitHubPackages(ctx, cfg, auth, apiBase, emit)
+	}
+	if releases {
+		releasesErr = scanGitHubReleases(ctx, cfg, auth, apiBase, org, repo, emit)
 	}
 	var eventsErr error
 	if parseBool(cfg["include_user_events"]) {
@@ -160,12 +190,12 @@ func scanGitHub(ctx context.Context, cfg Config, emit Emit) error {
 		}
 		eventsErr = scanGitHubUserEvents(ctx, newGitHubClient(apiBase, auth), users, since, emit)
 	}
-	if hasGists || eventsErr != nil {
-		// Repository state safety does not certify independent gist or
-		// event surfaces.
+	if hasGists || packages || releases || eventsErr != nil {
+		// Repository state safety does not certify independent gist, package,
+		// release or event surfaces.
 		delete(cfg, configKeyIncrementalPartialSafe)
 	}
-	return errors.Join(historyErr, gistErr, eventsErr)
+	return errors.Join(historyErr, gistErr, packagesErr, releasesErr, eventsErr)
 }
 
 // verifyGitHub hits GET /user for PATs and GET /installation/repositories for
@@ -1370,6 +1400,9 @@ func canonicalOrigin(u *url.URL) string {
 	}
 	return strings.ToLower(u.Scheme) + "://" + host
 }
+
+var githubPackageVersionsPath = regexp.MustCompile(`/(?:orgs|users)/[^/]+/packages/container/([^/]+)/versions$`)
+
 func (c *githubClient) validateURL(u *url.URL) (*url.URL, error) {
 	base, err := url.Parse(c.base)
 	if err != nil {
@@ -1382,6 +1415,14 @@ func (c *githubClient) validateURL(u *url.URL) (*url.URL, error) {
 		return nil, errors.New("github: rejected URL outside canonical API origin")
 	}
 	raw := strings.ToLower(u.EscapedPath())
+	if m := githubPackageVersionsPath.FindStringSubmatchIndex(raw); m != nil {
+		// A container package name may itself contain "/", which the API takes as %2F.
+		name := strings.ReplaceAll(raw[m[2]:m[3]], "%2f", "/")
+		if path.Clean("/"+name) != "/"+name {
+			return nil, errors.New("github: traversal in package name")
+		}
+		raw = raw[:m[2]] + name + raw[m[3]:]
+	}
 	if strings.Contains(raw, "%2f") || strings.Contains(raw, "%5c") || strings.Contains(raw, "%2e") {
 		return nil, errors.New("github: encoded separators or traversal in API URL")
 	}

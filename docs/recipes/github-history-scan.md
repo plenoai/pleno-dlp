@@ -121,6 +121,36 @@ Gist Git content and comments use independent `gist-history:<id>` and
 Explicitly missing gists, authentication failures, and network failures remain
 distinguishable through structured source degradation.
 
+## Container packages and releases
+
+`--include-packages` scans every version of the container packages owned by the
+selected `--org`, `--user`, or `--repo`: all platforms, build attestations,
+BuildKit cache blobs, image configs with their build history, and every layer.
+A layer shared by versions or packages is downloaded and scanned once, and its
+findings list every reference in `source.metadata.images`. Files that look
+binary are skipped unless `--include-package-binaries` is set.
+
+`--include-releases` scans release notes and every uploaded asset; archives are
+expanded by the engine. An asset above `--release-asset-max-bytes` (default
+500 MiB) is reported as a coverage gap instead of being downloaded.
+
+`--skip-history` scans only the other selected surfaces, without cloning:
+
+```sh
+GITHUB_TOKEN=... pleno-dlp scan github --org example-org \
+  --include-packages --include-releases --skip-history --incremental
+```
+
+- The Packages API and `ghcr.io` need a classic PAT with `read:packages`,
+  authorized for SSO where the organization enforces it. Fine-grained tokens
+  and GitHub App tokens are usually refused; the refusal is degraded coverage.
+- `--repo` and the repository filters apply to the repository a package is
+  linked to. An unlinked package is scanned only by `--org` or `--user` without
+  include filters.
+- With `--incremental`, completed layers and unchanged assets are skipped on
+  the next run, including after an interrupted one.
+- GitHub Enterprise registries derive as `containers.<host>`.
+
 ## Repository scope
 
 Organization scans include forks and archived repositories by default, but

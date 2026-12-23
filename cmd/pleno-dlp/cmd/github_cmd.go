@@ -59,6 +59,11 @@ type githubFlags struct {
 	includePullRequests           bool
 	collabTimeframeDays           int
 	includeWikis                  bool
+	includePackages               bool
+	includePackageBinaries        bool
+	includeReleases               bool
+	releaseAssetMaxBytes          int64
+	skipHistory                   bool
 	gistURLs                      []string
 	includeAuthenticatedGists     bool
 	includeGistComments           bool
@@ -138,6 +143,11 @@ func init() {
 	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includePullRequests, "include-pull-requests", false, "scan pull request titles and bodies (separate from comments)")
 	scanGitHubCmd.Flags().IntVar(&scanGitHubOpts.collabTimeframeDays, "collaboration-timeframe-days", 0, "only scan issues and pull requests updated in the last N days (0 scans all)")
 	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includeWikis, "include-wikis", false, "scan each enabled repository wiki as an independent Git history unit")
+	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includePackages, "include-packages", false, "scan every version of the owner's container packages on ghcr.io (needs a classic PAT with read:packages)")
+	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includePackageBinaries, "include-package-binaries", false, "with --include-packages, also scan binary files in image layers")
+	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includeReleases, "include-releases", false, "scan release notes and uploaded release assets")
+	scanGitHubCmd.Flags().Int64Var(&scanGitHubOpts.releaseAssetMaxBytes, "release-asset-max-bytes", 0, "report release assets above this size as a coverage gap instead of downloading them (0 = default 500 MiB)")
+	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.skipHistory, "skip-history", false, "scan only the other selected surfaces (--include-packages, --include-releases, gists, events) without cloning repositories")
 	scanGitHubCmd.Flags().StringSliceVar(&scanGitHubOpts.gistURLs, "gist", nil, "explicit gist URL or ID to scan (repeatable)")
 	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includeAuthenticatedGists, "include-authenticated-gists", false, "scan gists visible to the authenticated user")
 	scanGitHubCmd.Flags().BoolVar(&scanGitHubOpts.includeGistComments, "include-gist-comments", false, "scan comments for selected gists (separate opt-in)")
@@ -204,6 +214,7 @@ func githubScannerFingerprintConfig(cfg connectors.Config) ([]byte, error) {
 		"include_issues", "include_pull_requests", "collab_timeframe_days",
 		"include_wikis", "gist_urls", "include_authenticated_gists", "include_gist_comments",
 		"include_user_events",
+		"include_packages", "include_package_binaries", "include_releases", "release_asset_max_bytes", "skip_history",
 	}
 	safe := make(connectors.Config, len(keys))
 	for _, key := range keys {
@@ -334,6 +345,23 @@ func scanGitHubConfig(opts githubFlags) (connectors.Config, error) {
 	}
 	if opts.includeUserEvents {
 		cfg["include_user_events"] = "true"
+	}
+	for key, on := range map[string]bool{
+		"include_packages": opts.includePackages, "include_package_binaries": opts.includePackageBinaries,
+		"include_releases": opts.includeReleases, "skip_history": opts.skipHistory,
+	} {
+		if on {
+			cfg[key] = "true"
+		}
+	}
+	if opts.includePackageBinaries && !opts.includePackages {
+		return nil, errors.New("github: --include-package-binaries requires --include-packages")
+	}
+	if opts.releaseAssetMaxBytes < 0 {
+		return nil, errors.New("github: --release-asset-max-bytes must be non-negative")
+	}
+	if opts.releaseAssetMaxBytes > 0 {
+		cfg["release_asset_max_bytes"] = fmt.Sprintf("%d", opts.releaseAssetMaxBytes)
 	}
 	if opts.eventLookbackHours < 0 {
 		return nil, errors.New("github: --event-lookback-hours must be non-negative")

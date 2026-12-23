@@ -1638,6 +1638,8 @@ func archiveRootName(c *sources.Chunk) string {
 		return md.S3.Key
 	case md.GCS != nil:
 		return md.GCS.Object
+	case md.DockerImage != nil && md.DockerImage.File != "":
+		return md.DockerImage.File
 	}
 	return c.SourceName
 }

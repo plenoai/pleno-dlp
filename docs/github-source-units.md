@@ -21,6 +21,10 @@ The remaining GitHub surfaces plug into the same contract:
   `repository-comments:<owner>/<repo>`) and per-surface cursors are stored
   inside the repository's state entry.
 - #319: gist-history and gist-comments units keyed by stable gist ID.
+- `container-layer` / `container-layer-binary`: completed image layers keyed by
+  content digest, so a layer is scanned once across versions and packages.
+- `release`: release notes keyed by release ID and text hash, and assets keyed by
+  asset ID and `updated_at`.
 
 Common completion statistics include completed and failed units, skipped-reason
 counts, producer cost in items/bytes, and peak pending results.
