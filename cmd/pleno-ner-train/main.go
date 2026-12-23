@@ -13,7 +13,12 @@ import (
 	"github.com/plenoai/pleno-dlp/pkg/piiengine/sequence"
 )
 
-const usage = "usage: ner-train -train train.json -dev dev.json -out model.bin [-epochs 8] [-compress]"
+const usage = `usage: ner-train -train train.json -dev dev.json [-test test.json] -out model.bin [-epochs 8] [-compress]
+       ner-train -audit -train train.json -dev dev.json [-test test.json]
+       ner-train -split pool.json -train train.json -dev dev.json -test test.json
+       all modes: [-min-negatives 32] [-min-contexts 8]`
+
+var errAudit = errors.New("corpus audit failed; see violations in the audit report")
 
 func publish(path string, data []byte) error {
 	file, err := os.CreateTemp(filepath.Dir(path), ".ner-*")
@@ -28,21 +33,79 @@ func publish(path string, data []byte) error {
 	return os.Link(file.Name(), path)
 }
 
+func unused(paths ...string) bool {
+	for _, path := range paths {
+		if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			return false
+		}
+	}
+	return true
+}
+
+// partition writes template-disjoint train, dev and test files from one pool,
+// and only when the resulting splits pass the audit.
+func partition(encoder *json.Encoder, pool string, paths [3]string, limits sequence.AuditLimits) error {
+	if !unused(paths[:]...) {
+		return errors.New("output path must be new")
+	}
+	examples, err := loadCorpus(pool)
+	if err != nil {
+		return fmt.Errorf("split: %w", err)
+	}
+	splits, duplicates, err := sequence.Partition(examples)
+	if err != nil {
+		return err
+	}
+	audit, err := sequence.Audit(splits, limits)
+	if err != nil {
+		return err
+	}
+	if err := encoder.Encode(map[string]any{"audit": audit, "duplicate_texts_dropped": duplicates}); err != nil {
+		return err
+	}
+	if len(audit.Violations) != 0 {
+		return errAudit
+	}
+	for index, split := range splits {
+		records := make([]record, len(split.Examples))
+		for slot, example := range split.Examples {
+			records[slot] = record{Text: example.Text, Entities: append([]sequence.Span{}, example.Entities...)}
+		}
+		data, err := json.Marshal(records)
+		if err != nil || publish(paths[index], data) != nil {
+			return errors.New("failed to publish split without overwriting existing files")
+		}
+	}
+	return nil
+}
+
 func run(args []string, output io.Writer) error {
 	flags := flag.NewFlagSet("ner-train", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	trainPath := flags.String("train", "", "training JSON")
 	devPath := flags.String("dev", "", "validation JSON")
+	testPath := flags.String("test", "", "synthetic test JSON, audited but never scored")
+	poolPath := flags.String("split", "", "pool JSON to partition into new train, dev and test files")
+	auditOnly := flags.Bool("audit", false, "audit the splits without training")
 	modelPath := flags.String("out", "", "new model file")
 	compress := flags.Bool("compress", false, "store a lossless PLNC v1 archive")
 	epochs := flags.Int("epochs", 8, "training epochs")
+	var limits sequence.AuditLimits
+	flags.IntVar(&limits.Negatives, "min-negatives", 32, "independent negatives per language and split")
+	flags.IntVar(&limits.Contexts, "min-contexts", 8, "PERSON and ADDRESS contexts per language and split")
 	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
 		_, err = fmt.Fprintln(output, usage)
 		return err
-	} else if err != nil || flags.NArg() != 0 || *trainPath == "" || *devPath == "" || *modelPath == "" || *epochs < 1 || *epochs > sequence.MaxEpochs {
+	} else if err != nil || flags.NArg() != 0 || *trainPath == "" || *devPath == "" || *epochs < 1 || *epochs > sequence.MaxEpochs ||
+		limits.Negatives < 1 || limits.Contexts < 1 || (*modelPath == "") != (*auditOnly || *poolPath != "") ||
+		(*poolPath != "" && (*auditOnly || *testPath == "")) {
 		return errors.New(usage)
 	}
-	if _, err := os.Lstat(*modelPath); !errors.Is(err, os.ErrNotExist) {
+	encoder := json.NewEncoder(output)
+	if *poolPath != "" {
+		return partition(encoder, *poolPath, [3]string{*trainPath, *devPath, *testPath}, limits)
+	}
+	if !*auditOnly && !unused(*modelPath) {
 		return errors.New("output path must be new")
 	}
 	training, err := loadCorpus(*trainPath)
@@ -53,16 +116,27 @@ func run(args []string, output io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("dev: %w", err)
 	}
-	seen := make(map[string]struct{}, len(training))
-	for _, example := range training {
-		seen[example.Text] = struct{}{}
-	}
-	for _, example := range dev {
-		if _, exists := seen[example.Text]; exists {
-			return errors.New("train and dev contain identical text")
+	splits := []sequence.Split{{Name: "train", Examples: training}, {Name: "dev", Examples: dev}}
+	if *testPath != "" {
+		test, err := loadCorpus(*testPath)
+		if err != nil {
+			return fmt.Errorf("test: %w", err)
 		}
+		splits = append(splits, sequence.Split{Name: "test", Examples: test})
 	}
-	encoder := json.NewEncoder(output)
+	audit, err := sequence.Audit(splits, limits)
+	if err != nil {
+		return err
+	}
+	if err := encoder.Encode(map[string]any{"audit": audit}); err != nil {
+		return err
+	}
+	if len(audit.Violations) != 0 {
+		return errAudit
+	}
+	if *auditOnly {
+		return nil
+	}
 	var best *sequence.Model
 	var selected report
 	err = sequence.Train(training, *epochs, func(epoch int, model *sequence.Model) error {

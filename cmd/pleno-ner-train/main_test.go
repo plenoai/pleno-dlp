@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -98,5 +99,81 @@ func TestPublishNoOverwrite(t *testing.T) {
 	data, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(data, []byte{1}) {
 		t.Fatal("published file was replaced")
+	}
+}
+
+// pool has one PERSON, one ADDRESS and one negative family per index and language.
+func pool(count int) string {
+	var records []string
+	for index := range count {
+		tag := string(rune('a'+index/26)) + string(rune('a'+index%26))
+		records = append(records,
+			`{"text":"Name `+tag+` Bob Ray here","entities":[{"label":"PERSON","start":8,"end":15}]}`,
+			`{"text":"Lives `+tag+` at 12 Main St","entities":[{"label":"ADDRESS","start":12,"end":22}]}`,
+			`{"text":"The `+tag+` report is ready","entities":[]}`,
+			`{"text":"氏名 `+tag+` 山田太郎 様","entities":[{"label":"PERSON","start":6,"end":10}]}`,
+			`{"text":"住所 `+tag+` 東京都港区 です","entities":[{"label":"ADDRESS","start":6,"end":11}]}`,
+			`{"text":"本日は `+tag+` 晴れです","entities":[]}`)
+	}
+	return "[" + strings.Join(records, ",") + "]"
+}
+
+func TestSplitAuditTrain(t *testing.T) {
+	dir := t.TempDir()
+	path := func(name string) string { return filepath.Join(dir, name) }
+	if err := os.WriteFile(path("pool"), []byte(pool(60)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	limits := []string{"-min-negatives", "6", "-min-contexts", "1"}
+	files := []string{"-train", path("train"), "-dev", path("dev"), "-test", path("test")}
+	var split bytes.Buffer
+	if err := run(slices.Concat([]string{"-split", path("pool")}, files, []string{"-min-negatives", "7"}), &split); !errors.Is(err, errAudit) {
+		t.Fatalf("expected an audit failure: %v", err)
+	}
+	if _, err := os.Lstat(path("train")); !errors.Is(err, os.ErrNotExist) || !strings.Contains(split.String(), "dev en has 6 independent negatives, minimum 7") {
+		t.Fatalf("failed audit wrote a split or hid the violation: %s", split.String())
+	}
+	split.Reset()
+	if err := run(slices.Concat([]string{"-split", path("pool")}, files, limits), &split); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(slices.Concat([]string{"-split", path("pool")}, files, limits), io.Discard); err == nil {
+		t.Fatal("split replaced existing files")
+	}
+	var audit bytes.Buffer
+	if err := run(slices.Concat([]string{"-audit"}, files, limits), &audit); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(split.String(), `,"duplicate_texts_dropped":0`, "", 1); audit.String() != want || strings.Contains(want, "Bob") ||
+		!strings.Contains(want, `"violations":[]`) || !strings.Contains(want, `"first":"train","second":"dev","texts":{"shared":0,"ratio":0}`) {
+		t.Fatalf("audit report differs from the split report:\n%s\n%s", audit.String(), split.String())
+	}
+	var output bytes.Buffer
+	if err := run(slices.Concat(files, limits, []string{"-epochs", "1", "-out", path("model")}), &output); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(output.String()), "\n")
+	if len(lines) != 3 || lines[0]+"\n" != audit.String() || !strings.Contains(lines[2], `"train_examples":288`) {
+		t.Fatalf("unexpected training output: %s", output.String())
+	}
+	leak := []string{"-train", path("train"), "-dev", path("train"), "-test", path("test"), "-out", path("leak")}
+	output.Reset()
+	if err := run(slices.Concat(leak, limits), &output); !errors.Is(err, errAudit) || !strings.Contains(output.String(), "train and dev share 288 texts") {
+		t.Fatalf("trained on overlapping splits: %v", err)
+	}
+	if _, err := os.Lstat(path("leak")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("failed audit wrote a model")
+	}
+	for _, args := range [][]string{
+		slices.Concat([]string{"-audit", "-out", path("other")}, files),
+		slices.Concat([]string{"-audit", "-split", path("pool")}, files),
+		{"-split", path("pool"), "-train", path("a"), "-dev", path("b")},
+		slices.Concat([]string{"-audit", "-min-negatives", "0"}, files),
+		slices.Concat([]string{"-audit", "-min-contexts", "0"}, files),
+		files,
+	} {
+		if err := run(args, io.Discard); err == nil || err.Error() != usage {
+			t.Fatalf("accepted %d arguments: %v", len(args), err)
+		}
 	}
 }
