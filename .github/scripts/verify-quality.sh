@@ -10,7 +10,8 @@ if [[ ${GITHUB_REF:?} == refs/tags/* ]]; then
 fi
 # Accept either proof: the local receipt in the tree, or a successful
 # quality-gate run for the push of this commit to main. Pull request runs do not
-# count, because the pull request controls their workflow file.
+# count here, because the pull request controls their workflow file; the push run
+# reuses one only after reuse-pr-gate.sh proved that it ran this commit's tree.
 if ! bash .github/scripts/local-run.sh verify "$sha"; then
   passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/quality-gate.yml/runs?branch=main&event=push&status=success&head_sha=$sha&per_page=1" --jq '.total_count')
   [[ $passed =~ ^[1-9][0-9]*$ ]] || { echo "no local receipt and no successful quality-gate run on main for $sha" >&2; exit 1; }

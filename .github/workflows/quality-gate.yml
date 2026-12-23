@@ -1,7 +1,8 @@
 name: quality-gate
 # The required status check on main. Treewitness is the fast path: a signed
 # receipt from a local run passes in seconds. When Treewitness fails or does
-# not report, the same suite runs here and decides the result.
+# not report, the same suite runs here and decides the result. A push to main
+# reuses the pull request's result when the suite already passed on that tree.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -23,8 +24,10 @@ jobs:
     runs-on: blacksmith-4vcpu-ubuntu-2404-arm
     timeout-minutes: 120
     permissions:
+      actions: read
       checks: read
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,27 +43,39 @@ jobs:
             echo 'passed=true' >> "$GITHUB_OUTPUT"
           else
             echo 'passed=false' >> "$GITHUB_OUTPUT"
-            echo '::notice title=quality-gate::Treewitness did not pass; running the suite on Actions.'
+            echo '::notice title=quality-gate::Treewitness did not pass; the suite on Actions decides.'
           fi
-      - if: steps.treewitness.outputs.passed != 'true'
+      - name: Reuse the pull request result
+        id: reuse
+        if: github.event_name == 'push' && steps.treewitness.outputs.passed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if bash .github/scripts/reuse-pr-gate.sh "$GITHUB_SHA" "$BEFORE"; then
+            echo 'passed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'passed=false' >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
-      - if: steps.treewitness.outputs.passed != 'true'
+      - if: steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - if: steps.treewitness.outputs.passed != 'true'
+      - if: steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - if: steps.treewitness.outputs.passed != 'true'
+      - if: steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Run quality suite
-        if: steps.treewitness.outputs.passed != 'true'
+        if: steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'
         env:
           # The suite needs only LFS pointers, as in checkouts without git-lfs.
           GIT_LFS_SKIP_SMUDGE: '1'

@@ -94,10 +94,10 @@ func TestQualityGateAlwaysReportsAndFallsBackToSuite(t *testing.T) {
 			t.Error("quality-gate steps must not tolerate failure")
 		}
 		if step.Run == "bash .github/scripts/local-run.sh run" {
-			suite = step.If == "steps.treewitness.outputs.passed != 'true'"
+			suite = step.If == "steps.treewitness.outputs.passed != 'true' && steps.reuse.outputs.passed != 'true'"
 		}
 	}
 	if !suite {
-		t.Error("quality-gate must run the suite unless Treewitness passed")
+		t.Error("quality-gate must run the suite unless Treewitness or a reused result passed")
 	}
 }
