@@ -65,6 +65,10 @@ for _, f := range findings {
 }
 ```
 
+A `Finding` carries no byte offsets, and `ScanBytes` treats a unified diff as
+plain text. To scan only added lines and get offsets into the patch, run the
+CLI with [`scan stdin --diff`](output-and-gating.md#diff-offsets).
+
 Importing `pkg/dlp` registers the built-in detectors. Use `dlp.Detectors()`
 to check `CanVerify` and `CanRevoke` before requesting those operations.
 

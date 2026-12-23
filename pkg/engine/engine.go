@@ -33,7 +33,8 @@ type Finding struct {
 	VerifierBacked bool
 	// RawSpan is the absolute byte span of Result.Raw in a replayable raw
 	// source. Buffered findings leave it nil and retain the historical
-	// Chunk.Data lookup in output formatters.
+	// Chunk.Data lookup in output formatters. It counts bytes of the scanned
+	// body; Chunk.InputOffsets converts it to the caller's input.
 	RawSpan *[2]int
 	// SuppressedBy names the filter that suppressed this finding when it
 	// is still being forwarded for audit purposes (e.g. --show-suppressed
@@ -1575,6 +1576,8 @@ func (e *Engine) scanArchiveWith(ctx context.Context, c *sources.Chunk, budget t
 		}
 		inner := *c
 		inner.Open = nil
+		// Entry offsets have no counterpart in the outer input.
+		inner.InputOffsets = nil
 		if readerAt, ok := entry.Reader.(io.ReaderAt); ok {
 			if entry.Size <= archiveBufferedLeafThreshold {
 				data, readErr := readReaderAt(ctx, readerAt, entry.Size)

@@ -45,7 +45,9 @@ type jsonRecord struct {
 	// existing consumers parsing the schema are unaffected (issue #290).
 	SuppressedBy string `json:"suppressed_by,omitempty"`
 	// Start/End are UTF-8 byte offsets of the matched secret within the
-	// scanned chunk's data, when locatable. Emitted for machine
+	// scanned chunk's data, when locatable. For `scan stdin --diff` they
+	// index the patch as supplied, not the added lines extracted from it
+	// or the new file (see docs/output-and-gating.md). Emitted for machine
 	// consumers (the Presidio recognizer integration) that need span
 	// positions; Raw itself is never serialized, so the offsets let a
 	// downstream consumer slice the span from its own copy of the text
@@ -143,21 +145,22 @@ func toJSONRecord(f engine.Finding) jsonRecord {
 }
 
 // rawSpan uses the engine's replayable-input span or locates Result.Raw in
-// the chunk data, returning [start, end) byte offsets. The fields are omitted
-// when Raw is empty or absent from the chunk.
+// the chunk data, returning [start, end) byte offsets in the input the source
+// was given. The fields are omitted when Raw is empty or absent from the chunk.
 func rawSpan(f engine.Finding) (*int, *int) {
 	raw := f.Result.Raw
 	if len(raw) == 0 || f.Chunk == nil {
 		return nil, nil
 	}
 	if f.RawSpan != nil {
-		return &f.RawSpan[0], &f.RawSpan[1]
+		start, end := f.Chunk.InputOffsets.Span(f.RawSpan[0], f.RawSpan[1])
+		return &start, &end
 	}
 	start := bytes.Index(f.Chunk.Data, raw)
 	if start < 0 {
 		return nil, nil
 	}
-	end := start + len(raw)
+	start, end := f.Chunk.InputOffsets.Span(start, start+len(raw))
 	return &start, &end
 }
 

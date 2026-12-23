@@ -1,0 +1,3 @@
+Owners: core-engineer, qa
+
+JSON and JSONL `start`/`end` of `scan stdin --diff` findings now index the patch as supplied on stdin. They previously indexed the internal buffer of added lines, which also counts the retained `+++ b/<path>` headers, so they shifted with the file name length and matched neither the patch nor the added lines. The stdin source records one offset segment per retained line in the new `sources.Chunk.InputOffsets`, and the JSON record applies it to buffered and reader-backed findings; `engine.Finding.RawSpan` keeps scanned-body coordinates. New-file offsets are documented as unavailable. Paths, lines, occurrence order, inline pragmas, fingerprints, and `protect` output are unchanged.

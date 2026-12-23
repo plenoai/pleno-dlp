@@ -83,7 +83,10 @@ include `engine=builtin`, `finding_class=pii`, and `pii_kind`. The display
 value is fully masked. `extra_data.start` and `extra_data.end` are zero-based
 UTF-8 byte offsets in the analyzed variant, with an exclusive end. For a
 decoded variant, the top-level JSON offsets point to the **encoded** source
-bytes when available. Ordinary deduplication and suppression policies apply.
+bytes when available. With `scan stdin --diff`, the analyzed variant is the
+extracted added lines, while the top-level offsets
+[index the patch](output-and-gating.md#diff-offsets). Ordinary deduplication
+and suppression policies apply.
 
 Go callers can use `builtin.New().Analyze(ctx, text, "")` or
 `AnalyzeReader(ctx, readerAt, size)` from `pkg/piiengine/builtin`. Both

@@ -226,6 +226,24 @@ git diff | pleno-dlp scan stdin --diff --fail-on high
 numbers. Without it, `scan stdin` treats the entire diff as text, including
 removed lines and context.
 
+<a id="diff-offsets"></a>
+
+With `--diff`, the JSON and JSONL `start` and `end` fields are zero-based byte
+offsets, with an exclusive end, into the **patch as piped to stdin**. Headers,
+context, removed lines, and the `+` markers all count, so `patch[start:end]`
+selects the matched bytes in your copy of the patch.
+
+- They are not offsets into the new file. A patch does not contain enough of
+  the file to compute those; use `source.metadata.path` and `line` instead.
+- A match that spans several added lines, such as a PEM key, covers everything
+  from its first byte to its last, including the `+` markers and any removed
+  lines in between.
+- A finding with `extra_data.decoded_from` covers its encoded text.
+- A finding with `extra_data.archive_path` keeps offsets into the archive entry.
+
+`protect` runs `git diff` itself, so there is no caller-supplied patch: its
+offsets index an internal buffer of added lines. Use the path and line there.
+
 On a completed scan, exit code `1` means at least one unsuppressed finding
 reached the threshold; `0` means none did. The default, `high`, includes
 High and Critical findings. Use `medium` to include isolated PII or `any`
