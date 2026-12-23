@@ -340,14 +340,33 @@ func TestScanCPUProfile(t *testing.T) {
 	}
 }
 
+// writeExistingCPUProfile creates a profile with mode 0640. os.WriteFile applies
+// the process umask on creation, so the mode is set and checked explicitly;
+// otherwise a private umask looks like the CLI changed the file.
+func writeExistingCPUProfile(t *testing.T, path string, content []byte) {
+	t.Helper()
+	const mode os.FileMode = 0o640
+	if err := os.WriteFile(path, content, mode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != mode {
+		t.Fatalf("CPU profile fixture mode = %o, want %o", got, mode)
+	}
+}
+
 func TestScanCPUProfileInvalidInvocationPreservesExistingFile(t *testing.T) {
 	resetCommandFlags(t)
 	dir := t.TempDir()
 	profile := filepath.Join(t.TempDir(), "scan.cpu.pprof")
 	want := []byte("existing-profile")
-	if err := os.WriteFile(profile, want, 0o640); err != nil {
-		t.Fatal(err)
-	}
+	writeExistingCPUProfile(t, profile, want)
 	var out bytes.Buffer
 	Root.SetOut(&out)
 	Root.SetErr(&out)
@@ -398,9 +417,7 @@ func TestScanCPUProfileLateValidationPreservesExistingFile(t *testing.T) {
 			dir := t.TempDir()
 			profile := filepath.Join(t.TempDir(), "scan.cpu.pprof")
 			want := []byte("existing-profile")
-			if err := os.WriteFile(profile, want, 0o640); err != nil {
-				t.Fatal(err)
-			}
+			writeExistingCPUProfile(t, profile, want)
 			var out bytes.Buffer
 			Root.SetOut(&out)
 			Root.SetErr(&out)
@@ -432,9 +449,7 @@ func TestScanCPUProfileStartFailurePreservesExistingFile(t *testing.T) {
 	profileDir := t.TempDir()
 	profile := filepath.Join(profileDir, "scan.cpu.pprof")
 	want := []byte("existing-profile")
-	if err := os.WriteFile(profile, want, 0o640); err != nil {
-		t.Fatal(err)
-	}
+	writeExistingCPUProfile(t, profile, want)
 	if err := pprof.StartCPUProfile(io.Discard); err != nil {
 		t.Fatalf("start controlling CPU profile: %v", err)
 	}
