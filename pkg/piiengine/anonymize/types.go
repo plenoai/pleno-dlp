@@ -25,12 +25,22 @@ type Config struct {
 	// RequestTimeout is the per-Analyze HTTP timeout.
 	RequestTimeout time.Duration
 
+	// MaxInFlight caps the /api/analyze requests sent at once. 0 means
+	// DefaultMaxInFlight; a negative value is rejected. Callers above
+	// the cap wait, they are never skipped.
+	MaxInFlight int
+
 	// Language is the default language passed to /api/analyze.
 	Language string
 
 	// Stderr optionally receives child stderr.
 	Stderr io.Writer
 }
+
+// DefaultMaxInFlight sends one request at a time. Released legacy
+// Japanese pipelines share a tokenizer that fails with "Already
+// borrowed" when two requests overlap (docs/anonymize-engine.md).
+const DefaultMaxInFlight = 1
 
 type Finding = piiengine.Finding
 
@@ -49,4 +59,7 @@ var (
 	ErrEngineExited  = errors.New("anonymize: engine exited before /ready")
 	ErrEngineFailed  = errors.New("anonymize: engine returned non-2xx")
 	ErrInvalidConfig = errors.New("anonymize: invalid config")
+	// ErrEngineConcurrency marks an ErrEngineFailed response caused by
+	// overlapping requests inside the engine ("Already borrowed").
+	ErrEngineConcurrency = errors.New("anonymize: engine rejected overlapping requests")
 )

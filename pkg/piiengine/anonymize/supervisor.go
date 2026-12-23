@@ -18,6 +18,9 @@ type Supervisor struct {
 
 	hc *http.Client
 
+	// slots bounds the /api/analyze requests in flight (Config.MaxInFlight).
+	slots chan struct{}
+
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	port    int
@@ -43,12 +46,19 @@ func New(cfg Config) (*Supervisor, error) {
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = 10 * time.Second
 	}
+	if cfg.MaxInFlight < 0 {
+		return nil, fmt.Errorf("%w: MaxInFlight %d is negative", ErrInvalidConfig, cfg.MaxInFlight)
+	}
+	if cfg.MaxInFlight == 0 {
+		cfg.MaxInFlight = DefaultMaxInFlight
+	}
 	return &Supervisor{
 		cfg: cfg,
 		hc: &http.Client{
 			Timeout: cfg.RequestTimeout,
 		},
-		done: make(chan struct{}),
+		slots: make(chan struct{}, cfg.MaxInFlight),
+		done:  make(chan struct{}),
 	}, nil
 }
 
@@ -120,6 +130,23 @@ func (s *Supervisor) Analyze(ctx context.Context, text, language string) ([]Find
 
 	if language == "" {
 		language = s.cfg.Language
+	}
+	// Wait for a slot before sending. The wait is outside the HTTP
+	// client's timeout, so a queued call is not charged for the calls
+	// ahead of it; cancelling ctx ends the wait with an error, never
+	// with an empty result. Calls still queued at Stop fail below.
+	select {
+	case s.slots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, fmt.Errorf("anonymize: wait for engine slot: %w", ctx.Err())
+	}
+	defer func() { <-s.slots }()
+
+	s.mu.Lock()
+	stopped := s.stopped
+	s.mu.Unlock()
+	if stopped {
+		return nil, ErrNotStarted
 	}
 	return analyzeOnce(ctx, hc, baseURL, text, language)
 }
