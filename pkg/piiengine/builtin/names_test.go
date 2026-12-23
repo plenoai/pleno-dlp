@@ -40,6 +40,43 @@ func TestNamesInBusinessText(test *testing.T) {
 	}
 }
 
+func TestNamesInFirstPersonIntroductions(test *testing.T) {
+	for _, example := range []struct {
+		text  string
+		names []string
+	}{
+		{"担当者は江頭です。", []string{"江頭"}},
+		{"私は江頭です。", []string{"江頭"}},
+		{"私は江頭太郎です。", []string{"江頭太郎"}},
+		{"私は山田太郎です。", []string{"山田太郎"}},
+		{"わたしは佐々木です。僕は長谷川 翔でした。", []string{"佐々木", "長谷川 翔"}},
+		{"俺は高橋です！当方は中村でございます。", []string{"高橋", "中村"}},
+		{"私、江頭です。俺、山田です。", []string{"江頭", "山田"}},
+		{"私は林 健太です。私は山田エリカです。", []string{"林 健太", "山田エリカ"}},
+		{"私は江頭と申します。僕は篠森紬といいます。", []string{"江頭", "篠森紬"}},
+		{"私、篠森紬です。", []string{"篠森紬"}},
+		{"私は学生です。私は担当です。私は元気です。", nil},
+		{"私、学生です。私、担当です。僕、元気です。", nil},
+		{"僕は賛成です。俺は無理です。わたしは会社員です。当方は法人です。", nil},
+		{"私は山口出身です。私は福島県民です。僕は千葉在住です。私は田中推しです。", nil},
+		{"私は林業です。私は南側です。私は山田の弟です。", nil},
+		{"私は江頭、と書かれた札を見た。ここは山田です。", nil},
+	} {
+		test.Run(example.text, func(test *testing.T) {
+			assertDetectedNames(test, example.text, example.names)
+		})
+	}
+}
+
+func TestNamesInFirstPersonIntroductionsAcrossWindows(test *testing.T) {
+	const clause = "私は江頭太郎です。"
+	for split := 1; split < len(clause); split++ {
+		padding := windowSize - split - 1
+		prefix := strings.Repeat("語", padding/3) + strings.Repeat(" ", padding%3) + "\n"
+		assertDetectedNames(test, prefix+clause, []string{"江頭太郎"})
+	}
+}
+
 func TestNamesRejectOrganizationsAndSharedFields(test *testing.T) {
 	for _, text := range []string{
 		"Company name: Cedar Bridge. Workflow Name: Autumn Cloud. Display Name: Iona Bright.",
