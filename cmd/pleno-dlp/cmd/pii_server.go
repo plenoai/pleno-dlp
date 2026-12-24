@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,27 +45,19 @@ var (
 	gitBin = "git"
 )
 
-// defaultPIIServerSource is the canonical clone URL. The URL alone is
-// not a pin — the mutable "git+..." form always resolves against
-// whatever the remote's default branch happens to be — so the actual
-// pin lives in defaultPIIServerGitRef below (--git-ref's default) and
-// is threaded through by runGitClone/runGitFetchCheckout. Keeping the
-// ref out of the URL string is deliberate: stripGitURLPrefix strips any
-// trailing "@ref" so `--git-ref` stays the single source of truth
-// instead of two ref surfaces silently disagreeing.
-const defaultPIIServerSource = "git+https://github.com/plenoai/pleno-anonymize.git"
+// defaultPIIServerSource names the repository and the uv workspace inside it.
+// The URL alone is not a pin, because it resolves against the remote's default
+// branch; the pin is defaultPIIServerGitRef below (--git-ref's default).
+// Keeping the ref out of the URL string is deliberate: stripGitURLPrefix strips
+// any trailing "@ref" so `--git-ref` stays the single source of truth.
+const defaultPIIServerSource = "git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize"
 
-// defaultPIIServerGitRef pins the default checkout to a released tag
-// instead of tracking the mutable default branch (issue #248). Bump
-// deliberately, in lockstep with the nerWheels hashes below when the
-// upstream server workspace or its model deps change. Operators can
-// still opt out with an explicit `--git-ref ""`
-// or `--git-ref main`; that is a conscious per-invocation choice, not
-// the shipped default.
-//
-// Pinned from: gh api repos/plenoai/pleno-anonymize/tags
-// v0.1.0 -> commit 3539ef6e3d82d01d90f6019a7af9d6b116d263eb (2026-03-27, latest release at pin time).
-const defaultPIIServerGitRef = "v0.1.0"
+// defaultPIIServerGitRef pins the default checkout to a commit on main instead
+// of the mutable default branch or a movable tag (issue #248). Bump it together
+// with the nerWheels hashes below when the server workspace or its models
+// change. Operators can still opt out with an explicit `--git-ref ""` or
+// `--git-ref main`.
+const defaultPIIServerGitRef = "eed25b13f4c576504dbfb0cb92bc04c0daf8433f"
 
 // nerWheel is a hash-pinned third-party artifact. These wheels live
 // outside PyPI (GitHub Releases / Hugging Face) so uv.lock cannot pin
@@ -86,12 +79,12 @@ var nerWheels = []nerWheel{
 		sha256: "1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85",
 	},
 	{
-		url:    "https://huggingface.co/plenoai/pleno_anonymize_ja/resolve/main/pleno_anonymize_ja-0.2.0-py3-none-any.whl",
-		sha256: "9a4d1a92d3997257d149c78bd8bdace6cd33ba431dc85eca25e6834e2e3d36a7",
+		url:    "https://huggingface.co/plenoai/pleno_anonymize_ja/resolve/95644521bc48cd997026515fd88325a9da8c0cf1/pleno_anonymize_ja-0.3.0-py3-none-any.whl",
+		sha256: "ad802f015cb1d7920c6f000981cce3a4d9071d75b8ad01749f02288b3db4cc70",
 	},
 	{
-		url:    "https://huggingface.co/plenoai/pleno_anonymize_en/resolve/main/pleno_anonymize_en-0.2.1-py3-none-any.whl",
-		sha256: "dbaf385818c91930588437953f9597a0f472feac556f3fa1407db7e9f03f8247",
+		url:    "https://huggingface.co/plenoai/pleno_anonymize_en/resolve/71fc0b0d84f43bc847b4e2e33595391aab8110e1/pleno_anonymize_en-0.3.0-py3-none-any.whl",
+		sha256: "5847f709941aef725be58ae2e439d42df014377658f89fb62f88b264c6563279",
 	},
 }
 
@@ -110,7 +103,7 @@ var piiServerCmd = &cobra.Command{
 		"git is required when --source is a git+ URL (the default).\n" +
 		"No Docker required.\n" +
 		"\n" +
-		"Strategy: clone the upstream repo into a cache directory, run\n" +
+		"Strategy: clone the anonymize/ workspace of pleno-dlp into a cache directory, run\n" +
 		"`uv sync --package pleno-anonymize-server` to resolve the workspace,\n" +
 		"download+verify+install the NER model wheels (which sync would\n" +
 		"otherwise prune), then `uv run --no-sync uvicorn server.src.app:app`.\n" +
@@ -119,8 +112,8 @@ var piiServerCmd = &cobra.Command{
 		"subsequent calls unless --no-fetch is set.\n" +
 		"\n" +
 		"Supply-chain trust (see docs/pii-detection.md \"Trust chain\"):\n" +
-		"  - --git-ref defaults to a pinned release tag baked into this binary,\n" +
-		"    not the mutable default branch. Pass --git-ref explicitly to opt out.\n" +
+		"  - --git-ref defaults to a commit baked into this binary, not a branch or a\n" +
+		"    movable tag. Pass --git-ref explicitly to opt out.\n" +
 		"  - NER model wheels are downloaded by pleno-dlp itself (not uv), sha256-\n" +
 		"    verified against hashes baked into this binary, and only handed to\n" +
 		"    `uv pip install` on a match. A mismatch aborts setup with an error.\n" +
@@ -131,7 +124,7 @@ var piiServerCmd = &cobra.Command{
 		"\n" +
 		"  pleno-dlp pii-server --port 8080\n" +
 		"  pleno-dlp pii-server                  # ephemeral; resolved port is printed\n" +
-		"  pleno-dlp pii-server --git-ref v0.5.0 # pin to a different tag\n" +
+		"  pleno-dlp pii-server --git-ref main   # follow the development branch\n" +
 		"  pleno-dlp pii-server --no-fetch       # use the cached checkout as-is\n" +
 		"  pleno-dlp pii-server --source /path/to/checkout  # workspace root, or a pleno-dlp checkout (uses anonymize/)\n" +
 		"  pleno-dlp pii-server --source 'git+https://github.com/plenoai/pleno-dlp.git#subdirectory=anonymize' --git-ref <tag>\n" +
@@ -149,7 +142,7 @@ func init() {
 	piiServerCmd.Flags().StringVar(&piiServerOpts.host, "host", "127.0.0.1",
 		"bind address (loopback / RFC1918 / link-local only; refuses 0.0.0.0 and any public address)")
 	piiServerCmd.Flags().StringVar(&piiServerOpts.gitRef, "git-ref", defaultPIIServerGitRef,
-		"git ref (tag/branch/sha) of pleno-anonymize to check out; defaults to the tag pinned in this binary "+
+		"git ref (tag/branch/sha) of --source to check out; defaults to the commit pinned in this binary "+
 			"(see defaultPIIServerGitRef / docs/pii-detection.md). Pass an explicit ref (including \"\" or \"main\") "+
 			"to knowingly track a mutable ref instead")
 	piiServerCmd.Flags().StringVar(&piiServerOpts.source, "source", defaultPIIServerSource,
@@ -482,10 +475,22 @@ func resolveCacheDir(flagVal string) (string, error) {
 	return filepath.Join(base, "pleno-dlp", "pleno-anonymize"), nil
 }
 
+var gitCommitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
 // runGitClone shells out to `git clone --depth 1 [--branch ref] url dst`.
 // We use --depth 1 because the cache is read-only from our perspective
 // (we never commit or push) and a shallow clone keeps cold-start fast.
 func runGitClone(ctx context.Context, url, ref, dst string, stderr io.Writer) error {
+	if gitCommitID.MatchString(ref) {
+		// `git clone --branch` accepts only branches and tags.
+		c := exec.CommandContext(ctx, gitBin, "init", "--quiet", dst)
+		c.Stdout = stderr
+		c.Stderr = stderr
+		if err := c.Run(); err != nil {
+			return fmt.Errorf("git init: %w", err)
+		}
+		return runGitFetchCheckout(ctx, dst, url, ref, stderr)
+	}
 	args := []string{"clone", "--depth", "1"}
 	if ref != "" {
 		args = append(args, "--branch", ref)

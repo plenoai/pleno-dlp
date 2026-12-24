@@ -670,3 +670,60 @@ esac
 		t.Errorf("missing subdirectory: err=%v; want failure naming it", err)
 	}
 }
+
+func TestDefaultPIIServerSource(t *testing.T) {
+	cloneURL, subdir, err := parseGitSource(defaultPIIServerSource)
+	if err != nil || cloneURL != "https://github.com/plenoai/pleno-dlp.git" || subdir != "anonymize" {
+		t.Fatalf("default source: %q %q %v", cloneURL, subdir, err)
+	}
+	if !gitCommitID.MatchString(defaultPIIServerGitRef) {
+		t.Errorf("default ref %q is not a commit ID", defaultPIIServerGitRef)
+	}
+	for _, wheel := range nerWheels {
+		if strings.Contains(wheel.url, "/resolve/main/") {
+			t.Errorf("wheel URL names a branch: %s", wheel.url)
+		}
+	}
+}
+
+// A commit ref needs init and fetch, because git clone takes only branches and tags.
+func TestPrepareWorkdir_CommitRef(t *testing.T) {
+	remote, cache := t.TempDir(), filepath.Join(t.TempDir(), "cache")
+	git := func(args ...string) string {
+		t.Helper()
+		c := exec.CommandContext(t.Context(), "git", append([]string{"-C", remote, "-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	write := func(text string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(remote, "anonymize"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(remote, "anonymize", "version"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", ".")
+		git("commit", "--quiet", "-m", text)
+	}
+	git("init", "--quiet")
+	git("config", "uploadpack.allowReachableSHA1InWant", "true")
+	write("pinned")
+	pinned := git("rev-parse", "HEAD")
+	write("later")
+
+	for _, noFetch := range []bool{false, false, true} {
+		work, _, err := prepareWorkdir(t.Context(), prepareInput{
+			source: "git+file://" + filepath.ToSlash(remote) + "#subdirectory=anonymize", gitRef: pinned, cacheDir: cache, noFetch: noFetch, stderr: &bytes.Buffer{},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(filepath.Join(work, "version")); err != nil || string(got) != "pinned" {
+			t.Fatalf("noFetch=%v: checked out %q (%v), want the pinned commit", noFetch, got, err)
+		}
+	}
+}

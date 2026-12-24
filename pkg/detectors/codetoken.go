@@ -31,6 +31,9 @@ var wordSecretTypes = map[DetectorType]struct{}{
 	Kafka:               {},
 	BasicAuth:           {},
 	SMTP:                {},
+	// A one-word name is a complete finding, not a truncated secret.
+	PIIAnonymize: {},
+	PIIOpenAIPF:  {},
 }
 
 // AcceptsWordSecrets reports whether t's findings may be word-shaped

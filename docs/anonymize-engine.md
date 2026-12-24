@@ -11,11 +11,9 @@ archived `plenoai/pleno-anonymize` repository with its history).
 `pleno-dlp pii-server --source` accepts a `git+<URL>#subdirectory=<dir>`
 source and runs the uv workspace from that subdirectory of the checkout;
 a local `--source` that points at a pleno-dlp checkout resolves to its
-`anonymize/` directory. The shipped default still pins the
-`plenoai/pleno-anonymize` release tag (`defaultPIIServerGitRef`), which
-stays clonable after the archive; moving the default to a pleno-dlp tag
-requires bumping the `nerWheels` hashes in lockstep with the server it
-selects.
+`anonymize/` directory. The default source is that subdirectory of
+`plenoai/pleno-dlp` at a fixed main commit (`defaultPIIServerGitRef`). To move
+the default, update that commit and the `nerWheels` hashes together.
 
 ## Supervisor lifecycle (`pkg/piiengine/anonymize`)
 
@@ -48,11 +46,10 @@ Invariants enforced by this package:
 Released Japanese pipelines share one tokenizer between request threads.
 When two `/api/analyze` requests overlap, the second fails with HTTP 500
 `Already borrowed`; the reproduction reported against the 0.3.0 packages
-lost 4 of 12 requests this way. The server in `anonymize/` serializes the
-tokenizer itself, but
-`pleno-dlp pii-server` pins an older release by default and operators can
-point `--pii-engine-cmd` at any released server, so the Go side does not
-rely on that fix.
+lost 4 of 12 requests this way. The server in `anonymize/`, which
+`pleno-dlp pii-server` now runs by default, serializes the tokenizer itself.
+Operators can still point `--pii-engine-cmd` at any released server, so the
+Go side does not rely on that fix.
 
 - **Mitigation.** The supervisor sends one request at a time
   (`DefaultMaxInFlight`). Scan workers above the limit wait for the slot;
@@ -74,9 +71,8 @@ with 4 concurrent callers and requires identical entities and offsets, 12
 requests and no overlap. With the limit raised to 4 it requires every
 rejected request to surface as an error without scanned text.
 
-This changes no published package. The legacy Python packages and the
-`pii-server` pin stay available until a supported migration to the native
-scanner exists.
+The legacy Python packages stay available until a supported migration to the
+native scanner exists.
 
 ## Detector (`pkg/detectors/anonymize`)
 
