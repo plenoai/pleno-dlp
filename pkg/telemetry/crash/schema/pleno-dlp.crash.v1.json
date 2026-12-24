@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pleno-dlp.crash/v1",
   "title": "pleno-dlp crash report",
-  "description": "Wire contract between the pleno-dlp client (pkg/telemetry/crash) and the plenoai.com crash relay (workers/crash-relay). This file is the single source of truth: the Go Report struct and the relay's validate() are both asserted against its property allowlist by tests on either side.",
+  "description": "Wire contract between the pleno-dlp client (pkg/telemetry/crash) and the relay at crash.plenoai.com. This file is the single source of truth: the Go Report struct and the validate() of the reference relay (workers/crash-relay) are both asserted against its property allowlist by tests in this repository.",
   "type": "object",
   "additionalProperties": false,
   "required": [

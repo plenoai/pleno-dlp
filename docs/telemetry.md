@@ -73,10 +73,27 @@ Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows.
 The endpoint must be `https`; plain `http` is accepted only for loopback
 hosts, for running a relay locally.
 
-The default endpoint is a relay whose source is public in
-[plenoai/plenoai.com](https://github.com/plenoai/plenoai.com) under
-`workers/crash-relay`. Point `endpoint` at your own relay to keep reports
-inside your organization.
+The default endpoint is the maintainers' intake, described in
+[What the default endpoint does](#what-the-default-endpoint-does). Point
+`endpoint` at your own relay to keep reports inside your organization.
+
+## What the default endpoint does
+
+`crash.plenoai.com` and `feedback.plenoai.com` are one AWS service (API
+Gateway, Lambda, SQS) in the maintainers' account. Its source is not public;
+the [report contract](crash-telemetry-schema.md) it enforces is.
+
+- It checks a report against the closed field list, scrubs it a second time,
+  and files it as an Issue in a private repository
+  of the maintainers. Reports with the same crash fingerprint share
+  one open Issue.
+- It necessarily sees the client IP of the HTTPS connection. It does not log
+  or store the IP, the `User-Agent`, or the report. Its access log holds the
+  time, the hostname, the route, and the status.
+- A report waits in an encrypted queue for at most one day, or four days if
+  filing it failed.
+- It accepts one request per second from all clients together. A refused
+  report (`429`) stays in the local spool.
 
 ## What a report contains
 
@@ -121,9 +138,9 @@ Example (produced by `pleno-dlp telemetry crash-test --goroutine`):
 
 Hostname, username, working directory, environment variables, positional
 arguments (paths, URLs, repository names), flag values, scanned content,
-findings, IP addresses, and machine identifiers. The relay necessarily sees
-the client IP of the HTTP connection; what it retains is defined by the
-relay's public source.
+findings, IP addresses, and machine identifiers. For what the default
+endpoint sees and keeps, see
+[What the default endpoint does](#what-the-default-endpoint-does).
 
 ### Redaction pipeline
 
@@ -235,7 +252,7 @@ Reports are written to `<root>/crash/last.json` and
 
 The client keeps its own best-effort limit in `<root>/throttle.json` so a
 crash loop or a scripted `pleno-dlp feedback --yes` cannot lean entirely on
-the relay's per-address limit:
+the relay's global limit:
 
 - an automatic crash upload is sent at most once per fingerprint per hour;
 - at most 5 feedback uploads are sent per hour.

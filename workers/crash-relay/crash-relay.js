@@ -1,10 +1,9 @@
-// Vendored copy of the plenoai/plenoai.com crash relay's validate() path
-// (workers/crash-relay/crash-relay.js). It exists in this repo only so the
+// Reference relay for the pleno-dlp.crash/v1 contract, not the deployed
+// service behind crash.plenoai.com (docs/telemetry.md). It exists so the
 // client <-> relay contract can be exercised by CI here. The published
 // schema in pkg/telemetry/crash/schema/pleno-dlp.crash.v1.json is the
 // single source of truth; crash-relay.test.js fails if this allowlist
-// drifts from it. When upstream changes validate(), re-vendor it here in
-// the same PR that updates the schema.
+// drifts from it.
 
 export const SCHEMA = "pleno-dlp.crash/v1";
 

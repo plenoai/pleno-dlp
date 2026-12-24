@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// DefaultEndpoint is the open-source relay (plenoai/plenoai.com
-// workers/crash-relay) that receives opted-in reports.
+// DefaultEndpoint is the maintainers' relay that receives opted-in reports
+// (docs/telemetry.md).
 const DefaultEndpoint = "https://crash.plenoai.com/v1/pleno-dlp"
 
 // Environment variables that control telemetry.

@@ -17,7 +17,7 @@ const Schema = "pleno-dlp.crash/v1"
 
 // schemaJSON is the published JSON Schema for the report wire format. It is
 // the single source of truth shared with the plenoai.com crash relay: the
-// struct tags below and the vendored relay's allowlist are both asserted
+// struct tags below and the reference relay's allowlist are both asserted
 // against it (pkg/telemetry/crash/report_test.go and
 // workers/crash-relay/crash-relay.test.js), so a field added to either side
 // without the schema fails CI.

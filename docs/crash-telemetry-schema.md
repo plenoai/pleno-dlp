@@ -2,7 +2,7 @@
 
 When pleno-dlp panics, the client in
 [`pkg/telemetry/crash`](../pkg/telemetry/crash/report.go) may emit at most
-one crash report to the `plenoai.com` crash relay. The relay accepts a
+one crash report to the relay at `crash.plenoai.com`. The relay accepts a
 report only if it carries exactly the fields in this schema and every
 required field is present; any extra key is rejected so a future client
 field cannot leak scanned content without the relay changing in lockstep.
@@ -17,8 +17,8 @@ allowlist.
 | Side | Test | Fails when |
 |---|---|---|
 | Go client (this repo) | `pkg/telemetry/crash/report_test.go` | the `Report` struct tags drift from the schema |
-| Relay (vendored here) | `workers/crash-relay/crash-relay.test.js` | the relay `validate()` allowlist drifts from the schema |
-| Relay (plenoai.com) | the relay's own test | its `validate()` drifts from its vendored schema copy |
+| Reference relay (here) | `workers/crash-relay/crash-relay.test.js` | the relay `validate()` allowlist drifts from the schema |
+| Deployed relay | its own test, in the maintainers' infrastructure repository | it stops accepting the released report shapes |
 
 Run locally:
 
@@ -27,9 +27,10 @@ go test ./pkg/telemetry/crash
 node --test workers/crash-relay/crash-relay.test.js
 ```
 
-The relay lives in `plenoai/plenoai.com` (`workers/crash-relay/crash-relay.js`).
-That repo's test loads the same schema file (or vendors it); vendoring is
-what this repo does with the relay so drift fails CI on either side.
+The deployed relay is maintained in a private repository and does not load
+this schema, so change its field list together with the schema. It also checks
+the `fingerprint` pattern, the `kind` values, and the `created_at` format, and
+truncates `message` to 4096 and `stack` to 24576 characters.
 
 ## Field table
 

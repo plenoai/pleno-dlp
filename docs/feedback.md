@@ -106,5 +106,7 @@ collected.
 
 The endpoint must be `https`; plain `http` is accepted only for loopback
 hosts. Point it at your own relay to keep feedback inside your organization.
+The default endpoint files the report in a private repository; see
+[What the default endpoint does](telemetry.md#what-the-default-endpoint-does).
 Feedback does not require `pleno-dlp telemetry enable`: enabling crash
 telemetry is consent for crashes, not for feedback.
