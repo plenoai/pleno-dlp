@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM python:3.12-slim AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
@@ -24,13 +25,19 @@ RUN uv sync --frozen --no-dev --extra image --extra appi --package pleno-anonymi
 # spaCy / NER model wheels install AFTER the last uv sync. A prior layout
 # placed them between syncs, and `uv sync --frozen` pruned wheels not in the
 # lockfile, breaking production (caught by build-time smoke).
-RUN uv pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+# These wheels are outside PyPI and uv.lock. `ADD --checksum` stops the build if
+# a file differs from its recorded digest. Keep the NER entries in sync with
+# packages/models/versions.json (packages/sdk/tests/test_model_versions.py).
 # Both NER wheels are tok2vec-based (no torch / spacy-transformers) so the
 # image stays well under fly's 8GB rootfs limit. v0.2.1 EN replaced the
 # transformer build that pushed image size to 15.7GB (#177 rollback).
-RUN uv pip install \
-    https://huggingface.co/0xhikae/pleno_anonymize_ja/resolve/main/pleno_anonymize_ja-0.3.0-py3-none-any.whl \
-    https://huggingface.co/0xhikae/pleno_anonymize_en/resolve/main/pleno_anonymize_en-0.3.0-py3-none-any.whl
+ADD --checksum=sha256:1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85 https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl /wheels/
+ADD --checksum=sha256:ad802f015cb1d7920c6f000981cce3a4d9071d75b8ad01749f02288b3db4cc70 https://huggingface.co/plenoai/pleno_anonymize_ja/resolve/95644521bc48cd997026515fd88325a9da8c0cf1/pleno_anonymize_ja-0.3.0-py3-none-any.whl /wheels/
+ADD --checksum=sha256:5847f709941aef725be58ae2e439d42df014377658f89fb62f88b264c6563279 https://huggingface.co/plenoai/pleno_anonymize_en/resolve/71fc0b0d84f43bc847b4e2e33595391aab8110e1/pleno_anonymize_en-0.3.0-py3-none-any.whl /wheels/
+RUN uv pip install /wheels/*.whl
+
+# One cache path for the build and the unprivileged runtime user.
+ENV HF_HOME=/opt/huggingface
 
 # Pre-download APPI ONNX model files into HF cache so the first
 # /api/analyze?engine=appi request doesn't block on a network fetch.
@@ -87,7 +94,11 @@ COPY --from=builder /workspace /workspace
 # HF Hub cache for the APPI ONNX model (~164MB quantized). Only the
 # huggingface subdir is copied — the uv download cache is NOT needed
 # (the venv is already installed) and would waste hundreds of MB.
-COPY --from=builder /root/.cache/huggingface /root/.cache/huggingface
+# huggingface_hub writes lock and ref files there, so the runtime user owns it.
+ENV HF_HOME=/opt/huggingface
+RUN useradd --create-home --uid 10001 app
+COPY --from=builder --chown=app:app /opt/huggingface /opt/huggingface
+USER app
 
 EXPOSE 8080
 # `--no-sync` mirrors the build-time smoke: the runtime image already has all

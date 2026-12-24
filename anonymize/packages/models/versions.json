@@ -1,13 +1,15 @@
 {
-  "_comment": "Single source of truth for shipped NER model versions (#296). packages/sdk/src/pleno_anonymize/_models.py:MODEL_WHEELS is NOT generated from this file at runtime (SDK must work standalone, see _models.py:23-25) — packages/sdk/tests/test_model_versions.py asserts the two stay in sync instead. Bump here first, then run `make release-model` in packages/training.",
+  "_comment": "Single source of truth for shipped NER model versions (#296). packages/sdk/src/pleno_anonymize/_models.py:MODEL_WHEELS is NOT generated from this file at runtime (SDK must work standalone) — packages/sdk/tests/test_model_versions.py asserts the two and anonymize/Dockerfile stay in sync instead. wheel_url names a Hugging Face commit, never a branch. Bump here first, then run `make release-model` in packages/training.",
   "ja": {
     "version": "0.3.0",
-    "hf_repo": "0xhikae/pleno_anonymize_ja",
-    "wheel_url": "https://huggingface.co/0xhikae/pleno_anonymize_ja/resolve/main/pleno_anonymize_ja-0.3.0-py3-none-any.whl"
+    "hf_repo": "plenoai/pleno_anonymize_ja",
+    "wheel_url": "https://huggingface.co/plenoai/pleno_anonymize_ja/resolve/95644521bc48cd997026515fd88325a9da8c0cf1/pleno_anonymize_ja-0.3.0-py3-none-any.whl",
+    "sha256": "ad802f015cb1d7920c6f000981cce3a4d9071d75b8ad01749f02288b3db4cc70"
   },
   "en": {
     "version": "0.3.0",
-    "hf_repo": "0xhikae/pleno_anonymize_en",
-    "wheel_url": "https://huggingface.co/0xhikae/pleno_anonymize_en/resolve/main/pleno_anonymize_en-0.3.0-py3-none-any.whl"
+    "hf_repo": "plenoai/pleno_anonymize_en",
+    "wheel_url": "https://huggingface.co/plenoai/pleno_anonymize_en/resolve/71fc0b0d84f43bc847b4e2e33595391aab8110e1/pleno_anonymize_en-0.3.0-py3-none-any.whl",
+    "sha256": "5847f709941aef725be58ae2e439d42df014377658f89fb62f88b264c6563279"
   }
 }

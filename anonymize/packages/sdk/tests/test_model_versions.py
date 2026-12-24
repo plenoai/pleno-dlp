@@ -3,7 +3,7 @@ and pleno_anonymize._models.MODEL_WHEELS.
 
 _models.py never reads versions.json at runtime — the SDK must keep working
 standalone even if packages/models/ is absent from an installed wheel (see
-_models.py:23-25). So instead of generating MODEL_WHEELS from versions.json,
+_models.py). So instead of generating MODEL_WHEELS from versions.json,
 this test asserts they agree and fails CI the moment someone bumps one file
 without the other.
 """
@@ -11,6 +11,7 @@ without the other.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -43,8 +44,8 @@ def test_model_wheels_matches_versions_json(language: str) -> None:
     assert model_name in MODEL_WHEELS, (
         f"{model_name} declared in versions.json but missing from MODEL_WHEELS"
     )
-    assert MODEL_WHEELS[model_name] == entry["wheel_url"], (
-        f"MODEL_WHEELS[{model_name!r}] and versions.json[{language!r}].wheel_url "
+    assert MODEL_WHEELS[model_name] == (entry["wheel_url"], entry["sha256"]), (
+        f"MODEL_WHEELS[{model_name!r}] and versions.json[{language!r}] "
         "have drifted — bump both together (see packages/training/Makefile "
         "release-model target)."
     )
@@ -67,3 +68,30 @@ def test_no_extra_models_in_wheels() -> None:
         if lang in LANGUAGE_TO_MODEL_NAME
     }
     assert set(MODEL_WHEELS) == known_models
+
+
+@pytest.mark.parametrize("language", sorted(LANGUAGE_TO_MODEL_NAME))
+def test_wheels_are_immutable_and_hashed(language: str) -> None:
+    entry = _load_versions()[language]
+    assert re.search(r"/resolve/[0-9a-f]{40}/", entry["wheel_url"])
+    assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+
+
+def test_dockerfile_verifies_every_wheel() -> None:
+    dockerfile = (Path(__file__).resolve().parents[3] / "Dockerfile").read_text(
+        encoding="utf-8"
+    )
+    for language in LANGUAGE_TO_MODEL_NAME:
+        entry = _load_versions()[language]
+        assert (
+            f"ADD --checksum=sha256:{entry['sha256']} {entry['wheel_url']} /wheels/"
+            in dockerfile
+        )
+    lines = dockerfile.splitlines()
+    assert all(
+        line.startswith("ADD --checksum=sha256:")
+        for line in lines
+        if re.search(r"https://\S+\.whl", line)
+    )
+    runtime = lines[[i for i, x in enumerate(lines) if x.startswith("FROM ")][-1] :]
+    assert "USER app" in runtime
