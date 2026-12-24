@@ -1,4 +1,4 @@
-// Contract test for the vendored relay. It loads the SAME published schema
+// Contract test for the reference relay. It loads the SAME published schema
 // the Go client test loads (pkg/telemetry/crash/schema) and fails if the
 // relay's allowlist or required set drifts from it. Run with:
 //
