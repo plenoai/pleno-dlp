@@ -64,7 +64,8 @@ The built-in rules recognize:
 The Japanese and English name rules distinguish personal names from
 recognized company, department, and shared contact labels. An organization
 name can still resemble a person's name, and the rules can miss a name
-that resembles an excluded term.
+that resembles an excluded term. A name field ends where another field label
+or a department follows it, as in `氏名: 桐島葉月 共有先: 総務部`.
 
 These are heuristics. They can miss unlabelled prose, uncommon names or
 numbering formats, and address details such as building names. A valid check

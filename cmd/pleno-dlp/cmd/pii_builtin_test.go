@@ -191,3 +191,14 @@ func TestBuiltinScanDoesNotPublishGlobals(t *testing.T) {
 		t.Fatalf("feedback redaction: %q", got)
 	}
 }
+
+func TestBuiltinCLIAdjacentSharedFieldKeepsHighGate(t *testing.T) {
+	for _, field := range []string{"共有先: 総務部", "共通連絡先: 桐島葉月", "窓口: 担当者"} {
+		row := "氏名: 桐島葉月 " + field + " 電話: 090-4821-0101\n"
+		// The gate depends on three findings of different kinds in one file.
+		output := runOfflineScan(t, row+"担当者: 瀬川透子\n", 1, "--pii-engine=builtin", "--fail-on=high", "--format=json", "stdin")
+		if strings.Contains(string(output), "桐島") {
+			t.Fatal("scan leaked a name")
+		}
+	}
+}

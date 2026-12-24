@@ -150,8 +150,12 @@ establish that the token is active.
 
 Built-in inline allowances require a distinct marker, not a substring of a
 longer word. Custom `--inline-allow-token` values still match substrings.
-The native GitHub detector tracks each occurrence separately, so allowing
-one occurrence does not automatically allow another on a different line.
+The native GitHub and JWT detectors track each occurrence separately, so
+allowing one occurrence does not automatically allow another on a different
+line. Go callers that need one result per distinct token value can call the
+JWT detector's `FromData`; `FromDataWithPositions` returns every occurrence
+with its byte range, which is what the engine uses. Reporting deduplication
+still merges repeats on the same line unless you pass `--no-dedup`.
 Placeholder checks also distinguish placeholder text from similar text
 embedded in a credential.
 

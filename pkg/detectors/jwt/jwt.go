@@ -53,9 +53,23 @@ func (Scanner) Keywords() []string {
 	}
 }
 
+// FromData returns one result per distinct token value.
 func (Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.Result, error) {
+	results, _ := scan(data, false)
+	return results, nil
+}
+
+// FromDataWithPositions returns one result per occurrence with its byte range,
+// so a policy applied to one occurrence does not hide the others.
+func (Scanner) FromDataWithPositions(_ context.Context, _ bool, data []byte) ([]detectors.Result, []detectors.ResultPosition, error) {
+	results, positions := scan(data, true)
+	return results, positions, nil
+}
+
+func scan(data []byte, everyOccurrence bool) ([]detectors.Result, []detectors.ResultPosition) {
 	input := string(data)
 	var out []detectors.Result
+	var positions []detectors.ResultPosition
 	seen := map[string]struct{}{}
 	for start := 0; start < len(input); {
 		headerStart := start
@@ -91,11 +105,16 @@ func (Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.Res
 			continue
 		}
 		start = signatureEnd
-		token := input[headerStart+headerOffset : signatureEnd]
-		if _, dup := seen[token]; dup {
-			continue
+		tokenStart := headerStart + headerOffset
+		token := input[tokenStart:signatureEnd]
+		if everyOccurrence {
+			positions = append(positions, detectors.ResultPosition{Start: int64(tokenStart), End: int64(signatureEnd)})
+		} else {
+			if _, dup := seen[token]; dup {
+				continue
+			}
+			seen[token] = struct{}{}
 		}
-		seen[token] = struct{}{}
 		extra, severity := analyseToken(header, payload, alg)
 		// Verify is intentionally not implemented — without the signing
 		// secret/public key we can't check authenticity. Surface the JWT
@@ -109,7 +128,7 @@ func (Scanner) FromData(_ context.Context, _ bool, data []byte) ([]detectors.Res
 		}
 		out = append(out, res)
 	}
-	return detectors.SafeResults(out), nil
+	return detectors.SafeResults(out), positions
 }
 
 // analyseToken returns the ExtraData map and a

@@ -61,15 +61,34 @@ type namePart struct {
 	runOffset uint8
 }
 
-func (part namePart) reusable(text []byte, start int) bool {
+// reusable reports whether a cached part cannot change with more text: it was
+// read up to the current end, or a sentence or line ends before its limit.
+func (scan *nameScanner) reusable(part namePart, text []byte, start int) bool {
 	if part.start != start || part.limit == 0 || part.limit > len(text) {
 		return false
 	}
-	if part.limit == len(text) {
-		return true
+	return part.limit == len(text) || scan.sentenceEndsBefore(text, start, part.limit)
+}
+
+// sentenceEndsBefore finds the first line break or 。 at or after start once and
+// reuses it for later positions, so the search stays linear in the window size.
+func (scan *nameScanner) sentenceEndsBefore(text []byte, start, limit int) bool {
+	if start < scan.sentenceStart || start > scan.sentenceEnd {
+		scan.sentenceStart, scan.sentenceEnd, scan.sentenceWidth = start, start, 0
 	}
-	checked := text[start:part.limit]
-	return bytes.IndexByte(checked, '\n') >= 0 || bytes.IndexByte(checked, '\r') >= 0 || bytes.Contains(checked, []byte("。"))
+	for scan.sentenceWidth == 0 && scan.sentenceEnd < limit {
+		switch char := text[scan.sentenceEnd]; {
+		case char == '\n' || char == '\r':
+			scan.sentenceWidth = 1
+		case char == "。"[0] && bytes.HasPrefix(text[scan.sentenceEnd:], []byte("。")):
+			scan.sentenceWidth = len("。")
+		case char == "。"[0] && len(text)-scan.sentenceEnd < len("。"):
+			return false
+		default:
+			scan.sentenceEnd++
+		}
+	}
+	return scan.sentenceWidth != 0 && scan.sentenceEnd+scan.sentenceWidth <= limit
 }
 
 type nameScanner struct {
@@ -77,6 +96,8 @@ type nameScanner struct {
 	parts    [8]namePart
 	current  nameRune
 	previous nameRune
+
+	sentenceStart, sentenceEnd, sentenceWidth int
 }
 
 func (scan *nameScanner) runeSlot(pos, limit int) (*nameRune, bool) {
@@ -172,6 +193,9 @@ func (scan *nameScanner) nameAt(text []byte, pos int, char rune) int {
 			}
 		}
 		end = scan.japaneseNameAt(text[:pos+len(right)], pos, left, before, lead)
+	}
+	if end == 0 {
+		end = scan.nameInFieldValue(text, pos, left, before, script)
 	}
 	if end == 0 {
 		return pos
@@ -747,7 +771,7 @@ func (scan *nameScanner) japaneseNameAt(text []byte, pos int, left []byte, befor
 	for group := range particlePrefixes {
 		cached := &scan.parts[first.position&(len(scan.parts)-1)]
 		part := *cached
-		if !part.reusable(text, first.position) {
+		if !scan.reusable(part, text, first.position) {
 			part = scan.japaneseNamePart(text, first)
 			if group != 0 {
 				*cached = part
@@ -817,6 +841,9 @@ func (scan *nameScanner) japaneseNameAt(text []byte, pos int, left []byte, befor
 				return 0
 			}
 		}
+		if ending == nameHonorific && japaneseHonorificWord(candidate, text[end:]) {
+			return 0
+		}
 		evidence := ending == nameHonorific || ending.isPredicate() && firstScript != nameHiragana
 		if lead == nameExcluded || lead == nameUnmarked && !evidence || excludedJapaneseName(candidate) {
 			return 0
@@ -829,6 +856,19 @@ func (scan *nameScanner) japaneseNameAt(text []byte, pos int, left []byte, befor
 		return end - pos
 	}
 	return 0
+}
+
+// japaneseHonorificWord reports ordinary words whose last character is 様,
+// such as 仕様 and 模様, where the preceding text is not a person.
+func japaneseHonorificWord(candidate, rest []byte) bool {
+	if !bytes.HasPrefix(rest, []byte("様")) {
+		return false
+	}
+	switch string(candidate) {
+	case "同", "多", "一", "異", "有", "神", "王", "殿", "貴", "何", "各":
+		return true
+	}
+	return bytesHaveSuffix(candidate, "仕", "模")
 }
 
 func japaneseNonSubjectParticle(suffix []byte) bool {
@@ -880,6 +920,7 @@ func excludedJapaneseName(text []byte) bool {
 	for part := range bytes.FieldsSeq(text) {
 		if japaneseOrganizationName(part) ||
 			bytesHaveSuffix(part, "窓口", "受付", "連絡先", "問い合わせ先", "問合せ先", "受付先", "サポート", "デスク",
+				"代表電話", "内線電話", "夜間当直", "当直", "日直", "宿直", "当番",
 				"担当者", "責任者", "管理者", "利用者", "開発者", "ユーザー", "メンバー", "アカウント",
 				"サービス", "サーバー", "システム", "環境", "プロジェクト", "リポジトリ", "コンテナ",
 				"データベース", "電話番号", "メール", "共有用", "入力", "未設定", "登録済み", "未登録", "資料",
@@ -894,7 +935,10 @@ func excludedJapaneseName(text []byte) bool {
 			"お客", "皆", "みな", "みんな", "皆さん", "皆様", "お疲れ", "お世話", "ご苦労", "おかげ",
 			"受付先", "共有", "共通", "営業", "開発", "総務", "人事", "法務", "経理", "代表取締役",
 			"今日", "明日", "昨日", "先日", "今回", "次回", "本日", "当日", "当時",
-			"今朝", "昨夜", "午前", "午後", "来週", "今週", "先週":
+			"今朝", "昨夜", "午前", "午後", "来週", "今週", "先週",
+			"本件", "当件", "別件", "案件", "件名", "原因", "現状", "状況", "計画", "提案", "変更", "修正", "問題", "課題",
+			"会議", "会場", "申請", "契約", "製品", "商品", "部品", "書類", "仕事", "作業", "工事", "弊社", "当社", "御社", "貴社",
+			"自社", "他社", "政府", "議会", "裁判所", "警察", "東京", "大阪", "京都", "横浜", "名古屋", "神戸", "札幌", "日本", "海外":
 			return true
 		}
 	}
@@ -903,14 +947,16 @@ func excludedJapaneseName(text []byte) bool {
 
 func japaneseOrganizationName(part []byte) bool {
 	part = bytes.TrimSuffix(part, []byte("長"))
-	if bytesHavePrefix(part, "株式会社", "有限会社", "合同会社", "一般社団", "公益社団", "一般財団", "医療法人") ||
+	if bytesHavePrefix(part, "カスタマー", "株式会社", "有限会社", "合同会社", "一般社団", "公益社団", "一般財団", "医療法人") ||
 		bytesHaveSuffix(part, "会社", "法人", "事業部", "本部", "支部", "支店", "営業所", "研究所", "事務所", "事業所",
 			"大学", "学校", "学園", "銀行", "病院", "診療所", "役所", "役場", "協会", "協議会", "連合会", "研究会",
 			"財団", "社団", "組合", "機構", "連盟", "センター", "委員会", "チーム", "グループ", "事務局") {
 		return true
 	}
 	if bytesHaveSuffix(part, "部", "課", "室", "係", "担当") {
-		for _, stem := range []string{"営業", "開発", "人事", "総務", "法務", "経理", "広報", "企画", "情報", "管理", "技術", "品質", "運用", "監査", "渉外", "製造", "販売", "物流"} {
+		for _, stem := range []string{"営業", "開発", "人事", "総務", "法務", "経理", "広報", "企画", "情報", "管理", "技術", "品質", "運用", "監査", "渉外", "製造", "販売", "物流",
+			"財務", "会計", "購買", "調達", "秘書", "国際", "海外", "戦略", "経営", "生産", "設計", "研究", "教育", "研修", "編集",
+			"施設", "設備", "環境", "労務", "給与", "業務", "法人", "顧客", "宣伝", "保守", "配送", "資材", "貿易"} {
 			if bytes.Contains(part, []byte(stem)) {
 				return true
 			}
@@ -1062,19 +1108,17 @@ func japaneseNameEnding(rest []byte, char rune, width int) nameEnding {
 
 func japanesePredicateAfterObject(text []byte) bool {
 	const maxObjectRunes = 13
-	objectEnd := bytes.Index(text[:min(len(text), maxObjectRunes*utf8.UTFMax+len("を"))], []byte("を"))
-	if objectEnd <= 0 || !japanesePersonPredicate('が', trimNameSpace(text[objectEnd+len("を"):])) {
-		return false
-	}
-	object := text[:objectEnd]
-	for count := 0; len(object) != 0; count++ {
-		char, width := utf8.DecodeRune(object)
+	for count, pos := 0, 0; pos < len(text); count++ {
+		char, width := utf8.DecodeRune(text[pos:])
+		pos += width
+		if char == 'を' {
+			return count > 0 && japanesePersonPredicate('が', trimNameSpace(text[pos:]))
+		}
 		if count == maxObjectRunes || char == 'は' || char == 'が' || char == 'に' || char == 'へ' || japaneseNameScript(char) == 0 {
 			return false
 		}
-		object = object[width:]
 	}
-	return true
+	return false
 }
 
 func japanesePersonPredicate(particle rune, after []byte) bool {
