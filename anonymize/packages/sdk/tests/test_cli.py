@@ -31,7 +31,7 @@ def test_model_install_command_falls_back_to_uv(monkeypatch) -> None:
     monkeypatch.setattr(_models.importlib.util, "find_spec", lambda name: None)
     monkeypatch.setattr(_models.shutil, "which", lambda name: "/opt/bin/uv")
 
-    cmd = _models._install_command("https://example.test/model.whl", quiet=True)
+    cmd = _models._install_command("/tmp/model.whl", quiet=True)
 
     assert cmd == [
         "/opt/bin/uv",
@@ -40,7 +40,7 @@ def test_model_install_command_falls_back_to_uv(monkeypatch) -> None:
         "--python",
         _models.sys.executable,
         "--quiet",
-        "https://example.test/model.whl",
+        "/tmp/model.whl",
     ]
 
 

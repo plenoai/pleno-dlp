@@ -309,7 +309,7 @@ def _cmd_models_install(args: argparse.Namespace) -> int:
 def _cmd_models_status(_args: argparse.Namespace) -> int:
     for lang, name in sorted(LANGUAGE_TO_MODEL.items()):
         status = "installed" if is_installed(name) else "not installed"
-        url = MODEL_WHEELS[name]
+        url = MODEL_WHEELS[name].url
         sys.stdout.write(f"{lang}\t{name}\t{status}\t{url}\n")
     return 0
 

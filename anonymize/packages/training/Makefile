@@ -782,26 +782,24 @@ release-model:
 		echo "usage: make release-model MODEL_LANG=<ja|en> MODEL_VERSION=<x.y.z>"; \
 		exit 1; \
 	fi
-	@repo=$$(jq -r '.$(MODEL_LANG).hf_repo' $(VERSIONS_JSON)); \
-	jq --arg v '$(MODEL_VERSION)' \
-	   --arg url "https://huggingface.co/$$repo/resolve/main/pleno_anonymize_$(MODEL_LANG)-$(MODEL_VERSION)-py3-none-any.whl" \
-	   '.$(MODEL_LANG).version = $$v | .$(MODEL_LANG).wheel_url = $$url' \
+	@jq --arg v '$(MODEL_VERSION)' \
+	   '.$(MODEL_LANG) |= (.version = $$v | .wheel_url = "" | .sha256 = "")' \
 	   $(VERSIONS_JSON) > $(VERSIONS_JSON).tmp && mv $(VERSIONS_JSON).tmp $(VERSIONS_JSON); \
 	echo "versions.json updated: $(MODEL_LANG) -> $(MODEL_VERSION)"
 	$(MAKE) $(if $(filter en,$(MODEL_LANG)),package-en,package)
 	-cd ../sdk && uv run pytest tests/test_model_versions.py -q
 	@echo ""
 	@echo "== release-model $(MODEL_LANG) $(MODEL_VERSION): versions.json + wheel built =="
-	@echo "if the test above failed (expected on a real bump): hand-edit MODEL_WHEELS in"
-	@echo "  packages/sdk/src/pleno_anonymize/_models.py"
-	@echo "to the new wheel_url — the SDK never reads versions.json at runtime (must stay"
-	@echo "standalone, see _models.py:23-25) — then re-run:"
-	@echo "  cd ../sdk && uv run pytest tests/test_model_versions.py"
-	@echo "remaining manual steps (existing flows, unchanged by this target):"
+	@echo "the test above fails until step 2 is done."
+	@echo "remaining manual steps:"
 	@echo "  1. push the wheel to HF: uv run python scripts/push_model_to_hf.py \\"
 	@echo "       --model-dir $(MODELS_DIR)/pleno_anonymize_$(MODEL_LANG)-$(MODEL_VERSION) \\"
 	@echo "       --repo $$(jq -r '.$(MODEL_LANG).hf_repo' $(VERSIONS_JSON))"
-	@echo "  2. bump packages/sdk/pyproject.toml version, then:"
+	@echo "  2. set wheel_url (.../resolve/<40-character HF commit>/<wheel>) and sha256 in"
+	@echo "       versions.json, copy both to MODEL_WHEELS in"
+	@echo "       packages/sdk/src/pleno_anonymize/_models.py and to anonymize/Dockerfile, then:"
+	@echo "       cd ../sdk && uv run pytest tests/test_model_versions.py"
+	@echo "  3. bump packages/sdk/pyproject.toml version, then:"
 	@echo "       git tag anonymize-sdk/vX.Y.Z && git push origin anonymize-sdk/vX.Y.Z"
 
 # Supervised JP NER on 0xhikae/pii-masking-300k-ja train split.
