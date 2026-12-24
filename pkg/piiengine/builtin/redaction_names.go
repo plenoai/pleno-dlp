@@ -54,6 +54,8 @@ func redactionNameAt(text []byte, pos int, char rune, width int) (int, int) {
 		if len(value) == 0 {
 			return 0, 0
 		}
+	} else if name := nameBeforeNextField(value); name != 0 {
+		value = value[:name]
 	}
 	end := redactionNameLength(value, titled, kind)
 	if end == 0 || start+end == limit && limit < len(text) || kind == redactionPersonalName && end != len(value) {
@@ -63,7 +65,8 @@ func redactionNameAt(text []byte, pos int, char rune, width int) (int, int) {
 }
 
 func redactionOrganizationLabel(label []byte) bool {
-	if bytesHaveSuffix(label, "会社名", "企業名", "組織名", "団体名", "会社の名前", "組織の名前") {
+	if bytesHaveSuffix(label, "会社名", "企業名", "組織名", "団体名", "会社の名前", "組織の名前",
+		"部署名", "部門名", "チーム名", "部署の名前", "チームの名前") {
 		return true
 	}
 	word, remaining := latinLabelWord(label)
@@ -72,7 +75,8 @@ func redactionOrganizationLabel(label []byte) bool {
 	}
 	modifier, _ := latinLabelWord(remaining)
 	switch string(modifier.bytes()) {
-	case "company", "organization", "organisation", "business", "vendor", "supplier":
+	case "company", "organization", "organisation", "business", "vendor", "supplier",
+		"branch", "department", "division", "office", "group", "team":
 		return true
 	}
 	return false

@@ -59,7 +59,7 @@ func TestContactRedactionNameContexts(test *testing.T) {
 
 func TestContactRedactionRejectsNonPeople(test *testing.T) {
 	for _, text := range []string{
-		"部署名：佐野 美希", "会社名：今村徹様", "file_name: Mina Corbett", "organization: Dr. Ingrid Rhodes",
+		"部署名：営業部", "Department Name: Human Resources", "会社名：今村徹様", "file_name: Mina Corbett", "organization: Dr. Ingrid Rhodes",
 		"共有連絡先：市民相談窓口", "代表受付：合同会社若木", "部署連絡先：営業企画部", "問合せ先：総合案内",
 		"共有先：未設定", "代表窓口：本社代表", "代表連絡先：森川智也.pdf", "共有受付：案内デスク",
 		"Shared Contact: Alder Technologies", "team_contact: Customer Care", "Helpdesk: General Support",
