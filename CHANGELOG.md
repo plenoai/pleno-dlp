@@ -30,6 +30,9 @@ publishing, archives, SLSA provenance, and SBOM generation.
 
 ### Fixed
 
+- `builtin` PII engine: detect a name that another field label or a department follows, keep one-word Latin names, and stop reporting department and duty labels as names.
+- `JWT` detector: an inline allowance on one line no longer hides the same token on other lines.
+- `scan --pii-engine=anonymize`: the default `pii-server` source starts again; it now runs `anonymize/` from this repository at a fixed commit.
 - `--verify-min-assurance provider-confirmed` now verifies AWS, Datadog,
   DocuSign, GCP service account, HubSpot, OpenAI, SendGrid, Slack bot token,
   Slack webhook, Square, and Twilio findings; previously only Apollo was
