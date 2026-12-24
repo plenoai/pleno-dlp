@@ -16,14 +16,11 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  build:
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: read
+      pages: read # configure-pages reads the site settings
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,5 +40,18 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: website
+
+  # A separate job: deploy-pages lists artifacts once, and in the job that had
+  # just uploaded github-pages it found none. It can also be re-run alone.
+  deploy:
+    needs: build
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
