@@ -16,6 +16,8 @@ import Footer from '../components/Footer';
 import { GITHUB_URL, fetchStarCount } from '../github';
 
 const API_BASE = 'https://anonymize.plenoai.com';
+// The hosted API is stopped (anonymize/fly.toml). Clear this message when it runs again.
+const API_STOPPED: string = 'The hosted API is currently stopped. Run it locally: uvx pleno-anonymize scan .';
 
 interface AnalyzeResult {
   entity_type: string;
@@ -373,6 +375,10 @@ export default function PlaygroundPage() {
 
   const runAnalysis = useCallback(async () => {
     if (!inputText.trim()) return;
+    if (API_STOPPED) {
+      dispatch({ type: 'SCAN_ERROR', payload: API_STOPPED });
+      return;
+    }
     dispatch({ type: 'START_SCAN' });
 
     scanInterval.current = setInterval(() => {
