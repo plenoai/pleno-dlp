@@ -11,7 +11,9 @@ PII analysis and redaction for Japanese and English text.
 - **`pleno-presidio-extras` package** — optional Presidio extensions installed separately (e.g. `JevContextFilter` false-positive filtering). See [`packages/presidio-extras`](packages/presidio-extras).
 - **`pleno_anonymize_ja` / `pleno_anonymize_en` models** — spaCy NER models for Japanese and English PII.
 
-Endpoint: https://pleno-anonymize.fly.dev (API reference at `/docs`).
+**The hosted API and the playground's analysis are stopped since 2026-12-26.** Run the CLI locally or [self-host](#self-host) the server, and use its address in place of `https://pleno-anonymize.fly.dev` in the examples below.
+
+Endpoint (stopped): https://pleno-anonymize.fly.dev (API reference at `/docs`).
 Playground: https://plenoai.com/pleno-anonymize/playground
 
 For scanning SaaS sources or filesystems for PII, use [`pleno-dlp`](https://github.com/plenoai/pleno-dlp). It talks to this server's `/api/analyze` endpoint over HTTP.
