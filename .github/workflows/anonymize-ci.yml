@@ -196,9 +196,8 @@ jobs:
         working-directory: anonymize/packages/training
         run: uv run --locked --with datasets --with transformers pytest -q
 
-  # Build and test check for anonymize/website. The site is not deployed from this
-  # repository: pleno-dlp's own website.yml owns GitHub Pages, and the archived
-  # plenoai/pleno-anonymize repository keeps serving plenoai.com/pleno-anonymize/.
+  # Build and test check for anonymize/website. website.yml deploys the site to
+  # plenoai.com/pleno-dlp/anonymize/.
   website:
     if: github.event_name != 'push'
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm

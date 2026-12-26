@@ -29,8 +29,9 @@ repository root. Release tags: `anonymize-sdk/vX.Y.Z` (PyPI
 `pleno-anonymize`), `anonymize-presidio-extras/vX.Y.Z` (PyPI
 `pleno-presidio-extras`). Model uploads to Hugging Face have no workflow since 2026-12-09. Never push
 a bare `vX.Y.Z` tag for this workspace: that releases the pleno-dlp Go binary.
-The website under `website/` is built and tested only; it is not deployed from
-this repository. `/docs` is generated from `website/public/openapi.json`; syntax
+`.github/workflows/website.yml` deploys the website under `website/` to
+https://plenoai.com/pleno-dlp/anonymize/. A new route in `website/src/App.tsx`
+also needs an entry in `routes` in `website/vite.config.ts`. `/docs` is generated from `website/public/openapi.json`; syntax
 the parser does not support fails `pnpm test`.
 `openapi.json` is generated from the server: after changing the API, run
 `uv run python -m src.openapi_spec` in `server/`. A stale file fails the server
