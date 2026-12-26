@@ -14,7 +14,7 @@ PII analysis and redaction for Japanese and English text.
 **The hosted API and the playground's analysis are stopped since 2026-12-26.** Run the CLI locally or [self-host](#self-host) the server, and use its address in place of `https://pleno-anonymize.fly.dev` in the examples below.
 
 Endpoint (stopped): https://pleno-anonymize.fly.dev (API reference at `/docs`).
-Playground: https://plenoai.com/pleno-anonymize/playground
+Playground: https://plenoai.com/pleno-dlp/anonymize/playground/
 
 For scanning SaaS sources or filesystems for PII, use [`pleno-dlp`](https://github.com/plenoai/pleno-dlp). It talks to this server's `/api/analyze` endpoint over HTTP.
 

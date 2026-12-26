@@ -9,6 +9,31 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// The Pages site also serves anonymize/website, whose Vite base must match the
+// directory that the workflow copies the build into.
+func TestWebsiteDeploysAnonymizeSite(t *testing.T) {
+	workflow, err := os.ReadFile("../../.github/workflows/website.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := os.ReadFile("../../anonymize/website/vite.config.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"- 'anonymize/website/**'",
+		"pnpm --dir anonymize/website build",
+		"cp -R anonymize/website/dist website/anonymize\n",
+	} {
+		if !strings.Contains(string(workflow), want) {
+			t.Errorf("website.yml lacks %q", want)
+		}
+	}
+	if !strings.Contains(string(config), "base: '/pleno-dlp/anonymize/',") {
+		t.Error("the Vite base must be /pleno-dlp/anonymize/")
+	}
+}
+
 // deploy-pages lists the run's artifacts once and fails when the upload is not
 // visible yet, so it must not share a job with the upload.
 func TestWebsiteDeploysFromSeparateJob(t *testing.T) {

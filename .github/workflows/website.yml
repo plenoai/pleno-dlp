@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'anonymize/website/**'
+      # The benchmark page of anonymize/website imports these scores.
+      - 'anonymize/packages/training/output/**/*scores.json'
       - '.github/workflows/website.yml'
       # The playground embeds the scanner, so scanner changes redeploy it.
       - 'cmd/pleno-dlp-wasm/**'
@@ -36,6 +39,17 @@ jobs:
         run: |
           go build -trimpath -ldflags="-s -w" -o website/playground/pleno-dlp.wasm ./cmd/pleno-dlp-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" website/playground/wasm_exec.js
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: anonymize/website/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the anonymize website
+        run: |
+          pnpm --dir anonymize/website install --frozen-lockfile
+          pnpm --dir anonymize/website build
+          cp -R anonymize/website/dist website/anonymize
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
