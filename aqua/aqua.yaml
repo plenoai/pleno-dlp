@@ -16,5 +16,5 @@ registries:
     ref: c21d90a7ecdb0031990c659be6b1f7ddbe649aba
     path: registry.yaml
 packages:
-  - name: plenoai/pleno-dlp@v0.78.0
+  - name: plenoai/pleno-dlp@v0.79.0
     registry: plenoai
