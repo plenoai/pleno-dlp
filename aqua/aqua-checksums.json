@@ -1,18 +1,18 @@
 {
   "checksums": [
     {
-      "id": "github_release/github.com/plenoai/pleno-dlp/v0.78.0/pleno-dlp_darwin_arm64.tar.gz",
-      "checksum": "B74DEDC5CD63D064A9DBCFA4357C93717F6BB23F7F95EDDEB0CB8452DC2BA648",
+      "id": "github_release/github.com/plenoai/pleno-dlp/v0.79.0/pleno-dlp_darwin_arm64.tar.gz",
+      "checksum": "06F42E9A88C8C956CB5BBB2580F0EB468B7563DFBFC6A5B5191164E7DC3BC931",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/plenoai/pleno-dlp/v0.78.0/pleno-dlp_linux_arm64.tar.gz",
-      "checksum": "88B3BEE97CEF95B869E0A4A7DD9D19D5D9799AA4D79614091C6459060855EC67",
+      "id": "github_release/github.com/plenoai/pleno-dlp/v0.79.0/pleno-dlp_linux_arm64.tar.gz",
+      "checksum": "57082DA70A0BFC903517D6F830D454EFA9F582C5005DEEA5BB7BCB96F2952355",
       "algorithm": "sha256"
     },
     {
-      "id": "github_release/github.com/plenoai/pleno-dlp/v0.78.0/pleno-dlp_windows_arm64.zip",
-      "checksum": "EC4BA5329C5BD10781712574B2E3AB6D7D99747C4DBE4A31D73D8FFC072FA45F",
+      "id": "github_release/github.com/plenoai/pleno-dlp/v0.79.0/pleno-dlp_windows_arm64.zip",
+      "checksum": "ABB79C4468E011092F7E306DEB81E402B42FB892E4418A519E00FA8C993F9F5D",
       "algorithm": "sha256"
     },
     {
