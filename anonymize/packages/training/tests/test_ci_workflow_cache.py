@@ -1,19 +1,7 @@
-"""Guard against `astral-sh/setup-uv` cache-key collisions in CI.
+"""Guard against setup-uv cache collisions across jobs.
 
-Every job that installs with uv resolves against the same workspace lock files,
-so setup-uv derives an identical cache key for each of them. The jobs run
-concurrently, so they race to save that single key and GitHub emits
-
-    Failed to save: Unable to reserve cache with key setup-uv-...
-    another job may be creating this cache
-
-(observed on the `extras` job of the CI/CD workflow). A per-job `cache-suffix`
-namespaces the key so there is exactly one writer per key.
-
-This test fails if a setup-uv step omits `cache-suffix`, or if two jobs in the
-same workflow would resolve to the same effective suffix. It parses the
-workflow YAML as text (no PyYAML dependency) and understands the
-`${{ github.job }}` placeholder, which expands to the enclosing job id.
+Anonymize CI shares one setup step across parallel checks and uses a
+dedicated cache suffix to avoid collisions with release workflows.
 """
 
 from __future__ import annotations
@@ -120,13 +108,7 @@ def test_cache_suffixes_unique_per_workflow() -> None:
 
 
 def test_ci_setup_uv_jobs_are_covered() -> None:
-    """Pin the exact jobs that regressed (`extras` emitted the warning)."""
     steps = _parse_setup_uv_steps(
         (WORKFLOWS_DIR / "anonymize-ci.yml").read_text(encoding="utf-8")
     )
-    expected = {"check", "test", "sdk", "extras", "training"}
-    assert expected <= steps.keys(), (
-        f"ci.yml is missing jobs: {expected - steps.keys()}"
-    )
-    for job in sorted(expected):
-        assert steps[job], f"ci.yml job {job!r} uses setup-uv without a cache-suffix"
+    assert steps == {"check": ["anonymize-ci"]}

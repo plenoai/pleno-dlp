@@ -18,9 +18,7 @@ exposes ``enable-cache``/``cache-suffix``), so an earlier attempt that set
 
 The repository therefore gives every caching step — across every workflow, not
 just ``ci.yml`` — a unique ``cache-suffix`` so no two steps can ever compute the
-same key. The lint-only ``check`` job additionally disables caching entirely
-with ``enable-cache: false`` (while still declaring a suffix so no step is left
-on the shared default key). These tests fail if a future change reintroduces a
+same key. These tests fail if a future change reintroduces a
 collision (a suffix-less saver or duplicate suffixes) or the unsupported
 ``save-cache`` input, anywhere under ``.github/workflows``.
 """
@@ -170,35 +168,20 @@ def test_no_job_writes_the_shared_setup_uv_cache_key() -> None:
     )
 
 
-def test_sdk_job_is_not_a_second_cache_writer() -> None:
-    by_job = dict(_ci_setup_uv_steps())
-    assert "sdk" in by_job, "expected an astral-sh/setup-uv step in the sdk job"
-    with_ = by_job["sdk"]
-    assert (
-        with_.get("enable-cache") is False
-        or with_.get("save-cache", True) is False
-        or with_.get("cache-suffix")
-    ), "sdk job must not save the shared uv cache (see ci.yml comment)"
-
-
-def test_extras_job_is_not_a_shared_key_writer() -> None:
-    by_job = dict(_ci_setup_uv_steps())
-    assert "extras" in by_job, "expected an astral-sh/setup-uv step in the extras job"
-    with_ = by_job["extras"]
-    assert with_.get("enable-cache") is False or with_.get("cache-suffix"), (
-        "extras job must not save the shared uv cache (see ci.yml comment)"
-    )
-
-
-def test_training_job_is_not_a_second_cache_writer() -> None:
-    by_job = dict(_ci_setup_uv_steps())
-    assert "training" in by_job, (
-        "expected an astral-sh/setup-uv step in the training job"
-    )
-    with_ = by_job["training"]
-    assert with_.get("enable-cache") is False or with_.get("cache-suffix"), (
-        "training job must not save the shared uv cache (see ci.yml comment)"
-    )
+def test_parallel_checks_have_isolated_environments() -> None:
+    jobs = yaml.safe_load(CI_YML.read_text())["jobs"]
+    assert set(jobs) == {"check"}
+    steps = jobs["check"]["steps"]
+    parallel = steps[-1]["parallel"]
+    assert len(parallel) == 6
+    checks = {step["name"]: step for step in parallel}
+    assert set(checks) == {"check", "server", "sdk", "extras", "training", "website"}
+    assert "pnpm test" in checks.pop("website")["run"]
+    for name, step in checks.items():
+        assert step["env"]["UV_PROJECT_ENVIRONMENT"] == (
+            "${{ runner.temp }}/anonymize-" + name
+        )
+        assert ("uv lock --check" if name == "check" else "pytest") in step["run"]
 
 
 def test_no_two_saving_steps_share_a_cache_key() -> None:
