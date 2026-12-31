@@ -6,11 +6,12 @@
 // in cmd/libpleno-dlp and the Python binding are thin wrappers over this
 // package, so every language shares one contract.
 //
-// The API covers four operations:
+// The API covers five operations:
 //
 //   - ScanBytes / ScanPaths: detect secrets in memory or on disk.
 //   - Verify: confirm one candidate secret with its provider.
 //   - Revoke: invalidate one secret through its provider's API.
+//   - Redact / RedactJSON: replace detected values in text or JSON, offline.
 //   - Detectors: enumerate the registered detectors and their capabilities.
 //
 // Scans are offline by default. Network side effects require explicit
@@ -39,7 +40,7 @@ import (
 // APIVersion is the version of this package's contract. It increments its
 // major component only on a breaking change to an exported identifier or
 // to the JSON shape of Finding, VerifyResult, RevokeResult, or Detector.
-const APIVersion = "1.1.0"
+const APIVersion = "1.2.0"
 
 // Errors returned by this package. Callers should match them with errors.Is.
 var (

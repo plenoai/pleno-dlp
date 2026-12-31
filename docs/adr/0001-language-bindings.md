@@ -1,6 +1,6 @@
 # ADR 0001: Language bindings use a c-shared library
 
-- Status: Accepted (Node.js binding withdrawn 2026-12-18; see below)
+- Status: Accepted (Node.js binding withdrawn 2026-12-18, WebAssembly package added 2026-12-31; see below)
 - Date: 2026-11-23
 - Issue: #816 (epic #817)
 
@@ -76,3 +76,12 @@ script. The Go API, the C ABI, and the Python binding are unchanged. The
 release no longer packs or publishes an npm tarball, so the `npm` job and its
 GitHub-hosted runner exception are gone; the Windows smoke jobs run only the
 Python suite. The sections above record the original decision.
+
+## Amendment (2026-12-31): WebAssembly package for redaction
+
+Runtimes without FFI, such as edge isolates, cannot load the c-shared
+library. `bindings/wasm` packages the existing js/wasm build for them. The
+rationale above still holds for verify, revoke, and filesystem scans, so the
+package exposes only the offline, in-memory `redact` and `redactJSON`. It has
+no dependency and no install script. Releases attach it as an npm-format
+tarball; it is not published to a registry.

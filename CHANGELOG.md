@@ -10,6 +10,8 @@ publishing, archives, SLSA provenance, and SBOM generation.
 
 ### Added
 
+- Library API: `dlp.Redact` and `dlp.RedactJSON` replace detected secrets, and optionally PII, in text and JSON documents. See `docs/library.md#redact`.
+- WebAssembly package `pleno-dlp-wasm`, attached to each release: offline `redact` and `redactJSON` for Node.js, browsers, and edge runtimes without a native library.
 - `scan --pii-engine=builtin`: check Japanese and English together with offline rules in the standard Go binary, without a model download or separate runtime. Also available for `feedback` redaction.
 - `builtin` PII engine: detect common Japanese surnames in first-person introductions such as `私は江頭です`.
 - Embeddable library API: stable Go package `pkg/dlp` (scan bytes/paths, verify, revoke, list detectors), a C ABI, and a Python binding (`pip install pleno-dlp`) published on tag push. See `docs/library.md`.

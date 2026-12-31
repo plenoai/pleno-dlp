@@ -9,6 +9,8 @@
 #   scripts/bindings.sh version <tag>            stamp the Python package with a release version
 #   scripts/bindings.sh smoke <wheel-dir>        install the wheel on the target host and
 #                                                run the Python binding test suite
+#   scripts/bindings.sh wasm <version> <dist>    pack bindings/wasm as an npm tarball
+#   scripts/bindings.sh wasm-smoke <tarball>     install the tarball and run its test suite
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -97,8 +99,32 @@ case "${1:-}" in
     python -m pip install --disable-pip-version-check pytest==8.4.2 "$wheels"/*.whl
     (cd "${RUNNER_TEMP:-${TMPDIR:-/tmp}}" && python -m pytest -q "$root/bindings/python/tests")
     ;;
+  wasm)
+    v=${2:?version} dist=${3:?dist dir}
+    [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unsupported version: $v" >&2; exit 1; }
+    mkdir -p "$dist"
+    dist=$(cd "$dist" && pwd)
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    cp "$root"/bindings/wasm/{index.js,index.d.ts,pleno-dlp.wasm.d.ts,README.md} "$root/LICENSE" "$stage/"
+    sed "s/\"version\": \"0.0.0\"/\"version\": \"$v\"/" "$root/bindings/wasm/package.json" >"$stage/package.json"
+    cp "$(cd "$root" && go env GOROOT)/lib/wasm/wasm_exec.js" "$stage/"
+    (cd "$root" && GOOS=js GOARCH=wasm go build -trimpath -buildvcs=false -ldflags='-s -w' \
+      -o "$stage/pleno-dlp.wasm" ./cmd/pleno-dlp-wasm)
+    chmod 644 "$stage"/*
+    (cd "$stage" && npm pack --ignore-scripts --pack-destination "$dist" >/dev/null)
+    test -f "$dist/pleno-dlp-wasm-$v.tgz"
+    ;;
+  wasm-smoke)
+    tarball=$(cd "$(dirname "${2:?tarball}")" && pwd)/$(basename "$2")
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    cp "$root"/bindings/wasm/test/*.test.js "$stage/"
+    echo '{"private":true,"type":"module"}' >"$stage/package.json"
+    (cd "$stage" && npm install --ignore-scripts --no-audit --no-fund "$tarball" && node --test)
+    ;;
   *)
-    sed -n '2,12p' "$0" >&2
+    sed -n '2,14p' "$0" >&2
     exit 2
     ;;
 esac
