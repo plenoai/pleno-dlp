@@ -54,7 +54,6 @@ pleno-dlp/
       table.go
   .github/workflows/
     quality-gate.yml          # required check on pull requests, also runs on main pushes
-    test.yml                  # manual dispatch only
     release.yml
   .goreleaser.yaml
   CHANGELOG.md
@@ -78,11 +77,10 @@ Other dependencies are introduced per-PR alongside the detector or source that n
 
 ## CI workflows
 
-`quality-gate.yml` is the only required check on pull requests. It accepts a
-Treewitness success and runs the full suite only when Treewitness does not pass
-(`docs/treewitness.md`). `test.yml` runs only on manual dispatch. Do not add a
-workflow that runs the full race suite on every pull request (owner, 2026-11-23
-and 2026-12-22); test locally with `scripts/race-affected.sh`.
+`quality-gate.yml` is the only required check on pull requests. It runs the full
+suite, and on main pushes it signs a CI attestation (`docs/provenance.md`). Do
+not add another workflow that runs the full race suite on every pull request;
+test locally with `scripts/race-affected.sh`.
 
 **Rules:**
 - plenoai uses Blacksmith runners (owner, 2026-11-22). Use the labels that

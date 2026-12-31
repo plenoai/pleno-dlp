@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from an isolated checkout with native Go, Git, cmake, Node.js, Python, and uv.
+# The checks of the quality-gate job. Run from a clean checkout with native Go, Git, cmake, Node.js, Python, and uv.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 target="$(go env GOHOSTOS)-$(go env GOHOSTARCH)"

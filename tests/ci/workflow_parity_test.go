@@ -11,10 +11,10 @@ import (
 	"testing"
 )
 
-func TestLocalQualityRunsReleaseChecks(t *testing.T) {
+func TestQualitySuiteRunsReleaseChecks(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	data, err := os.ReadFile(filepath.Join(root, ".github", "scripts", "local-quality.sh"))
+	data, err := os.ReadFile(filepath.Join(root, ".github", "scripts", "quality.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestLocalQualityRunsReleaseChecks(t *testing.T) {
 		"scripts/bindings.sh wasm-smoke",
 	} {
 		if !strings.Contains(string(data), gate) {
-			t.Errorf("local quality suite omits %q", gate)
+			t.Errorf("quality suite omits %q", gate)
 		}
 	}
 }
@@ -212,6 +212,7 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	config := string(configData)
 	for _, glob := range []string{
 		"./dist-wasm/*.tgz",
+		"./dist-provenance/ci-attestation.json*",
 		"./dist-native/*.tar.gz",
 		"./dist-native/*.tar.gz.sha256",
 		"./dist-native/*.tar.gz.sigstore.json",

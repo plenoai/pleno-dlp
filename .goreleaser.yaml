@@ -62,6 +62,7 @@ release:
   extra_files:
     - glob: ./dist-packages/*.whl
     - glob: ./dist-wasm/*.tgz
+    - glob: ./dist-provenance/ci-attestation.json*
     - glob: ./dist-native/*.tar.gz
     - glob: ./dist-native/*.tar.gz.sha256
     - glob: ./dist-native/*.tar.gz.sigstore.json
@@ -88,6 +89,14 @@ release:
     gh attestation verify pleno-dlp_<os>_<arch>.tar.gz \
       --repo plenoai/pleno-dlp \
       --signer-workflow plenoai/pleno-dlp/.github/workflows/release.yml
+    ```
+    `ci-attestation.json` records the checks CI ran on the released commit:
+    ```
+    cosign verify-blob ci-attestation.json \
+      --bundle ci-attestation.json.sigstore.json \
+      --certificate-identity \
+        'https://github.com/plenoai/pleno-dlp/.github/workflows/quality-gate.yml@refs/heads/main' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
     ```
     Install with aqua (`aqua g -i plenoai/pleno-dlp`), which runs both checks.
 

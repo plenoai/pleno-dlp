@@ -4,6 +4,7 @@ dist/
 dist-native/
 dist-packages/
 dist-wasm/
+dist-provenance/
 coverage.out
 coverage.html
 *.test
