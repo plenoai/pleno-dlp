@@ -1,21 +1,7 @@
-"""Guard against the setup-uv cache-save race that warned on the `test` job.
+"""Guard against setup-uv cache collisions across jobs.
 
-Issue: the CI/CD `test` job logged
-
-    Failed to save: Unable to reserve cache with key setup-uv-...,
-    another job may be creating this cache.
-
-Root cause: `check`, `test`, `sdk`, `extras` and `training` run in parallel
-and every `astral-sh/setup-uv` step derives the *same* cache key (same
-OS/arch/Python and the same hash over `uv.lock`). GitHub only lets one job
-reserve a key, so the losers emit the warning above. Giving each step a
-distinct ``cache-suffix`` makes the save keys unique while setup-uv's
-restore-keys still let every job warm from the others' caches.
-
-This test parses the workflow YAML by hand so it needs no PyYAML (the
-training CI job only installs pytest + the dev group). It fails if a
-workflow ever runs more than one setup-uv step without unique suffixes,
-which is exactly the regression that produced the warning.
+Anonymize CI shares one setup step across parallel checks and uses a
+dedicated cache suffix to avoid collisions with release workflows.
 """
 
 from __future__ import annotations
@@ -84,8 +70,4 @@ def test_ci_workflow_suffixes_are_distinct():
     suffixes = _setup_uv_cache_suffixes(
         (WORKFLOW_DIR / "anonymize-ci.yml").read_text(encoding="utf-8")
     )
-    assert len(suffixes) == 5, f"expected 5 setup-uv steps in ci.yml, got {suffixes}"
-    assert all(suffixes), f"ci.yml setup-uv step missing cache-suffix: {suffixes}"
-    assert len(suffixes) == len(set(suffixes)), (
-        f"duplicate suffixes in ci.yml: {suffixes}"
-    )
+    assert suffixes == ["anonymize-ci"]
