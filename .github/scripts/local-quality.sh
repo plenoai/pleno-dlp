@@ -84,3 +84,5 @@ export PATH="$RUNNER_TEMP/venv/bin:$PATH"
 python -m pip install --disable-pip-version-check setuptools==80.9.0 wheel==0.45.1
 scripts/bindings.sh wheel "$RUNNER_TEMP/lib/$lib" "$plat" "$RUNNER_TEMP/dist"
 scripts/bindings.sh smoke "$RUNNER_TEMP/dist"
+scripts/bindings.sh wasm 0.0.0 "$RUNNER_TEMP/dist-wasm"
+scripts/bindings.sh wasm-smoke "$RUNNER_TEMP/dist-wasm/pleno-dlp-wasm-0.0.0.tgz"

@@ -35,6 +35,8 @@ func TestLocalQualityRunsReleaseChecks(t *testing.T) {
 		"scripts/bindings.sh lib",
 		"scripts/bindings.sh wheel",
 		"scripts/bindings.sh smoke",
+		"scripts/bindings.sh wasm",
+		"scripts/bindings.sh wasm-smoke",
 	} {
 		if !strings.Contains(string(data), gate) {
 			t.Errorf("local quality suite omits %q", gate)
@@ -56,7 +58,7 @@ func TestReleaseWorkflowRemainsTagOnlyAndProvisionsJobTools(t *testing.T) {
 	}
 
 	setupGoJobs := strings.Count(release, "- uses: actions/setup-go@")
-	if setupGoJobs != 3 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
+	if setupGoJobs != 4 || strings.Count(release, "cache: false") != setupGoJobs || strings.Contains(release, "cache: true") {
 		t.Errorf("all %d release Go setup jobs must disable cache to avoid flash disk pressure", setupGoJobs)
 	}
 
@@ -130,7 +132,7 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	for _, required := range []string{
 		"group: ${{ github.workflow }}-release",
 		"cancel-in-progress: false",
-		"needs: [quality, native, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]",
+		"needs: [quality, native, bindings-lib, bindings-wasm, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]",
 		"needs: draft",
 		"actions/upload-artifact@",
 		"actions/download-artifact@",
@@ -169,6 +171,7 @@ func TestReleasePublishesNativeAssetsInsideImmutableBoundary(t *testing.T) {
 	}
 	config := string(configData)
 	for _, glob := range []string{
+		"./dist-wasm/*.tgz",
 		"./dist-native/*.tar.gz",
 		"./dist-native/*.tar.gz.sha256",
 		"./dist-native/*.tar.gz.sigstore.json",

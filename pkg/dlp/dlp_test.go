@@ -192,6 +192,9 @@ func TestJSONContractFrozen(t *testing.T) {
 		"RevokeOptions": {RevokeOptions{}, []string{"confirm", "dry_run"}},
 		"RevokeResult":  {RevokeResult{}, []string{"detector", "revoked", "dry_run", "revoked_at", "provider_id", "note", "outcome"}},
 		"Detector":      {Detector{}, []string{"name", "keywords", "can_verify", "can_revoke"}},
+		"RedactOptions": {RedactOptions{}, []string{"detectors", "pii_types"}},
+		"RedactResult":  {RedactResult{}, []string{"text", "redactions"}},
+		"Redaction":     {Redaction{}, []string{"kind", "label", "count"}},
 	}
 	for name, c := range cases {
 		typ := reflect.TypeOf(c.v)

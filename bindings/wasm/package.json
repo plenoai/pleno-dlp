@@ -1,0 +1,33 @@
+{
+  "name": "pleno-dlp-wasm",
+  "version": "0.0.0",
+  "description": "Redact secrets and personal data offline with Pleno DLP in WebAssembly: Node.js, browsers, and edge runtimes.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/plenoai/pleno-dlp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/plenoai/pleno-dlp.git",
+    "directory": "bindings/wasm"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./pleno-dlp.wasm": {
+      "types": "./pleno-dlp.wasm.d.ts",
+      "default": "./pleno-dlp.wasm"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "pleno-dlp.wasm",
+    "pleno-dlp.wasm.d.ts",
+    "wasm_exec.js"
+  ],
+  "sideEffects": [
+    "./wasm_exec.js"
+  ]
+}

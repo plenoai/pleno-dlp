@@ -3,6 +3,7 @@ bin/
 dist/
 dist-native/
 dist-packages/
+dist-wasm/
 coverage.out
 coverage.html
 *.test

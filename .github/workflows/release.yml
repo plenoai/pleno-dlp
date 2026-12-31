@@ -136,9 +136,10 @@ jobs:
           retention-days: 1
 
   draft:
-    needs: [quality, native, bindings-lib, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
+    needs: [quality, native, bindings-lib, bindings-wasm, bindings-smoke-windows-amd64, bindings-smoke-windows-arm64]
     outputs:
       packages: ${{ steps.packages.outputs.manifest }}
+      wasm: ${{ steps.wasm.outputs.digest }}
     runs-on: blacksmith-2vcpu-ubuntu-2404-arm
     timeout-minutes: 30
     permissions:
@@ -166,6 +167,17 @@ jobs:
         run: |
           manifest=$(python3 .github/scripts/release-packages.py manifest dist-packages "${GITHUB_REF_NAME#v}")
           echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bindings-wasm
+          path: dist-wasm
+      - name: Record WebAssembly package digest
+        id: wasm
+        run: |
+          set -euo pipefail
+          sum=$(sha256sum "dist-wasm/pleno-dlp-wasm-${GITHUB_REF_NAME#v}.tgz" | cut -d' ' -f1)
+          echo "digest=sha256:$sum" >> "$GITHUB_OUTPUT"
 
       - name: Collect native release inputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -246,6 +258,7 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
             dist/checksums.txt
+            dist-wasm/*.tgz
 
 
   finalize:
@@ -258,6 +271,7 @@ jobs:
       - name: Publish immutable release
         env:
           PACKAGES: ${{ needs.draft.outputs.packages }}
+          WASM_DIGEST: ${{ needs.draft.outputs.wasm }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
@@ -285,6 +299,11 @@ jobs:
             (.assets | map({key: .name, value: .digest}) | from_entries) as $assets |
             ($packages | length == 6) and ($packages | to_entries | all(.[]; $assets[.key] == .value))
           ' <<<"$release" >/dev/null
+          wasm="pleno-dlp-wasm-${TAG#v}.tgz"
+          jq -e --arg name "$wasm" --arg digest "$WASM_DIGEST" '
+            any(.assets[]; .name == $name and .digest == $digest)
+          ' <<<"$release" >/dev/null
+          expected+=("$wasm")
           mapfile -t package_names < <(jq -r 'keys[]' <<<"$PACKAGES")
           expected+=("${package_names[@]}")
           mapfile -t actual < <(jq -r '.assets[].name' <<<"$release")
@@ -390,6 +409,35 @@ jobs:
           name: bindings-wheel-${{ matrix.target }}
           path: ${{ runner.temp }}/dist/*.whl
           if-no-files-found: error
+          retention-days: 1
+
+  # The WebAssembly package (bindings/wasm). It ships as a release asset only,
+  # not through a registry (ADR 0001).
+  bindings-wasm:
+    needs: quality
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: scripts/bindings.sh wasm "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/dist"
+      - run: scripts/bindings.sh wasm-smoke "$RUNNER_TEMP/dist/pleno-dlp-wasm-${GITHUB_REF_NAME#v}.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bindings-wasm
+          path: ${{ runner.temp }}/dist/*.tgz
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 1
 
   # Cross-linked Windows libraries must load and scan on Windows before

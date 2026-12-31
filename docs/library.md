@@ -1,12 +1,15 @@
 # Embed Pleno DLP in an application
 
 Use [`pkg/dlp`](../pkg/dlp/dlp.go) to scan buffers and files for secrets
-from Go. The Python binding shares the same contract. Use a
+from Go, or to redact text before you store or show it. The Python binding
+shares the scan contract, and a [WebAssembly package](#webassembly) redacts
+in Node.js, browsers, and edge runtimes. Use a
 finding's severity to prioritize review and its verdict and assurance to
 assess the evidence. For repeated scans, record the source revision with
 the redacted findings so you can trace changes later.
 
-The library does not start a PII engine. Use the [CLI](pii-detection.md)
+Scans do not start a PII engine; redaction can apply the built-in offline
+rules. Use the [CLI](pii-detection.md)
 to scan for PII alongside secrets, or add the [Pleno DLP recognizer](../integrations/presidio/README.md)
 to an existing Presidio pipeline.
 
@@ -18,12 +21,12 @@ package under `pkg/` is internal and may change in any release.
 | Surface | Promise |
 |---|---|
 | Exported identifiers in `pkg/dlp` | Not removed or changed incompatibly within a major `APIVersion` |
-| JSON field names of `Finding`, `ScanOptions`, `VerifyResult`, `RevokeOptions`, `RevokeResult`, `Detector` | Frozen by `TestJSONContractFrozen`; new optional fields may be added |
+| JSON field names of `Finding`, `ScanOptions`, `VerifyResult`, `RevokeOptions`, `RevokeResult`, `Detector`, `RedactOptions`, `RedactResult`, `Redaction` | Frozen by `TestJSONContractFrozen`; new optional fields may be added |
 | C ABI symbols in `cmd/libpleno-dlp` | Same as `pkg/dlp` |
 | Error codes | `unknown_detector`, `not_supported`, `not_confirmed`, `invalid_argument`, `internal` |
 | Detector names and their findings | Not frozen; detectors are added and tuned in minor releases |
 
-`dlp.APIVersion` (currently `1.0.0`) is versioned separately from the CLI.
+`dlp.APIVersion` (currently `1.2.0`) is versioned separately from the CLI.
 Its major component changes only on a breaking change to the surfaces above.
 
 ## Operations
@@ -34,6 +37,7 @@ Its major component changes only on a breaking change to the surfaces above.
 | Scan files and directories | `dlp.ScanPaths` | `scan_paths` | Only with `Verify` |
 | Verify one secret | `dlp.Verify` | `verify` | Always |
 | Revoke one secret | `dlp.Revoke` | `revoke` | With `Confirm` |
+| Redact text or JSON | `dlp.Redact`, `dlp.RedactJSON` | — | Never |
 | List detectors | `dlp.Detectors` | `detectors` | Never |
 
 ## Safety defaults
@@ -72,6 +76,40 @@ CLI with [`scan stdin --diff`](output-and-gating.md#diff-offsets).
 Importing `pkg/dlp` registers the built-in detectors. Use `dlp.Detectors()`
 to check `CanVerify` and `CanRevoke` before requesting those operations.
 
+## Redact
+
+`dlp.Redact` returns text with each detected value replaced by
+`[REDACTED:<label>]`, for logs, tickets, or prompts that leave a trust
+boundary:
+
+```go
+result, err := dlp.Redact(ctx, line, dlp.RedactOptions{PIITypes: []string{"*"}})
+if err != nil {
+	return err // result is empty; never fall back to line
+}
+fmt.Println(result.Text, result.Redactions)
+```
+
+- Every occurrence is replaced, both halves of a credential pair included. A
+  value found inside base64 or hex costs the whole encoded run, and a match
+  that stops inside a longer word costs the whole word.
+- Scanning repeats until a pass finds nothing new. An incomplete pass returns
+  an error matching `ErrRedact` and no text. The error does not quote the
+  input.
+- A finding that cannot be traced to exact bytes costs its line, or the whole
+  text without a line, under the label `Unlocated`.
+- Inline allow pragmas in the text are ignored: whoever wrote the text is not
+  necessarily the caller.
+- `PIITypes` selects [built-in entity types](pii-detection.md#builtin); `"*"`
+  selects all. Without it only secrets are replaced.
+
+`dlp.RedactJSON` does the same for a JSON document. It scans unescaped keys,
+strings, and numbers together with their keys as context, and returns valid
+JSON of the same shape. A redacted number becomes a string.
+
+Detection is heuristic. Redaction lowers exposure; it does not prove that the
+result is free of secrets or personal data.
+
 ## Python
 
 ```sh
@@ -93,7 +131,16 @@ Calls are synchronous: they block the calling thread until the scan
 finishes. Run large scans in a thread pool.
 
 The Node.js binding was withdrawn; earlier `pleno-dlp` npm releases are no
-longer updated. Node.js callers can load the C ABI below directly.
+longer updated. Node.js callers can redact with the WebAssembly package or
+load the C ABI below directly.
+
+## WebAssembly
+
+Each release attaches `pleno-dlp-wasm-X.Y.Z.tgz`, an npm-format package with
+`redact` and `redactJSON`. It has no native library, install script, or
+dependency, and it never uses the network. See its
+[README](../bindings/wasm/README.md) for Node.js and edge runtime examples.
+It is not published to the npm registry.
 
 ## Platforms
 
