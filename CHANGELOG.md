@@ -3,7 +3,7 @@
 User-visible changes for **pleno-dlp**, one line per change. Rationale,
 benchmarks, and implementation notes belong in the PR or under `docs/`.
 
-Releases are tag-driven. A `vX.Y.Z` tag runs GoReleaser trusted
+A merged change of `VERSION` tags `vX.Y.Z`, which runs GoReleaser trusted
 publishing, archives, SLSA provenance, and SBOM generation.
 
 ## [Unreleased]

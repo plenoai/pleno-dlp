@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -44,6 +45,45 @@ func TestLocalQualityRunsReleaseChecks(t *testing.T) {
 	}
 }
 
+// TestReleaseStartsOnlyFromAGatedVersion pins the path from a merged VERSION
+// to a release: main's push gate, then the tag, then release.yml on that tag.
+func TestReleaseStartsOnlyFromAGatedVersion(t *testing.T) {
+	read := func(path string) string {
+		data, err := os.ReadFile(filepath.Join("..", "..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if version := read("VERSION"); !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\n$`).MatchString(version) {
+		t.Errorf("VERSION = %q, want X.Y.Z", version)
+	}
+	tagger := read(".github/workflows/tag-release.yml")
+	for _, required := range []string{
+		"workflows: [quality-gate]",
+		"branches: [main]",
+		"github.event.workflow_run.event == 'push'",
+		"github.event.workflow_run.conclusion == 'success'",
+		"github.event.workflow_run.head_repository.full_name == github.repository",
+		"permissions: {}",
+		`-f ref="refs/tags/$tag"`,
+	} {
+		if !strings.Contains(tagger, required) {
+			t.Errorf("tag-release.yml must contain %q", required)
+		}
+	}
+	release := read(".github/workflows/release.yml")
+	_, jobs, _ := strings.Cut(release, "\njobs:\n")
+	if !strings.Contains(jobs, "  quality:\n    if: startsWith(github.ref, 'refs/tags/v')\n") || strings.Count(jobs, "\n    if: ") != 1 {
+		t.Error("the quality job must refuse a dispatch on anything but a version tag")
+	}
+	for _, job := range regexp.MustCompile(`(?m)^  [a-z0-9-]+:\n(?:    .*\n)*?    runs-on:`).FindAllString(jobs, -1) {
+		if !strings.HasPrefix(job, "  quality:") && !strings.Contains(job, "    needs: ") {
+			t.Errorf("release job runs without the tag check: %q", job)
+		}
+	}
+}
+
 func TestReleaseWorkflowRemainsTagOnlyAndProvisionsJobTools(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
@@ -53,7 +93,7 @@ func TestReleaseWorkflowRemainsTagOnlyAndProvisionsJobTools(t *testing.T) {
 	}
 	release := string(releaseData)
 	header := strings.SplitN(release, "jobs:", 2)[0]
-	if !strings.Contains(header, "on:\n  push:\n    tags: ['v*']") || strings.Contains(header, "pull_request:") || strings.Contains(header, "workflow_dispatch:") {
+	if !strings.Contains(header, "on:\n  push:\n    tags: ['v*']") || strings.Contains(header, "pull_request:") {
 		t.Error("release.yml must publish only from version tag pushes")
 	}
 

@@ -1,0 +1,62 @@
+name: tag-release
+
+# Merging a change of VERSION releases it: when quality-gate passes for a push
+# to main and no tag exists for the version in that commit, this tags the
+# commit and starts release.yml on the tag. A tag pushed with GITHUB_TOKEN
+# fires no push event, so the release is dispatched explicitly; its ref is
+# still the tag, which signatures and trusted publishing depend on.
+on:
+  workflow_run:
+    workflows: [quality-gate]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # A fork can name its branch main; only a push to this repository counts.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: blacksmith-2vcpu-ubuntu-2404-arm
+    timeout-minutes: 5
+    permissions:
+      actions: write # dispatch release.yml
+      contents: write # create the tag
+    steps:
+      - name: Tag a new version and start its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/VERSION?ref=$SHA")
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION is not X.Y.Z" >&2; exit 1; }
+          tag="v$version"
+          # matching-refs answers an empty list, not 404, for a missing tag.
+          existing=$(gh api "repos/$REPO/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
+          if [[ -z $existing ]]; then
+            latest=$(gh api "repos/$REPO/releases/latest" --jq .tag_name)
+            if [[ $(printf '%s\n' "$latest" "$tag" | sort -V | tail -1) != "$tag" ]]; then
+              echo "::error::$tag is older than the latest release $latest" >&2
+              exit 1
+            fi
+            object=$(gh api "repos/$REPO/git/tags" -f tag="$tag" -f message="$tag" -f object="$SHA" -f type=commit --jq .sha)
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$object" --silent
+          elif [[ $(gh api "repos/$REPO/commits/$tag" --jq .sha) != "$SHA" ]]; then
+            echo "$tag already exists"
+            exit 0
+          fi
+          # Rerunning this job after a failed dispatch must not release twice.
+          runs=$(gh api "repos/$REPO/actions/workflows/release.yml/runs?branch=$tag&per_page=1" --jq .total_count)
+          if [[ $runs == 0 ]]; then
+            gh api "repos/$REPO/actions/workflows/release.yml/dispatches" -f ref="refs/tags/$tag" --silent
+            echo "started the release of $tag"
+          fi
