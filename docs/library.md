@@ -188,7 +188,9 @@ every returned pointer with `pleno_dlp_free`.
 
 ## Releases
 
-A `vX.Y.Z` tag push runs `.github/workflows/release.yml`. After the GitHub
+Merging a change of `VERSION` tags that commit as `vX.Y.Z` once its
+`quality-gate` run on main passes, and starts `.github/workflows/release.yml`
+on the tag (`tag-release.yml`). After the GitHub
 release is published, the `pypi` job publishes the Python binding with
 the same version through OIDC trusted publishing. The repository stores no
 registry tokens. One-time registry setup:

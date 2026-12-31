@@ -50,8 +50,9 @@ A change within one area, a single-file grep or a question does not need it.
   signatures and either a matching local receipt or a successful main-push
   `quality-gate` for that commit. Release artifacts are built and checked
   after verification.
-- Releases trigger exclusively by tag push: `vX.Y.Z` → Go binary release
-  via GoReleaser trusted publishing.
+- Releases start from a merged change of `VERSION` (`X.Y.Z`):
+  `tag-release.yml` tags the main commit after its `quality-gate` passes and
+  starts `release.yml` on the `vX.Y.Z` tag. A tag pushed by hand still works.
 - Because this tool handles secret material, every new secret detector
   must either implement `Verify()` or be explicitly marked
   unverified-only. PII detectors must set
