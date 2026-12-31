@@ -25,10 +25,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify commit signatures and local quality record
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify the CI attestation of the tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/verify-quality.sh
+        run: bash .github/scripts/provenance.sh verify dist-provenance
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-attestation
+          path: dist-provenance/
+          if-no-files-found: error
+          retention-days: 1
 
   native:
     needs: quality
@@ -183,6 +190,11 @@ jobs:
           sum=$(sha256sum "dist-wasm/pleno-dlp-wasm-${GITHUB_REF_NAME#v}.tgz" | cut -d' ' -f1)
           echo "digest=sha256:$sum" >> "$GITHUB_OUTPUT"
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-attestation
+          path: dist-provenance
+
       - name: Collect native release inputs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -291,6 +303,7 @@ jobs:
 
           expected=(
             checksums.txt checksums.txt.sigstore.json
+            ci-attestation.json ci-attestation.json.sigstore.json
             pleno-dlp_darwin_arm64.tar.gz pleno-dlp_darwin_arm64.tar.gz.sbom.json
             pleno-dlp_linux_arm64.tar.gz pleno-dlp_linux_arm64.tar.gz.sbom.json
             pleno-dlp_windows_arm64.zip pleno-dlp_windows_arm64.zip.sbom.json

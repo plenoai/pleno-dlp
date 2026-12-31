@@ -41,7 +41,7 @@ run=$(gh api "$runs?head_sha=$head&event=pull_request&status=success&per_page=10
       (.created_at | fromdateiso8601) >= $after)] | max_by(.id) | .id // empty') || no 'pull request run lookup failed'
 [[ $run =~ ^[0-9]+$ ]] || no 'no successful run against the previous main commit'
 
-# A run that passed on Treewitness proved the head, not its merge into main.
+# Require the suite step itself, not only the job's conclusion.
 gh api "$repo/actions/runs/$run/jobs" | jq -e '
   any(.jobs[]; .name == "quality-gate" and .conclusion == "success" and
     any(.steps[]; .name == "Run quality suite" and .conclusion == "success"))' >/dev/null || no 'that run did not execute the suite'

@@ -33,23 +33,17 @@ A change within one area, a single-file grep or a question does not need it.
   Repo-level agent notes for it live in `anonymize/AGENTS.md`.
   No workflow may use GitHub secrets or token authentication, so there is
   no CD for the Fly server or Hugging Face model uploads.
-- Commit the candidate changes, then run `bash .github/scripts/local-run.sh run`
-  from the repository. It checks the committed tree in an isolated checkout.
-  After it succeeds, stage `.github/local-runs/quality` and amend the commit
-  with `git commit --amend -S --no-edit`. Check the resulting commit with
-  `bash .github/scripts/local-run.sh verify HEAD`. Repeat after a rebase or
-  merge that changes the checked inputs. Sign commits with a GitHub-verified
-  key or merge using GitHub's signed merge.
-  Without a receipt, the required `quality-gate` check runs the same suite on
-  Actions (`docs/treewitness.md`); never write a receipt by hand.
-- The local quality run invokes the pinned sisakulint scanner over all workflows.
-  Findings are advisory. Installation and scan failures block the record.
+- Test locally with `scripts/race-affected.sh`. The required `quality-gate`
+  check runs the full suite, `.github/scripts/quality.sh`, on Actions. No record
+  of a local run is committed. Sign commits with a GitHub-verified key or merge
+  using GitHub's signed merge.
+- The suite invokes the pinned sisakulint scanner over all workflows.
+  Findings are advisory. Installation and scan failures fail the suite.
   The weekly scheduled scan checks for advisories published after the commit.
-- A main push runs `quality-gate` (Treewitness or the full suite). Tag releases
-  and manual `test.yml` runs call `verify-quality.sh` to check first-parent
-  signatures and either a matching local receipt or a successful main-push
-  `quality-gate` for that commit. Release artifacts are built and checked
-  after verification.
+- A main push runs `quality-gate`, which checks first-parent commit signatures
+  and signs the results as a CI attestation bound to the commit. A release
+  starts only after `provenance.sh verify` accepts the attestation of the tagged
+  commit, and publishes it with the release (`docs/provenance.md`).
 - Releases start from a merged change of `VERSION` (`X.Y.Z`):
   `tag-release.yml` tags the main commit after its `quality-gate` passes and
   starts `release.yml` on the `vX.Y.Z` tag. A tag pushed by hand still works.
@@ -58,7 +52,7 @@ A change within one area, a single-file grep or a question does not need it.
   unverified-only. PII detectors must set
   `ExtraData["finding_class"]="pii"` so downstream callers can route by
   class.
-- The local quality suite enforces the verify-coverage classification. Any new
+- The quality suite enforces the verify-coverage classification. Any new
   non-Verifier detector requires three coordinated edits:
   (1) register under `pkg/detectors/<provider>/`,
   (2) add a row to `docs/verify-coverage.md` (machine block + prose
