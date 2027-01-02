@@ -405,7 +405,7 @@ func scanGitHubHistory(ctx context.Context, cfg Config, auth githubTokenProvider
 				}
 				if nextWiki.Mode == githubScanModeHistory {
 					acceptedGap := parseBool(cfg["allow_corrupt_archives"]) && gitsource.ArchiveGapOnly(err, parseBool(cfg["allow_archive_limits"]))
-					if !acceptedGap {
+					if !acceptedGap && len(nextWiki.RetryCommits) == 0 {
 						nextWiki = prevWiki
 					}
 					nextWiki.StableID = githubStableRepoID(r, repoKey)
@@ -457,7 +457,8 @@ func scanGitHubHistory(ctx context.Context, cfg Config, auth githubTokenProvider
 				}
 				retainedImmutableHeads := nextRepo.Mode == githubScanModeHistory
 				acceptedImmutableGap := retainedImmutableHeads && parseBool(cfg["allow_corrupt_archives"]) && gitsource.ArchiveGapOnly(err, parseBool(cfg["allow_archive_limits"]))
-				if !acceptedImmutableGap {
+				skippedCommits := len(nextRepo.RetryCommits)
+				if !acceptedImmutableGap && skippedCommits == 0 {
 					nextRepo = prevRepo
 				}
 				if errors.Is(err, gitsource.ErrNoBranchHeads) {
@@ -469,6 +470,8 @@ func scanGitHubHistory(ctx context.Context, cfg Config, auth githubTokenProvider
 					nextRepo.RefHeads = nil
 					nextRepo.PullRefHeads = map[string]string{}
 					termsafe.Fprintf(os.Stderr, "github: scan %s has no history refs, history skipped\n", repoKey)
+				} else if skippedCommits > 0 {
+					termsafe.Fprintf(os.Stderr, "WARN: github: scan skipped %d commit(s) for %s after %s; retrying them next run: %v\n", skippedCommits, repoKey, time.Since(repoStart).Round(time.Second), err)
 				} else if acceptedImmutableGap {
 					termsafe.Fprintf(os.Stderr, "WARN: github: scan completed with explicitly allowed immutable coverage gaps for %s after %s; retaining ref heads: %v\n", repoKey, time.Since(repoStart).Round(time.Second), err)
 				} else if retainedImmutableHeads {
@@ -656,7 +659,8 @@ func githubRepoMetadataUnchanged(prev githubRepoIncrementalState, r githubRepoRe
 		prev.PullRefHeads != nil &&
 		prev.PushedAt != "" &&
 		prev.PushedAt == r.PushedAt &&
-		prev.Policy == policy
+		prev.Policy == policy &&
+		len(prev.RetryCommits) == 0
 }
 
 func seedGitHubCollaborationState(next *githubRepoIncrementalState, prev githubRepoIncrementalState) {
@@ -821,6 +825,11 @@ func scanGitHubGitHistory(ctx context.Context, cfg Config, auth githubTokenProvi
 		return githubRepoIncrementalState{}, err
 	}
 	gitCfg.Repo, gitCfg.AllBranches = dir, true
+	isolateCommits := parseBool(cfg["publish_partial_repository_state"])
+	if isolateCommits {
+		gitCfg.IsolateCommitFailures = true
+		gitCfg.RetryCommits = prev.RetryCommits
+	}
 	raw, err := json.Marshal(gitCfg)
 	if err != nil {
 		return githubRepoIncrementalState{}, err
@@ -899,10 +908,18 @@ func scanGitHubGitHistory(ctx context.Context, cfg Config, auth githubTokenProvi
 		}
 	}
 	var corruptArchiveCoverageGap error
+	var retryCommits []string
 	if err := <-walkErr; err != nil {
 		normalized := normalizeGitHubRepoWalkError(ctx, repoKey, walkTimeout, err)
 		if !gitsource.ArchiveGapOnly(normalized, parseBool(cfg["allow_archive_limits"])) {
-			return githubRepoIncrementalState{}, normalized
+			accepted := func(failure error) bool {
+				return parseBool(cfg["allow_corrupt_archives"]) && gitsource.ArchiveGapOnly(failure, parseBool(cfg["allow_archive_limits"]))
+			}
+			commits, attributed := src.FailedCommits(err, accepted)
+			if !isolateCommits || !attributed || len(commits) == 0 {
+				return githubRepoIncrementalState{}, normalized
+			}
+			retryCommits = commits
 		}
 		corruptArchiveCoverageGap = normalized
 	}
@@ -915,10 +932,11 @@ func scanGitHubGitHistory(ctx context.Context, cfg Config, auth githubTokenProvi
 	termsafe.Fprintf(os.Stderr, "github: walk %s done: %d chunks in %s\n", repoKey, hb.chunks.Load(), time.Since(walkStart).Round(time.Second))
 
 	next := githubRepoIncrementalState{
-		Mode:       githubScanModeHistory,
-		Visibility: visibility,
-		PushedAt:   repo.PushedAt,
-		Policy:     githubHistoryPolicy(cfg),
+		Mode:         githubScanModeHistory,
+		Visibility:   visibility,
+		PushedAt:     repo.PushedAt,
+		Policy:       githubHistoryPolicy(cfg),
+		RetryCommits: retryCommits,
 	}
 	if wiki {
 		next.PushedAt = ""

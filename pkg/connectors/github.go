@@ -328,7 +328,10 @@ type githubRepoIncrementalState struct {
 	// still verifies PullRefHeads through a lightweight smart-Git advertisement
 	// before skipping clone+walk, because fork PR refs can move independently
 	// of the base repository's pushed_at. Empty legacy state disables the skip.
-	PushedAt           string                                   `json:"pushed_at,omitempty"`
+	PushedAt string `json:"pushed_at,omitempty"`
+	// RetryCommits could not be scanned although RefHeads moved past them.
+	// Every run scans them again until they succeed.
+	RetryCommits       []string                                 `json:"retry_commits,omitempty"`
 	Policy             string                                   `json:"policy,omitempty"`
 	IssueComments      map[string]githubCommentIncrementalState `json:"issue_comments,omitempty"`
 	PullReviewComments map[string]githubCommentIncrementalState `json:"pull_review_comments,omitempty"`

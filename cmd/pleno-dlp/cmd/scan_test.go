@@ -719,6 +719,32 @@ func TestGitHubPartialRepositoryStateRejectsDetectorFailure(t *testing.T) {
 	}
 }
 
+func TestGitHubPartialRepositoryStateAcceptsPolicySkipsBesideFailedRepository(t *testing.T) {
+	resetCommandFlags(t)
+	coverage := func(archiveErr error) *engine.DegradedError {
+		return &engine.DegradedError{
+			Total:  2,
+			Counts: map[engine.FailureKind]int{engine.FailureSource: 1, engine.FailureArchive: 1},
+			Failures: []engine.ScanFailure{
+				{Kind: engine.FailureSource, Source: "repository-history:acme/unreadable", Err: errors.New("open clone")},
+				{Kind: engine.FailureArchive, Source: "model.pt", Err: archiveErr},
+			},
+		}
+	}
+	skip := coverage(&archivepkg.PartialError{Kind: "corrupt-archive", Entry: "model.pt", Err: errors.New("bad zip")})
+	src := &retryAfterDegradedSource{partialSafe: true}
+	if githubPartialRepositoryStateSafe(skip, src) {
+		t.Fatal("archive skip accepted without the allow flags")
+	}
+	scanGitHubOpts.allowCorruptArchives, scanGitHubOpts.allowArchiveLimits = true, true
+	if !githubPartialRepositoryStateSafe(skip, src) {
+		t.Fatal("policy skip beside a failed repository blocked the checkpoint")
+	}
+	if githubPartialRepositoryStateSafe(coverage(errors.New("read error")), src) {
+		t.Fatal("unclassified archive failure must block the checkpoint")
+	}
+}
+
 func TestLargestGitHubIncrementalEntrySelectsMostRepositoryHistory(t *testing.T) {
 	entries := map[string]incrementalStateEntry{
 		"github:small": {

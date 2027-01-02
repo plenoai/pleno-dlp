@@ -174,7 +174,12 @@ type Config struct {
 	// and attaches the other commits as sources.GitMeta.Replicas. Only a
 	// consumer that expands replicas (engine.NewGitCrossCommitDedup) may
 	// set it; any other consumer would lose the skipped copies' findings.
-	CollapseIdenticalDiffs  bool          `json:"collapse_identical_diffs,omitempty"`
+	CollapseIdenticalDiffs bool `json:"collapse_identical_diffs,omitempty"`
+	// IsolateCommitFailures skips a commit that cannot be read and keeps
+	// walking; see Source.FailedCommits. Without it such a commit ends the walk.
+	IsolateCommitFailures bool `json:"isolate_commit_failures,omitempty"`
+	// RetryCommits are scanned in addition to the selected history.
+	RetryCommits            []string      `json:"retry_commits,omitempty"`
 	IncludeGitArchives      bool          `json:"include_git_archives,omitempty"`
 	IncludeGitBinaries      bool          `json:"include_git_binaries,omitempty"`
 	GitArtifactMaxBytes     int64         `json:"git_artifact_max_bytes,omitempty"`
@@ -220,6 +225,8 @@ type Source struct {
 	includeCommitMetadata bool
 	skipMergeCommits      bool
 	trufflehogCompatible  bool
+	isolateCommitFailures bool
+	retryCommits          []string
 	includeGitArchives    bool
 	includeGitBinaries    bool
 	gitArtifactMaxBytes   int64
@@ -294,6 +301,11 @@ func (s *Source) Init(ctx context.Context, name string, jobID, sourceID int64, _
 	}
 	s.sinceCommit = cfg.SinceCommit
 	s.branchRootCommit = cfg.BranchRootCommit
+	for _, id := range cfg.RetryCommits {
+		if !plumbing.IsHash(id) {
+			return fmt.Errorf("git: invalid retry commit %q", id)
+		}
+	}
 	for _, p := range append(append([]string{}, cfg.Include...), cfg.Exclude...) {
 		if _, err := filepath.Match(p, "x"); err != nil {
 			return fmt.Errorf("git: bad glob %q: %w", p, err)
@@ -315,6 +327,8 @@ func (s *Source) Init(ctx context.Context, name string, jobID, sourceID int64, _
 	s.includeCommitMetadata = cfg.IncludeCommitMetadata
 	s.skipMergeCommits = cfg.SkipMergeCommits
 	s.trufflehogCompatible = cfg.TrufflehogCompatible
+	s.isolateCommitFailures = cfg.IsolateCommitFailures
+	s.retryCommits = cfg.RetryCommits
 	s.includeGitArchives = cfg.IncludeGitArchives
 	s.collapseIdenticalDiffs = cfg.CollapseIdenticalDiffs
 	s.includeGitBinaries = cfg.IncludeGitBinaries
@@ -409,11 +423,17 @@ func (s *Source) Chunks(ctx context.Context, ch chan<- *sources.Chunk) error {
 				} else {
 					walkErr = s.chunksNative(ctx, repo, gitBin, starts, nativeStops, ch)
 				}
+				if retry := s.existingRetryCommits(repo); len(retry) > 0 && ctx.Err() == nil {
+					walkErr = errors.Join(walkErr, s.walkCommitsIsolated(ctx, repo, gitBin, retry, nil, nil, ch))
+				}
 				if err := walkErr; err != nil {
 					if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 						return err
 					}
 					s.retainPreviousState()
+					if failures, ok := flattenCoverage(err); ok && s.isolateCommitFailures {
+						return degradedFromFailures(failures)
+					}
 					return s.nativeDegradedError(err)
 				}
 				s.nextState = candidateState
@@ -425,6 +445,10 @@ func (s *Source) Chunks(ctx context.Context, ch chan<- *sources.Chunk) error {
 	refs, err := s.collectCommits(ctx, repo, starts, stops)
 	if err != nil {
 		return err
+	}
+
+	for _, id := range s.existingRetryCommits(repo) {
+		refs = append(refs, commitRef{hash: plumbing.NewHash(id)})
 	}
 
 	// refs holds only hash+timestamp (see collectCommits); re-fetch each
