@@ -182,6 +182,13 @@ func (s *Source) runNativeSingleStream(ctx context.Context, repo *gogit.Reposito
 	}
 
 	parseErr := s.runNativeLogProcess(ctx, repo, gitBin, s.nativeLogArgs(), nativeRevisionInput(starts, stops), mergeInput, ch, nil, nil)
+	var stopped *nativeWalkError
+	if s.isolateCommitFailures && ctx.Err() == nil && !isCoverageOnly(parseErr) && errors.As(parseErr, &stopped) {
+		commits, _, listErr := s.nativeSelectedCommits(ctx, gitBin, starts, stops)
+		if listErr == nil {
+			parseErr = s.walkCommitsIsolated(ctx, repo, gitBin, commits, stopped, mergeInput, ch)
+		}
+	}
 	var mergeCloseErr error
 	if mergePass != nil {
 		mergeCloseErr = mergePass.closeInput()
@@ -807,6 +814,8 @@ type nativeWalkError struct {
 	commit string
 	stage  string
 	err    error
+	// coverage holds the gaps recorded before the walk stopped.
+	coverage []engine.ScanFailure
 }
 
 func (e *nativeWalkError) Error() string { return e.err.Error() }
@@ -915,7 +924,7 @@ func (p *nativeLogParser) walkError(err error) error {
 	if tree := missingTreeHash(err.Error()); tree != plumbing.ZeroHash {
 		stage += "/" + tree.String()
 	}
-	return &nativeWalkError{commit: commit, stage: stage, err: err}
+	return &nativeWalkError{commit: commit, stage: stage, err: err, coverage: p.coverage}
 }
 
 func missingTreeHash(message string) plumbing.Hash {

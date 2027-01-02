@@ -1187,7 +1187,15 @@ func reportCoverage(w io.Writer, coverage *engine.DegradedError, policySkipOnly 
 }
 
 func githubPartialRepositoryStateSafe(coverage *engine.DegradedError, src sources.Source) bool {
-	if coverage == nil || coverage.Total == 0 || coverage.Counts[engine.FailureSource] != coverage.Total || coverage.Counts[engine.FailureArchive] != 0 || coverage.Counts[engine.FailureDetector] != 0 {
+	if coverage == nil || coverage.Total == 0 {
+		return false
+	}
+	archives := coverage.Counts[engine.FailureArchive]
+	if coverage.Counts[engine.FailureSource]+archives != coverage.Total {
+		return false
+	}
+	// Archive skips are safe beside failed repositories only when policy accepts them on their own.
+	if archives > 0 && (!scanGitHubOpts.allowCorruptArchives || !scanGitHubOpts.allowArchiveLimits || coverage.PolicySkips() != archives) {
 		return false
 	}
 	partial, ok := src.(sources.PartialIncrementalStateSource)
