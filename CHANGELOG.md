@@ -32,6 +32,8 @@ publishing, archives, SLSA provenance, and SBOM generation.
 
 ### Fixed
 
+- `scan github --publish-partial-repository-state`: one unreadable commit no longer stops the rest of its repository. Only that commit is skipped, reported as a gap, and scanned again on every run until it succeeds.
+- `scan github --publish-partial-repository-state`: the checkpoint is saved when failed repositories and accepted archive skips occur in the same run. Such a run now exits 0, or 1 with findings, instead of 2; read `coverage: status=degraded` to detect gaps.
 - `builtin` PII engine: detect a name that another field label or a department follows, keep one-word Latin names, and stop reporting department and duty labels as names.
 - `JWT` detector: an inline allowance on one line no longer hides the same token on other lines.
 - `scan --pii-engine=anonymize`: the default `pii-server` source starts again; it now runs `anonymize/` from this repository at a fixed commit.
