@@ -1,7 +1,7 @@
 Owners: architect, qa
 
-`quality-gate` replaces the `quality-receipt` workflows. It passes when the
-official Treewitness check succeeded on the head and otherwise runs the same
-suite on Actions, so Dependabot, `hikaevi/*` and dogfooding pull requests can
-merge without a signed local receipt and without conflicting on the receipt file.
-Tag releases accept a successful `quality-gate` run on main in place of the receipt.
+`quality-gate` replaced the earlier pull request quality workflow. A successful
+check already attached to the pull request head allowed the gate to pass without
+rerunning the suite; otherwise Actions ran the same suite. This let Dependabot,
+`hikaevi/*` and dogfooding pull requests merge through the same quality gate.
+Tag releases accepted a successful `quality-gate` run on main.
